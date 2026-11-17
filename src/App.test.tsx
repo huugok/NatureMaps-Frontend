@@ -101,10 +101,6 @@ const stubFichaApi = () =>
 
 const withMode = () => localStorage.setItem('naturemaps:prefs', JSON.stringify({ mode: 'esencial' }))
 
-const openLanguagePage = () => {
-  fireEvent.click(screen.getByRole('link', { name: /idioma/i }))
-}
-
 describe('rutas, pestañas y marco', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -279,7 +275,7 @@ describe('catálogo de rutas (UT de rutas predefinidas)', () => {
   })
 })
 
-describe('selector de idioma en Ajustes', () => {
+describe('preferencias de idioma en Ajustes', () => {
   beforeEach(() => {
     localStorage.clear()
     withMode()
@@ -293,49 +289,44 @@ describe('selector de idioma en Ajustes', () => {
   it('arranca con el español seleccionado por defecto', () => {
     renderWithProviders(<App />, { route: '/ajustes' })
     expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /idioma/i })).toHaveTextContent('Español')
+    expect(screen.getByRole('radio', { name: 'Español' })).toBeChecked()
   })
 
-  it('ofrece español, valenciano e inglés en Ajustes > Idioma', () => {
+  it('ofrece español, valenciano e inglés en Ajustes', () => {
     renderWithProviders(<App />, { route: '/ajustes' })
-    openLanguagePage()
-    expect(screen.getByRole('heading', { name: 'Idioma' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Español' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Valencià' })).not.toBeChecked()
     expect(screen.getByRole('radio', { name: 'English' })).not.toBeChecked()
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
   })
 
-  it('guarda el inglés como preferencia y traduce Ajustes', () => {
+  it('guarda el inglés como preferencia y traduce Ajustes al momento', () => {
     renderWithProviders(<App />, { route: '/ajustes' })
-    openLanguagePage()
     fireEvent.click(screen.getByRole('radio', { name: 'English' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en')
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /language/i })).toHaveTextContent('English')
+    expect(screen.getByRole('radio', { name: 'English' })).toBeChecked()
+    expect(screen.getByRole('region', { name: 'Usage mode' })).toBeInTheDocument()
   })
 
   it('guarda el valenciano como preferencia', () => {
     renderWithProviders(<App />, { route: '/ajustes' })
-    openLanguagePage()
     fireEvent.click(screen.getByRole('radio', { name: 'Valencià' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('va')
-    expect(screen.getByRole('link', { name: /idioma/i })).toHaveTextContent('Valencià')
+    expect(screen.getByRole('radio', { name: 'Valencià' })).toBeChecked()
+    expect(screen.getByRole('heading', { name: 'Ajustos' })).toBeInTheDocument()
   })
 
-  it('descarta la selección si se sale sin guardar', () => {
+  it('aplica el nuevo idioma sin salir de Ajustes', () => {
     renderWithProviders(<App />, { route: '/ajustes' })
-    openLanguagePage()
-    fireEvent.click(screen.getByRole('radio', { name: 'English' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Volver' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Valencià' }))
 
-    expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /idioma/i })).toHaveTextContent('Español')
-    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Ajustos' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Mode d’ús' })).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('ca')
+    fireEvent.click(screen.getByRole('button', { name: 'Tornar' }))
+    expect(screen.getByRole('tab', { name: 'Anar a Inici' })).toBeInTheDocument()
   })
 
   it('traduce toda la app al arrancar en inglés', () => {
@@ -359,7 +350,29 @@ describe('selector de idioma en Ajustes', () => {
   it('restaura la preferencia guardada al volver a abrir la app', () => {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, 'va')
     renderWithProviders(<App />, { route: '/ajustes' })
-    expect(screen.getByRole('link', { name: /idioma/i })).toHaveTextContent('Valencià')
+    expect(screen.getByRole('radio', { name: 'Valencià' })).toBeChecked()
+  })
+})
+
+describe('modo de uso en Ajustes', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    withMode()
+    stubFichaApi()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('actualiza Inicio al cambiar el modo', () => {
+    renderWithProviders(<App />, { route: '/ajustes' })
+    fireEvent.click(screen.getByRole('radio', { name: /Modo aventura/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Volver' }))
+
+    expect(screen.getByText('MODO AVENTURA')).toBeInTheDocument()
+    expect(screen.getByText('Captura plantas, colecciona y sube de nivel')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('naturemaps:prefs') ?? '{}').mode).toBe('aventura')
   })
 })
 
