@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import { getCachedTile } from '../../services/offlineRead';
 import { TILE_URL_TEMPLATE } from '../../services/offlineTiles';
+import type { MapType } from '../../services/userPreferences';
 
 /**
  * Capa de teselas de OpenStreetMap que mira primero en las teselas guardadas
@@ -47,6 +48,13 @@ export function createOfflineTileLayer(): L.TileLayer {
   return layer;
 }
 
-export function addOfflineTileLayer(map: L.Map): L.TileLayer {
-  return createOfflineTileLayer().addTo(map);
+export function createMapTileLayer(type: MapType): L.TileLayer {
+  if (type === 'normal') return createOfflineTileLayer();
+  return L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics',
+    },
+  );
 }

@@ -17,7 +17,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchGreenAreaPlants, fetchGreenAreas } from '../../services/greenAreas';
 import { fetchSponsors } from '../../services/sponsors';
 import { addGreenAreasLayer } from './greenAreasLayer';
-import { addOfflineTileLayer } from './offlineTileLayer';
+import { createMapTileLayer } from './offlineTileLayer';
 import { OfflineSavedToast, OfflineZoneCard } from '../../components/OfflineZone';
 import type { GreenAreasLayer } from './greenAreasLayer';
 import { addParkMarkers, clusterPlantsByPark } from './parkClusters';
@@ -157,7 +157,7 @@ export interface MapPageProps {
  * (`MapView`) sigue disponible para incrustar capas de especies.
  */
 export function MapPage({ onOpenPlant }: MapPageProps = {}) {
-  const { t, lang, mode } = useApp();
+  const { t, lang, mode, preferences } = useApp();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   // Ruta pintada: el parámetro `verRuta` manda al iniciarla; si ya no está
@@ -210,6 +210,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // un solo marcador: en Viveros o el Turia son cientos y tapan el mapa.
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const baseTileLayerRef = useRef<L.TileLayer | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const searchAreaCircleRef = useRef<L.Circle | null>(null);
   const searchedPlaceMarkerRef = useRef<L.Marker | null>(null);
@@ -611,7 +612,6 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       attributionControl: false,
     });
     mapRef.current = map;
-    addOfflineTileLayer(map);
     map.on('dragstart', () => {
       followUserRef.current = false;
       keepBothVisibleRef.current = false;
@@ -633,6 +633,13 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       groupAreaRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    baseTileLayerRef.current?.removeFrom(map);
+    baseTileLayerRef.current = createMapTileLayer(preferences.mapType).addTo(map);
+  }, [preferences.mapType]);
 
   // Con posición conocida (la fija el permiso) la vía cercanas toma el relevo,
   // salvo que alrededor no haya ningún ejemplar: entonces se pintan las
@@ -671,7 +678,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     if (!map || !container) return;
     const syncLabels = () => {
       const zoom = map.getZoom();
-      container.classList.toggle('plants-labels-visible', zoom >= 16);
+      container.classList.toggle('plants-labels-visible', preferences.showPlantNames && zoom >= 16);
       // Cuanto más lejos, más pequeños: parques y plantas dejan de solaparse.
       container.classList.toggle('plants-compact', zoom < 16);
       container.classList.toggle('plants-tiny', zoom <= 13);
@@ -681,7 +688,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     return () => {
       map.off('zoomend', syncLabels);
     };
-  }, []);
+  }, [preferences.showPlantNames]);
 
   useEffect(() => {
     if (locationPermission !== 'granted') return;
@@ -1754,12 +1761,16 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       )}
 
       <a
-        href="https://www.openstreetmap.org/copyright"
+        href={
+          preferences.mapType === 'normal'
+            ? 'https://www.openstreetmap.org/copyright'
+            : 'https://www.esri.com/en-us/legal/terms/full-master-agreement'
+        }
         target="_blank"
         rel="noreferrer"
         className="absolute bottom-2 left-2 z-[900] rounded bg-surface/90 px-1.5 py-1 text-caption text-muted shadow-raised"
       >
-        © OpenStreetMap contributors
+        {preferences.mapType === 'normal' ? '© OpenStreetMap contributors' : 'Tiles © Esri'}
       </a>
     </section>
   );
