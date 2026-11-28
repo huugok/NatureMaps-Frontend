@@ -9,7 +9,7 @@ const TAB_TEXT: Record<TabId, { label: StringKey; aria: StringKey }> = {
   mapa: { label: 'nav.map', aria: 'nav.map.aria' },
   escanear: { label: 'nav.scan', aria: 'nav.scan.aria' },
   rutas: { label: 'nav.routes', aria: 'nav.routes.aria' },
-  buscar: { label: 'nav.search', aria: 'nav.search.aria' },
+  ajustes: { label: 'settings.title', aria: 'settings.title' },
 };
 
 export interface BottomNavigationProps {
@@ -41,7 +41,7 @@ export interface BottomNavigationProps {
 
 export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   activeTab: controlledActiveTab,
-  defaultTab = 'mapa',
+  defaultTab = 'inicio',
   onChange,
   className = '',
   position = 'relative',
@@ -86,21 +86,22 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   const positionClasses = {
     sticky: 'sticky bottom-0 left-0 right-0 z-40',
     relative: 'relative z-10 w-full',
-    absolute: 'absolute bottom-0 left-0 right-0 z-40',
+    absolute: 'absolute bottom-[max(16px,calc(env(safe-area-inset-bottom,0px)+8px))] left-0 right-0 z-[1100]',
   }[position];
 
   return (
     <nav
       aria-label={t('nav.label')}
-      className={`${positionClasses} bg-surface border-t border-line pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-3px_12px_rgba(0,0,0,0.04)] select-none ${className}`}
+      className={`${positionClasses} bg-transparent px-7 select-none ${className}`}
     >
       <div
         role="tablist"
         aria-orientation="horizontal"
-        className="w-full grid grid-cols-5 h-[62px] items-center px-1"
+        className="relative grid h-16 w-full grid-cols-5 items-center rounded-full border border-catalog-line/60 bg-surface/80 px-2 shadow-raised"
       >
         {tabs.map((tab, index) => {
           const isActive = currentTab === tab.id;
+          const isCamera = tab.id === 'escanear';
           const Icon = tab.icon;
           const text = TAB_TEXT[tab.id];
           const label = text ? t(text.label) : tab.label;
@@ -118,20 +119,16 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               tabIndex={isActive ? 0 : -1}
               onClick={() => handleSelectTab(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, index)}
-              className={`group relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 transition duration-150 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 active:scale-95 cursor-pointer ${
-                isActive ? 'text-accent' : 'text-muted hover:text-ink'
+              className={`group relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 transition duration-150 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-1 active:scale-95 cursor-pointer ${
+                isActive ? 'text-catalog-dark' : 'text-catalog-teal hover:text-catalog-dark'
               }`}
             >
-              {/* Icon Container with Badge */}
-              <div className="relative flex items-center justify-center mb-0.5">
+              <div className={`relative flex items-center justify-center rounded-full transition-colors ${isCamera ? 'size-16 bg-catalog-teal text-on-accent' : 'size-11'}`}>
                 <Icon
-                  size={23}
-                  strokeWidth={isActive ? 2.4 : 1.75}
-                  className={`transition-colors duration-150 ${
-                    isActive
-                      ? 'text-accent stroke-accent'
-                      : 'text-muted stroke-muted group-hover:text-ink group-hover:stroke-ink'
-                  }`}
+                  size={isCamera ? 36 : 44}
+                  strokeWidth={isCamera ? 1.8 : 1.6}
+                  filled={isActive}
+                  className={`transition-colors duration-150 ${isCamera ? 'text-on-accent stroke-current' : isActive ? 'text-catalog-teal stroke-current' : 'text-catalog-teal stroke-current group-hover:text-catalog-dark'}`}
                 />
 
                 {tab.badge !== undefined && tab.badge !== false && (
@@ -143,9 +140,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
 
               {/* Tab Label */}
               <span
-                className={`text-caption leading-tight tracking-tight transition-colors duration-150 ${
-                  isActive ? 'font-bold text-accent' : 'font-medium text-muted group-hover:text-ink'
-                }`}
+                className={`sr-only ${isActive ? 'font-bold' : 'font-medium'}`}
               >
                 {label}
               </span>

@@ -1,10 +1,10 @@
 import type { TabConfig } from '../../types/navigation';
 import {
   HomeNavIcon,
-  SproutNavIcon,
+  MapNavIcon,
   CameraNavIcon,
   RoutesNavIcon,
-  SearchNavIcon,
+  SettingsNavIcon,
 } from './icons';
 
 export const DEFAULT_TABS: TabConfig[] = [
@@ -17,7 +17,7 @@ export const DEFAULT_TABS: TabConfig[] = [
   {
     id: 'mapa',
     label: 'Mapa',
-    icon: SproutNavIcon,
+    icon: MapNavIcon,
     ariaLabel: 'Ver Mapa de especies y árboles',
   },
   {
@@ -33,10 +33,10 @@ export const DEFAULT_TABS: TabConfig[] = [
     ariaLabel: 'Ver Rutas botánicas y culturales',
   },
   {
-    id: 'buscar',
-    label: 'Buscar',
-    icon: SearchNavIcon,
-    ariaLabel: 'Buscar especies, árboles o puntos de interés',
+    id: 'ajustes',
+    label: 'Ajustes',
+    icon: SettingsNavIcon,
+    ariaLabel: 'Abrir ajustes',
   },
 ];
 

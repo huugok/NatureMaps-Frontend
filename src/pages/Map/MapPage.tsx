@@ -612,6 +612,14 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     });
     mapRef.current = map;
     addOfflineTileLayer(map);
+    // TabLayout overlays the bottom bar and keeps the map at the full frame
+    // height. Recalculate Leaflet's viewport after that absolute layout settles.
+    const container = mapElementRef.current;
+    const resizeObserver = container && typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => map.invalidateSize({ pan: false, animate: false }))
+      : null;
+    if (container && resizeObserver) resizeObserver.observe(container);
+    const resizeFrame = requestAnimationFrame(() => map.invalidateSize({ pan: false, animate: false }));
     map.on('dragstart', () => {
       followUserRef.current = false;
       keepBothVisibleRef.current = false;
@@ -622,6 +630,8 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     });
 
     return () => {
+      cancelAnimationFrame(resizeFrame);
+      resizeObserver?.disconnect();
       map.remove();
       mapRef.current = null;
       userMarkerRef.current = null;
@@ -1470,7 +1480,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       )}
 
       <button type="button" onClick={() => setExploreOpen((open) => !open)} aria-expanded={exploreOpen}
-        className="absolute bottom-4 left-1/2 z-[1000] flex min-h-12 -translate-x-1/2 items-center gap-2 rounded-full bg-surface px-5 text-body font-semibold text-ink shadow-float focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        className="absolute bottom-24 left-1/2 z-[1000] flex min-h-12 -translate-x-1/2 items-center gap-2 rounded-full bg-surface px-5 text-body font-semibold text-ink shadow-float focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
         {exploreOpen ? <ChevronDown size={18} /> : <ChevronUp size={18} />} {t('map.explore')}
       </button>
 

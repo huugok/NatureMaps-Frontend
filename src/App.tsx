@@ -353,6 +353,7 @@ export default function App() {
 
             <Route element={<TabLayout />}>
               <Route path="/inicio" element={<Home />} />
+              <Route path="/ajustes" element={<Settings language={lang} onBack={() => navigate('/inicio')} />} />
               <Route
                 path="/escanear"
                 element={
@@ -387,26 +388,18 @@ export default function App() {
                   .catch(() => undefined);
               }} />} />
               <Route path="/rutas/:id" element={<RouteDetail onOpenStop={handleOpenRouteStop} />} />
-              <Route path="/buscar" element={<Search onSelectSpecies={(item) => {
+              <Route path="/catalogo" element={<Search onSelectSpecies={(item) => {
                 setFicha({ species: fichaDesdeItemLista(item, lang), identification: null });
                 getSpeciesDetail(item.id, lang)
                   .then((detail) => fichaDesdeDetalleConFuentes(detail, lang))
                   .then((species) => setFicha((actual) => actual?.species.id === item.id ? { ...actual, species } : actual))
                   .catch(() => undefined);
               }} />} />
+              <Route path="/buscar" element={<Navigate to="/catalogo" replace />} />
             </Route>
 
             <Route element={<FullLayout />}>
               <Route path="/modo" element={<ModeSelect />} />
-              <Route
-                path="/ajustes"
-                element={
-                  <Settings
-                    language={lang}
-                    onBack={() => navigate('/inicio')}
-                  />
-                }
-              />
               <Route
                 path="/ajustes/idioma"
                 element={

@@ -2,7 +2,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { TabId } from '../../types/navigation'
 import { BottomNavigation, DEFAULT_TABS } from '../BottomNavigation'
 
-/** Las rutas de las pestañas coinciden con su id: /inicio, /mapa, /escanear, /rutas, /buscar. */
+/** Las rutas de las pestañas coinciden con su id. */
 function tabFromPath(pathname: string): TabId {
   const id = pathname.split('/')[1]
   return DEFAULT_TABS.find((tab) => tab.id === id)?.id ?? 'inicio'
@@ -15,14 +15,15 @@ export function TabLayout() {
   const activeTab = tabFromPath(pathname)
 
   return (
-    <>
-      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div className="relative h-full min-h-0">
+      <main className="absolute inset-0 overflow-y-auto overscroll-contain">
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="h-full">
           <Outlet />
         </div>
+        {pathname !== '/mapa' && <div aria-hidden="true" className="h-48 shrink-0" />}
       </main>
-      <BottomNavigation position="relative" activeTab={activeTab} onChange={(tab) =>
-        navigate(`/${tab}`, tab === 'mapa' ? { state: { centerOnUser: Date.now() } } : undefined)} />
-    </>
+      <BottomNavigation position="absolute" activeTab={activeTab} onChange={(tab) =>
+        navigate(tab === 'ajustes' ? '/ajustes' : `/${tab}`, tab === 'mapa' ? { state: { centerOnUser: Date.now() } } : undefined)} />
+    </div>
   )
 }
