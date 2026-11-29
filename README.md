@@ -20,7 +20,9 @@ comprobación del espacio disponible, actualización y eliminación.
   15; si sigue siendo demasiado grande, rechaza la descarga. Pide hasta dos
   teselas a la vez.
 - `offlineRouteStorage.ts` guarda datos y fotografías en IndexedDB
-  (`naturemaps-offline-routes`, almacén `routes`). `routeTileCache.ts` conserva
+  (`naturemaps-offline-routes`, almacén `routes`). El almacén `catalog` recuerda
+  solo las tarjetas del catálogo para poder distinguir una ruta no descargada
+  al perder la conexión. `routeTileCache.ts` conserva
   las teselas con Cache API en `naturemaps-route-tiles-v1-*`.
 - La ruta solo se confirma al terminar. Si falla o se cancela, se retira la
   caché temporal. Actualizar mantiene la versión anterior hasta confirmar la
@@ -30,6 +32,9 @@ comprobación del espacio disponible, actualización y eliminación.
   el mapa sin añadir detalle que no se haya descargado.
 - El service worker del build conserva la aplicación para recargar o reabrir
   sin red. Los textos y las imágenes mantienen idioma, procedencia y créditos.
+- El catálogo marca «Disponible sin conexión». Las rutas guardadas también se
+  abren y eliminan desde `Ajustes → Descargas`; una ruta no descargada muestra
+  un aviso específico cuando no hay red.
 
 ### Comprobación local
 
@@ -40,11 +45,14 @@ npm.cmd run build
 npm.cmd run preview -- --host localhost --port 4174 --strictPort
 ```
 
-Abre una ruta con conexión, descárgala y espera «Disponible sin conexión».
-En DevTools → Network selecciona Offline y recarga. Comprueba mapa, recorrido,
-paradas, fichas e imagen. Vuelve a activar la red, cancela una actualización y
-comprueba que se conserva la descarga anterior. Elimina la descarga y verifica
-su retirada de IndexedDB y Cache Storage.
+Abre el catálogo con conexión y descarga una ruta de al menos cuatro paradas;
+deja otra sin descargar. Espera «Disponible sin conexión», activa Offline en
+DevTools → Network y abre la guardada desde `Ajustes → Descargas`. Comprueba el
+recorrido, el orden de las paradas y al menos dos fichas con imágenes. En el
+catálogo, la ruta no guardada debe mostrar el aviso específico sin cerrar la
+app. Vuelve a activar la red, cancela una actualización y comprueba que se
+conserva la descarga anterior. Elimina la descarga y verifica su retirada de
+IndexedDB y Cache Storage.
 
 `npm.cmd test -- --maxWorkers=2` ejecuta las suites. Después del build,
 `npm.cmd run test:offline-browser` comprueba recarga offline, cancelación,

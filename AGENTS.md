@@ -417,7 +417,9 @@ configuración de protección y el versionado están en `docs/agents/git-workflo
 
 `components/OfflineRoute/` integra descarga, progreso, cancelación, lista, fichas
 guardadas y borrado. `offlineRouteStorage.ts` es el único escritor de IndexedDB
-`naturemaps-offline-routes`; datos e imágenes se confirman juntos. Vite genera
+`naturemaps-offline-routes`; el almacén `routes` confirma datos e imágenes juntos
+y `catalog` conserva solo las tarjetas para mostrar rutas no descargadas sin red.
+Las descargas se gestionan también en `/ajustes/descargas`. Vite genera
 el shell offline para producción. Ejecutar `npm run test:offline-browser` tras
 build para comprobar reapertura sin red (requiere Playwright y Edge o Chrome).
 Cada build identifica su worker mediante una URL versionada. La descarga espera

@@ -1,4 +1,4 @@
-import { Languages, Palette, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Download, Languages, Palette, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Page } from '../../components/Page'
 import { List } from '../../components/ui/List'
@@ -52,6 +52,7 @@ export function Settings({ language, onBack }: SettingsProps) {
           subtitle={mode ? t(getModeOption(mode).titleKey) : undefined}
           to="/modo"
         />
+        <ListItem icon={Download} title={t('settings.downloads')} to="/ajustes/descargas" />
         <ListItem icon={Palette} title={t('settings.components')} to="/componentes" />
         <ListItem icon={ShieldCheck} title={t('settings.permissions')} to="/ajustes/permisos" />
       </List>

@@ -57,16 +57,34 @@ export interface RouteDetail extends RouteSummary {
   path: RoutePoint[];
 }
 
+/** Una ficha sin descarga completa no está disponible cuando falla la red. */
+export class RouteUnavailableOfflineError extends Error {
+  constructor() {
+    super('This route is not available offline');
+    this.name = 'RouteUnavailableOfflineError';
+  }
+}
+
+/** Solo metadatos: recordar una tarjeta no descarga su recorrido ni sus fichas. */
+function summaryOf(route: RouteSummary): RouteSummary {
+  const { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount } = route;
+  return { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount };
+}
+
 /** Listado del catálogo, ordenado por distancia (corta → larga). */
 export async function fetchRouteList(signal?: AbortSignal): Promise<RouteSummary[]> {
   try {
     const data = await apiGet<{ total: number; routes: RouteSummary[] }>('/routes', signal);
+    await routeStore().saveCatalog(data.routes.map(summaryOf)).catch(() => undefined);
     return data.routes;
   } catch (error) {
     if (!isUnreachable(error)) throw error;
-    const records = await routeStore().all();
-    if (records.length === 0) throw error;
-    return records.map((record) => record.packet.route).sort((a, b) => a.distanceMeters - b.distanceMeters);
+    const store = routeStore();
+    const [catalog, records] = await Promise.all([store.catalog(), store.all()]);
+    const routes = new Map(catalog.map((route) => [route.id, route]));
+    for (const record of records) routes.set(record.routeId, summaryOf(record.packet.route));
+    if (routes.size === 0) throw error;
+    return [...routes.values()].sort((a, b) => a.distanceMeters - b.distanceMeters);
   }
 }
 
@@ -76,7 +94,7 @@ export async function fetchRouteDetail(id: number, signal?: AbortSignal): Promis
   catch (error) {
     if (!isUnreachable(error)) throw error;
     const saved = await routeStore().get(id);
-    if (!saved) throw error;
+    if (!saved) throw new RouteUnavailableOfflineError();
     return saved.packet.route;
   }
 }

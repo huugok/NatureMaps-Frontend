@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProvider } from '../../context/AppContext'
 import { RouteDetail } from './RouteDetail'
-import { fetchRouteDetail } from '../../services/routes'
+import { fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes'
 import type { RouteDetail as RouteDetailData } from '../../services/routes'
 
 // La ficha habla con GET /routes/:id a través de services/routes; se simula el
@@ -223,6 +223,16 @@ describe('RouteDetail', () => {
     renderDetail('abc')
     expect(screen.getByRole('alert')).toHaveTextContent('Esta ruta no existe o ya no está disponible.')
     expect(mockFetchRouteDetail).not.toHaveBeenCalled()
+  })
+
+  it('avisa cuando la ruta no está descargada y permite reintentar al volver la red', async () => {
+    const user = userEvent.setup()
+    mockFetchRouteDetail.mockRejectedValueOnce(new RouteUnavailableOfflineError())
+    renderDetail()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta ruta no está disponible sin conexión.')
+    mockFetchRouteDetail.mockResolvedValueOnce(route)
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('heading', { name: route.name })).toBeInTheDocument()
   })
 
   it('404 y fallo de red son estados distintos', async () => {

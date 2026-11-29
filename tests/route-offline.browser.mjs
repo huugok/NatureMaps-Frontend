@@ -46,11 +46,17 @@ const previewServer = await preview({
 const server = previewServer.httpServer
 const origin = `http://127.0.0.1:${server.address().port}`
 const packet = structuredClone(routePacket)
+packet.route.stops.push({ ...packet.route.stops[1], id: 3, name: 'Jardín histórico', latitude: 39.4712, longitude: -0.3813 })
+packet.stops.push({ kind: 'poi', id: 3, plant: null, poi: { ...packet.stops[1].poi, id: 3, name: 'Jardín histórico' } })
+packet.route.path.push({ latitude: 39.4712, longitude: -0.3813 })
 packet.route.stops.push({ kind: 'sponsor', id: 999, speciesId: null, name: 'Comercio local', businessName: 'Comercio local', sponsorLocation: 'Calle de prueba 1', latitude: 39.4705, longitude: -0.3805 })
 packet.route.stopsCount = packet.route.stops.length
 packet.stops.push({ kind: 'sponsor', id: 999, plant: null, poi: null, sponsor: { name: 'Comercio local', businessName: 'Comercio local', sponsorLocation: 'Calle de prueba 1' } })
 packet.images[0].url = `${origin}/photo.png`
 packet.species[0].image = packet.images[0]
+packet.stops[1].poi.image = packet.images[0]
+packet.stops[2].poi.image = packet.images[0]
+const unsavedRoute = { ...packet.route, id: 9, name: 'Ruta sin descargar' }
 let offline = false
 let tileDownloads = 0
 const browser = await chromium.launch({ channel: process.env.NATUREMAPS_BROWSER ?? 'msedge', headless: true })
@@ -67,7 +73,8 @@ try {
     else if (url.pathname === '/routes/8/offline') data = { ...packet, route: { ...packet.route, id: 8, name: 'Segunda ruta' } }
     else if (url.pathname === '/routes/7') data = packet.route
     else if (url.pathname === '/routes/8') data = { ...packet.route, id: 8, name: 'Segunda ruta' }
-    else if (url.pathname === '/routes') data = { total: 1, routes: [packet.route] }
+    else if (url.pathname === '/routes/9') data = unsavedRoute
+    else if (url.pathname === '/routes') data = { total: 3, routes: [packet.route, { ...packet.route, id: 8, name: 'Segunda ruta' }, unsavedRoute] }
     else if (url.pathname === '/species/5') data = packet.species[0]
     else if (url.pathname === '/species') data = { species: packet.species }
     else if (url.pathname === '/sponsors') data = []
@@ -117,12 +124,12 @@ try {
   await page.getByRole('button', { name: 'Cancelar descarga' }).click()
   await page.getByRole('button', { name: 'Volver a descargar', exact: true }).waitFor()
   assert.deepEqual(await page.evaluate(async () => {
-    const database = await new Promise((done) => { const request = indexedDB.open('naturemaps-offline-routes', 3); request.onsuccess = () => done(request.result) })
+    const database = await new Promise((done) => { const request = indexedDB.open('naturemaps-offline-routes', 4); request.onsuccess = () => done(request.result) })
     const stores = [...database.objectStoreNames]
     const rows = await new Promise((done) => { const request = database.transaction('routes').objectStore('routes').getAll(); request.onsuccess = () => done(request.result) })
     database.close()
     return { count: rows.length, images: rows[0].images.length, stores }
-  }), { count: 1, images: 1, stores: ['routes'] }, 'la migración y la cancelación conservan fichas y fotos; se retira el PMTiles antiguo')
+  }), { count: 1, images: 1, stores: ['catalog', 'routes'] }, 'la migración y la cancelación conservan fichas y fotos; se retira el PMTiles antiguo')
   imageDelay = 0
   await page.getByRole('button', { name: 'Volver a descargar', exact: true }).click()
   await page.getByText(/Disponible sin conexión/).waitFor()
@@ -141,9 +148,28 @@ try {
   await page.getByRole('button', { name: 'Descargar ruta', exact: true }).click()
   await page.getByText(/Disponible sin conexión/).waitFor()
   assert.ok(tileDownloads > 0, 'el proveedor simulado sirve teselas')
-  await page.goto(`${origin}/rutas/7`)
+  await page.goto(`${origin}/rutas`)
+  const savedCard = page.getByRole('button', { name: packet.route.name, exact: true })
+  await savedCard.getByText('Disponible sin conexión', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: unsavedRoute.name, exact: true }).getByText('Disponible sin conexión', { exact: true }).count(), 0)
+  await savedCard.click()
+  await page.getByRole('heading', { name: packet.route.name, exact: true }).waitFor()
   offline = true
   await context.setOffline(true)
+  assert.ok(await page.locator('.leaflet-overlay-pane svg path').count() > 0, 'la ruta abierta sigue visible al perder la red')
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await page.getByRole('link', { name: 'Descargas', exact: true }).click()
+  await page.getByRole('heading', { level: 1, name: 'Descargas', exact: true }).waitFor()
+  await page.reload()
+  await page.getByRole('region', { name: 'Rutas descargadas', exact: true }).locator('a[href="/rutas/7"]').click()
+  await page.getByRole('heading', { name: packet.route.name, exact: true }).waitFor()
+  await page.getByRole('tab', { name: 'Ver Rutas botánicas y culturales', exact: true }).click()
+  await page.getByRole('button', { name: unsavedRoute.name, exact: true }).click()
+  await page.getByRole('alert').filter({ hasText: 'Esta ruta no está disponible sin conexión.' }).waitFor()
+  await page.reload()
+  await page.getByRole('alert').filter({ hasText: 'Esta ruta no está disponible sin conexión.' }).waitFor()
+  await page.getByRole('tab', { name: 'Ver Rutas botánicas y culturales', exact: true }).click()
+  await page.getByRole('button', { name: packet.route.name, exact: true }).click()
   await page.reload()
   await page.getByRole('heading', { name: packet.route.name, exact: true }).waitFor()
   await page.getByText(/Disponible sin conexión/).waitFor()
@@ -167,8 +193,13 @@ try {
   await page.locator('summary').filter({ hasText: 'Naranjo' }).click()
   await page.getByText('Ficha del naranjo.', { exact: true }).waitFor()
   await page.waitForFunction(() => [...document.images].some((image) => image.alt === 'Naranjo' && image.naturalWidth > 0))
+  assert.equal(await page.getByRole('region', { name: 'Paradas del recorrido', exact: true }).getByRole('listitem').count(), 4)
+  assert.deepEqual(await page.getByRole('region', { name: 'Fichas guardadas de las paradas', exact: true }).locator('summary').allTextContents(), ['1. Naranjo', '2. Torre', '3. Jardín histórico', '4. Comercio local'])
   await page.locator('summary').filter({ hasText: 'Torre' }).click()
-  await page.getByText('Una torre histórica.', { exact: true }).waitFor()
+  const towerCard = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: 'Torre' }) })
+  await towerCard.getByText('Una torre histórica.', { exact: true }).waitFor()
+  await page.waitForFunction(() => [...document.images].some((image) => image.alt === 'Torre' && image.naturalWidth > 0))
+  await page.locator('summary').filter({ hasText: 'Jardín histórico' }).click()
   await page.locator('summary').filter({ hasText: 'Comercio local' }).click()
   await page.getByText('Calle de prueba 1', { exact: true }).waitFor()
   await page.screenshot({ path: resolve(root, 'offline-route.png'), fullPage: true })
@@ -183,16 +214,28 @@ try {
   await reopened.getByRole('button', { name: 'Eliminar descarga', exact: true }).click()
   await reopened.getByRole('button', { name: 'Descargar ruta', exact: true }).waitFor()
   await reopened.reload()
-  await reopened.getByRole('alert').filter({ hasText: 'No se pudieron cargar las rutas.' }).waitFor()
+  await reopened.getByRole('alert').filter({ hasText: 'Esta ruta no está disponible sin conexión.' }).waitFor()
   await reopened.getByRole('tab', { name: 'Ver Rutas botánicas y culturales', exact: true }).click()
   await reopened.getByRole('link', { name: 'Ver ficha', exact: true }).click()
   await reopened.getByRole('heading', { name: 'Segunda ruta', exact: true }).waitFor()
   await reopened.waitForFunction(() => [...document.querySelectorAll('.leaflet-tile-pane img')].some(image => image.src.startsWith('blob:') && image.naturalWidth === 256))
+  // Si faltan teselas, el recorrido y las posiciones no dependen del fondo.
+  await reopened.evaluate(async () => {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('naturemaps-route-tiles-v1-')) continue
+      const cache = await caches.open(name)
+      for (const request of await cache.keys()) await cache.delete(request)
+    }
+  })
+  await reopened.reload()
+  await reopened.getByRole('heading', { name: 'Segunda ruta', exact: true }).waitFor()
+  assert.ok(await reopened.locator('.leaflet-overlay-pane svg path').count() > 0, 'sin fondo se conserva el recorrido')
+  assert.equal(await reopened.locator('.leaflet-marker-pane .leaflet-marker-icon').count(), 5, 'sin fondo se conservan inicio y cuatro paradas')
   await reopened.getByRole('button', { name: 'Eliminar descarga', exact: true }).click()
   await reopened.waitForFunction(async () => !(await caches.keys()).some(name => name.startsWith('naturemaps-route-tiles-v1-')))
   assert.equal(await reopened.evaluate(async () => (await (await caches.open('naturemaps-tiles-v1')).match('https://example.test/park-sentinel.png')).text()), 'saved park tile', 'borrar todas las rutas conserva la caché de parques')
   assert.deepEqual(errors, [])
-  console.log('PASS: teselas simuladas en Cache API, recarga offline, cancelación, migración IDB, fichas, imágenes, reapertura y eliminación')
+  console.log('PASS: cuatro paradas, indicadores, Ajustes/Descargas, aviso sin descarga, mapa sin fondo, teselas simuladas en Cache API, recarga offline, cancelación, migración IDB, fichas, imágenes, reapertura y eliminación')
 } finally {
   await browser.close()
   await new Promise((done) => server.close(done))

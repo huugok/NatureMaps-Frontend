@@ -17,6 +17,7 @@ describe('Settings', () => {
   it('enlaza al cambio de modo y al catálogo', async () => {
     vi.mocked(checkHealth).mockResolvedValue(true)
     renderWithProviders(<Settings language="es" onBack={onBack} />)
+    expect(screen.getByRole('link', { name: 'Descargas' })).toHaveAttribute('href', '/ajustes/descargas')
     expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/modo')
     expect(screen.getByRole('link', { name: /catálogo de componentes/i })).toHaveAttribute('href', '/componentes')
     await screen.findByText('Conectado')

@@ -6,7 +6,7 @@ import { Page } from '../../components/Page';
 import { Badge } from '../../components/ui/Badge';
 import { useApp } from '../../context/useApp';
 import { formatDistance, formatDuration } from '../../i18n/format';
-import { fetchRouteDetail } from '../../services/routes';
+import { fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes';
 import type { RouteDetail as RouteDetailData, RouteStop } from '../../services/routes';
 import { RouteMap } from './RouteMap';
 
@@ -18,6 +18,7 @@ import { RouteMap } from './RouteMap';
 type DetailState =
   | { status: 'loading' }
   | { status: 'ready'; route: RouteDetailData }
+  | { status: 'offlineUnavailable' }
   | { status: 'notFound' }
   | { status: 'error' };
 
@@ -44,7 +45,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setState({ status: error && typeof error === 'object' && (error as { status?: number }).status === 404 ? 'notFound' : 'error' });
+          setState({ status: error instanceof RouteUnavailableOfflineError ? 'offlineUnavailable' : error && typeof error === 'object' && (error as { status?: number }).status === 404 ? 'notFound' : 'error' });
         }
       });
     return () => {
@@ -72,12 +73,12 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
     );
   }
 
-  if (state.status === 'notFound' || state.status === 'error') {
+  if (state.status === 'notFound' || state.status === 'error' || state.status === 'offlineUnavailable') {
     return (
       <Page title={t('routes.title')} back>
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="text-small text-muted">
-            {state.status === 'notFound' ? t('routes.notFound') : t('routes.error')}
+            {state.status === 'offlineUnavailable' ? t('routeOffline.unavailable') : state.status === 'notFound' ? t('routes.notFound') : t('routes.error')}
           </p>
           <button
             type="button"

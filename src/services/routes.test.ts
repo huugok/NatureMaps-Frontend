@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { savedRoute } from '../test/routeOfflineFixtures';
 import { createMemoryRouteStore, setOfflineRouteStore } from './offlineRouteStorage';
-import { fetchRouteDetail, fetchRouteList } from './routes';
+import { fetchRouteDetail, fetchRouteList, RouteUnavailableOfflineError } from './routes';
 import { getSpeciesDetail } from './ficha';
 
 afterEach(() => { vi.unstubAllGlobals(); setOfflineRouteStore(); });
@@ -20,6 +20,31 @@ describe('lectura de rutas y fichas guardadas', () => {
     expect((await fetchRouteList())[0]!.id).toBe(7);
     expect((await fetchRouteDetail(7)).path).toHaveLength(2);
     expect((await getSpeciesDetail(5, 'es')).content).toBe('Ficha del naranjo.');
+  });
+
+  it('recuerda tarjetas sin descargar sus fichas y las conserva tras borrar una descarga', async () => {
+    const store = await prepare();
+    const first = savedRoute().packet.route;
+    const other = { ...first, id: 9, name: 'Ruta sin descargar' };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ routes: [first, other] }))));
+    expect(await fetchRouteList()).toHaveLength(2);
+    const catalog = await store.catalog();
+    expect(catalog[1]).not.toHaveProperty('stops');
+    expect(catalog[1]).not.toHaveProperty('path');
+    expect(await store.get(9)).toBeUndefined();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    expect((await fetchRouteList()).map((route) => route.id)).toEqual([7, 9]);
+    await expect(fetchRouteDetail(9)).rejects.toBeInstanceOf(RouteUnavailableOfflineError);
+    await store.delete(7);
+    expect((await fetchRouteList()).map((route) => route.id)).toEqual([7, 9]);
+    await expect(fetchRouteDetail(7)).rejects.toBeInstanceOf(RouteUnavailableOfflineError);
+  });
+
+  it('un fallo al recordar el catálogo no impide consultarlo con red', async () => {
+    const store = await prepare();
+    vi.spyOn(store, 'saveCatalog').mockRejectedValue(new Error('quota exceeded'));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ routes: [savedRoute().packet.route] }))));
+    expect((await fetchRouteList())[0]!.id).toBe(7);
   });
 
   it('un 5xx permite leer la copia, un 404 sigue siendo un error', async () => {
