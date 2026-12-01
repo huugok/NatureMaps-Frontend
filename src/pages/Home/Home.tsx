@@ -1,23 +1,49 @@
-import { BookOpen, Flower2, Leaf, Route, ScanLine } from 'lucide-react'
+import { ArrowRight, BookOpen, Flower2, MapPin, Route as RouteIcon, ScanLine, Search } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { useEffect, useState } from 'react'
-import { Page } from '../../components/Page'
-import { Badge } from '../../components/ui/Badge'
-import { Card } from '../../components/ui/Card'
-import { List } from '../../components/ui/List'
-import { ListItem } from '../../components/ui/ListItem'
 import { getModeOption } from '../../constants/modes'
 import { useApp } from '../../context/useApp'
-import { getFloweringSpecies } from '../../services/ficha'
-import type { FichaListItem } from '../../services/ficha'
-import { commonNameFor } from '../../services/ficha'
 import { repairTextEncoding } from '../../i18n/format'
+import { commonNameFor, getFloweringSpecies } from '../../services/ficha'
+import type { FichaListItem } from '../../services/ficha'
+import { HERO_TITLES, SUGGESTED_ROUTES, heroImageFor } from './constants'
 
-/** Inicio. Cada modo podrá tener su propio contenido debajo de los accesos. */
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+interface QuickLinkProps {
+  to: string
+  icon: LucideIcon
+  label: string
+  ariaLabel: string
+}
+
+function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
+  return (
+    <Link
+      to={to}
+      aria-label={ariaLabel}
+      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 py-2 text-caption text-ink shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98]"
+    >
+      <Icon size={16} strokeWidth={2} aria-hidden="true" className="text-accent" />
+      <span>{label}</span>
+    </Link>
+  )
+}
+
+/**
+ * Inicio con aspecto de app nativa: buscador, hero del modo, accesos rápidos,
+ * carrusel de rutas sugeridas y planta en floración destacada.
+ */
 export function Home() {
   const { mode, lang, t } = useApp()
   const [featuredPlants, setFeaturedPlants] = useState<FichaListItem[]>([])
   const [featuredIndex, setFeaturedIndex] = useState(0)
+  const [activeRoute, setActiveRoute] = useState(0)
+  const carouselRef = useRef<HTMLDivElement>(null)
+  const routeRefs = useRef<Array<HTMLAnchorElement | null>>([])
 
   useEffect(() => {
     let cancelled = false
@@ -33,7 +59,7 @@ export function Home() {
   }, [lang])
 
   useEffect(() => {
-    if (featuredPlants.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (featuredPlants.length < 2 || prefersReducedMotion()) return
     const interval = window.setInterval(() => {
       setFeaturedIndex((index) => (index + 1) % featuredPlants.length)
     }, 5000)
@@ -44,37 +70,156 @@ export function Home() {
 
   const option = getModeOption(mode)
   const featured = featuredPlants[featuredIndex] ?? null
+  const featuredName = featured
+    ? repairTextEncoding(commonNameFor(featured.names, lang) ?? featured.scientificName)
+    : t('home.featuredFallback')
+
+  const syncActiveRoute = () => {
+    const container = carouselRef.current
+    if (!container) return
+    const cards = Array.from(container.children) as HTMLElement[]
+    let nearest = 0
+    let shortest = Number.POSITIVE_INFINITY
+    cards.forEach((card, index) => {
+      const distance = Math.abs(card.offsetLeft - container.offsetLeft - container.scrollLeft)
+      if (distance < shortest) {
+        shortest = distance
+        nearest = index
+      }
+    })
+    setActiveRoute(nearest)
+  }
+
+  const goToRoute = (index: number) => {
+    const container = carouselRef.current
+    const card = routeRefs.current[index]
+    if (container && card) {
+      container.scrollTo?.({
+        left: card.offsetLeft - container.offsetLeft,
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      })
+    }
+    setActiveRoute(index)
+  }
 
   return (
-    <Page
-      title={t('home.title')}
-      subtitle={t('home.subtitle')}
-    >
-      <Badge solid>{t(option.titleKey).toUpperCase()}</Badge>
+    <div className="flex min-h-full flex-col bg-surface pt-[env(safe-area-inset-top)]">
+      <div className="flex justify-end px-4 pt-4">
+        <Link
+          to="/buscar"
+          aria-label={t('nav.search.aria')}
+          className="flex h-10 w-40 items-center gap-2 rounded-full bg-surface px-4 text-small text-muted shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98]"
+        >
+          <Search size={17} strokeWidth={2} aria-hidden="true" />
+          <span>{t('nav.search')}</span>
+        </Link>
+      </div>
 
-      <Card variant="accent">
-        <p className="font-display text-heading">Nature MAPS</p>
-        <p className="mt-1 text-small opacity-85">{t(option.descriptionKey)}</p>
-      </Card>
-
-      <Link to="/floracion" aria-label={t('home.floweringCard')} className="group relative block h-40 overflow-hidden rounded-card bg-night shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-        {featured?.image?.url && <img key={featured.id} src={featured.image.url} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105" />}
-        <div className="absolute inset-0 bg-black/45" />
-        <div className="absolute inset-x-0 bottom-0 p-4 text-white">
-          <p className="font-display text-heading">{t('home.floweringCard')}</p>
-          <p key={featured?.id ?? 'empty'} className="mt-1 text-small">
-            {featured ? repairTextEncoding(commonNameFor(featured.names, lang) ?? featured.scientificName) : t('home.floweringCardDesc')}
-          </p>
+      <section aria-label={t('home.hero.label')} className="relative mx-4 mt-4 h-[300px] shrink-0 overflow-hidden rounded-panel bg-night shadow-raised">
+        <img src={heroImageFor(mode)} alt="" className="absolute inset-0 size-full object-cover ring-1 ring-inset ring-black/10" />
+        <div className="absolute inset-0 bg-night/45" />
+        <div className="absolute inset-x-0 top-0 p-4">
+          <span className="inline-flex rounded-full bg-surface/90 px-3 py-1.5 text-caption font-bold uppercase tracking-wider text-accent">
+            {t(option.titleKey).toUpperCase()}
+          </span>
         </div>
-      </Link>
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <h1 className="font-display text-title text-on-accent text-balance">{t('home.title')}</h1>
+            <p className="mt-1 font-display text-heading text-on-accent text-balance">{t(HERO_TITLES[mode])}</p>
+            <p className="mt-1 text-small text-on-accent/90 text-pretty">{t(option.descriptionKey)}</p>
+          </div>
+          <Link
+            to="/mapa"
+            aria-label={t('home.map')}
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-on-accent shadow-float outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 active:scale-95"
+          >
+            <MapPin size={22} strokeWidth={2.2} aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
 
-      <List>
-        <ListItem icon={ScanLine} title={t('home.scan')} to="/escanear" />
-        <ListItem icon={Leaf} title={t('home.map')} to="/mapa" />
-        <ListItem icon={Route} title={t('home.routes')} to="/rutas" />
-        <ListItem icon={Flower2} title={t('home.ficha')} subtitle={t('home.fichaDesc')} to="/ficha" />
-        <ListItem icon={BookOpen} title={t('home.discover')} subtitle={t('home.discoverDesc')} to="/descubre" />
-      </List>
-    </Page>
+      <nav aria-label={t('home.shortcuts')} className="mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
+        <QuickLink to="/escanear" icon={ScanLine} label={t('home.short.scan')} ariaLabel={t('home.scan')} />
+        <QuickLink to="/rutas" icon={RouteIcon} label={t('home.short.routes')} ariaLabel={t('home.routes')} />
+        <QuickLink to="/ficha" icon={Flower2} label={t('home.short.ficha')} ariaLabel={t('home.ficha')} />
+        <QuickLink to="/descubre" icon={BookOpen} label={t('home.short.discover')} ariaLabel={t('home.discover')} />
+      </nav>
+
+      <section aria-label={t('home.routeCarousel')} className="mt-6">
+        <h2 className="px-4 font-display text-[22px] leading-snug text-ink text-balance">{t('home.routesForYou')}</h2>
+        <div
+          ref={carouselRef}
+          onScroll={syncActiveRoute}
+          className="mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-2"
+        >
+          {SUGGESTED_ROUTES.map((route, index) => (
+            <Link
+              key={route.id}
+              ref={(element) => { routeRefs.current[index] = element }}
+              to="/rutas"
+              className="group w-[180px] shrink-0 snap-start overflow-hidden rounded-panel bg-surface shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <div className="h-[105px] overflow-hidden">
+                <img
+                  src={route.image}
+                  alt=""
+                  className="size-full object-cover ring-1 ring-inset ring-black/10 transition-transform group-hover:scale-105"
+                />
+              </div>
+              <div className="px-3 pb-3 pt-2.5">
+                <p className="font-display text-small font-semibold text-ink">{t(route.titleKey)}</p>
+                <p className="mt-1 text-caption text-muted tabular-nums">{route.distance} · {route.duration}</p>
+                <p className="text-caption text-muted">{t('home.route.stops', { count: route.stopsCount })}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {route.tags.map((tag) => (
+                    <span key={tag} className="rounded-full bg-accent-soft px-2.5 py-1 text-caption font-semibold text-accent">
+                      {t(tag)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+        <div className="mt-2 flex items-center justify-center gap-0.5" role="group" aria-label={t('home.routeDots')}>
+          {SUGGESTED_ROUTES.map((route, index) => (
+            <button
+              key={route.id}
+              type="button"
+              aria-label={t('home.goToRoute', { index: index + 1 })}
+              aria-current={index === activeRoute ? 'true' : undefined}
+              onClick={() => goToRoute(index)}
+              className="grid size-8 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <span className={`size-2.5 rounded-full transition-colors ${index === activeRoute ? 'bg-accent' : 'bg-line-strong'}`} />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-5 px-4 pb-8">
+        <Link
+          to="/floracion"
+          aria-label={t('home.featuredAria')}
+          className="group relative block h-[200px] overflow-hidden rounded-panel bg-night shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <img
+            key={featured?.id ?? 'fallback'}
+            src={featured?.image?.url ?? '/images/home/featured.jpg'}
+            alt=""
+            className="absolute inset-0 size-full object-cover ring-1 ring-inset ring-black/10 transition-transform group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-night/50" />
+          <div className="absolute inset-x-0 top-0 p-4">
+            <p className="font-display text-small text-on-accent/90">{t('home.featuredPlant')}</p>
+            <p className="mt-0.5 font-display text-heading text-on-accent text-balance">{featuredName}</p>
+          </div>
+          <span className="absolute right-4 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-warm text-night">
+            <ArrowRight size={20} strokeWidth={2.4} aria-hidden="true" />
+          </span>
+        </Link>
+      </section>
+    </div>
   )
 }
