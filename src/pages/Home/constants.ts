@@ -1,5 +1,4 @@
 import type { StringKey } from '../../i18n/strings'
-import type { Mode } from '../../types'
 
 /** Contenido de las tarjetas sugeridas del mockup de alta fidelidad del Home. */
 export interface SuggestedRoute {
@@ -41,17 +40,3 @@ export const SUGGESTED_ROUTES: SuggestedRoute[] = [
     tags: ['home.tag.nature', 'home.tag.sunset'],
   },
 ]
-
-/** Cabecera del hero: el paseo y la aventura cuentan historias distintas. */
-export const HERO_TITLES: Record<Mode, StringKey> = {
-  aventura: 'home.hero.aventura',
-  descubridor: 'home.hero.descubridor',
-  esencial: 'home.hero.esencial',
-  educativo: 'home.hero.educativo',
-}
-
-export function heroImageFor(mode: Mode): string {
-  return mode === 'aventura'
-    ? '/images/home/hero-aventura.jpg'
-    : '/images/home/hero-paseo.jpg'
-}

@@ -2,12 +2,11 @@ import { ArrowRight, BookOpen, Flower2, MapPin, Route as RouteIcon, ScanLine, Se
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { getModeOption } from '../../constants/modes'
 import { useApp } from '../../context/useApp'
 import { repairTextEncoding } from '../../i18n/format'
 import { commonNameFor, getFloweringSpecies } from '../../services/ficha'
 import type { FichaListItem } from '../../services/ficha'
-import { HERO_TITLES, SUGGESTED_ROUTES, heroImageFor } from './constants'
+import { SUGGESTED_ROUTES } from './constants'
 
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -34,8 +33,8 @@ function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
 }
 
 /**
- * Inicio con aspecto de app nativa: buscador, hero del modo, accesos rápidos,
- * carrusel de rutas sugeridas y planta en floración destacada.
+ * Inicio con aspecto de app nativa: cabecera en blanco con el buscador,
+ * carrusel de rutas sugeridas, accesos rápidos y planta en floración destacada.
  */
 export function Home() {
   const { mode, lang, t } = useApp()
@@ -68,7 +67,6 @@ export function Home() {
 
   if (!mode) return <Navigate to="/modo" replace />
 
-  const option = getModeOption(mode)
   const featured = featuredPlants[featuredIndex] ?? null
   const featuredName = featured
     ? repairTextEncoding(commonNameFor(featured.names, lang) ?? featured.scientificName)
@@ -115,43 +113,15 @@ export function Home() {
         </Link>
       </div>
 
-      <section aria-label={t('home.hero.label')} className="relative mx-4 mt-10 h-[280px] shrink-0 overflow-hidden rounded-panel bg-night shadow-raised">
-        <img src={heroImageFor(mode)} alt="" className="absolute inset-0 size-full object-cover ring-1 ring-inset ring-black/10" />
-        <div className="absolute inset-0 bg-night/45" />
-        <div className="absolute inset-x-0 top-0 p-4">
-          <span className="inline-flex rounded-full bg-surface/90 px-3 py-1.5 text-caption font-bold uppercase tracking-wider text-accent">
-            {t(option.titleKey).toUpperCase()}
-          </span>
-        </div>
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
-          <div className="min-w-0">
-            <h1 className="font-display text-title text-on-accent text-balance">{t('home.title')}</h1>
-            <p className="mt-1 font-display text-heading text-on-accent text-balance">{t(HERO_TITLES[mode])}</p>
-            <p className="mt-1 text-small text-on-accent/90 text-pretty">{t(option.descriptionKey)}</p>
-          </div>
-          <Link
-            to="/mapa"
-            aria-label={t('home.map')}
-            className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-on-accent shadow-float outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 active:scale-95"
-          >
-            <MapPin size={22} strokeWidth={2.2} aria-hidden="true" />
-          </Link>
-        </div>
-      </section>
+      {/* Cabecera en blanco, como en el mockup: solo el buscador y espacio. */}
+      <div aria-hidden="true" className="h-[310px] shrink-0" />
 
-      <nav aria-label={t('home.shortcuts')} className="mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
-        <QuickLink to="/escanear" icon={ScanLine} label={t('home.short.scan')} ariaLabel={t('home.scan')} />
-        <QuickLink to="/rutas" icon={RouteIcon} label={t('home.short.routes')} ariaLabel={t('home.routes')} />
-        <QuickLink to="/ficha" icon={Flower2} label={t('home.short.ficha')} ariaLabel={t('home.ficha')} />
-        <QuickLink to="/descubre" icon={BookOpen} label={t('home.short.discover')} ariaLabel={t('home.discover')} />
-      </nav>
-
-      <section aria-label={t('home.routeCarousel')} className="mt-6">
+      <section aria-label={t('home.routeCarousel')} className="mt-2">
         <h2 className="px-4 font-display text-[22px] leading-snug text-ink text-balance">{t('home.routesForYou')}</h2>
         <div
           ref={carouselRef}
           onScroll={syncActiveRoute}
-          className="mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-2"
+          className="mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-2 scroll-pl-4 scroll-pr-4"
         >
           {SUGGESTED_ROUTES.map((route, index) => (
             <Link
@@ -197,6 +167,14 @@ export function Home() {
           ))}
         </div>
       </section>
+
+      <nav aria-label={t('home.shortcuts')} className="mt-4 flex gap-2 overflow-x-auto px-4 pb-1 scroll-pl-4">
+        <QuickLink to="/mapa" icon={MapPin} label={t('home.short.map')} ariaLabel={t('home.map')} />
+        <QuickLink to="/escanear" icon={ScanLine} label={t('home.short.scan')} ariaLabel={t('home.scan')} />
+        <QuickLink to="/rutas" icon={RouteIcon} label={t('home.short.routes')} ariaLabel={t('home.routes')} />
+        <QuickLink to="/ficha" icon={Flower2} label={t('home.short.ficha')} ariaLabel={t('home.ficha')} />
+        <QuickLink to="/descubre" icon={BookOpen} label={t('home.short.discover')} ariaLabel={t('home.discover')} />
+      </nav>
 
       <section className="mt-5 px-4 pb-8">
         <Link

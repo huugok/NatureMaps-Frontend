@@ -25,13 +25,12 @@ describe('Home', () => {
     expect(screen.getByText('Elegir modo')).toBeInTheDocument()
   })
 
-  it('con modo muestra el hero, su nombre y los accesos', () => {
+  it('con modo muestra la cabecera en blanco con el buscador y los accesos', () => {
     setMode('aventura')
     renderHome()
 
-    expect(screen.getByText('MODO AVENTURA')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hola, explorador')
-    expect(screen.getByText('Cada ruta, una aventura')).toBeInTheDocument()
+    expect(screen.queryByText('Hola, explorador')).not.toBeInTheDocument()
+    expect(screen.queryByText('MODO AVENTURA')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /ver el mapa/i })).toHaveAttribute('href', '/mapa')
     expect(screen.getByRole('link', { name: /identificar una planta/i })).toHaveAttribute('href', '/escanear')
     expect(screen.getByRole('link', { name: /explorar rutas/i })).toHaveAttribute('href', '/rutas')
@@ -68,12 +67,11 @@ describe('Home', () => {
     expect(screen.getByRole('link', { name: /ver la planta destacada/i })).toHaveAttribute('href', '/floracion')
   })
 
-  it('traduce el hero, las rutas y la planta destacada al valenciano', () => {
+  it('traduce las rutas y la planta destacada al valenciano', () => {
     setMode('descubridor')
     localStorage.setItem('naturemaps.language', 'va')
     renderHome()
 
-    expect(screen.getByText('Passeja entre arbres i història')).toBeInTheDocument()
     expect(screen.getByText('Hem pensat en algunes rutes per a tu')).toBeInTheDocument()
     expect(screen.getByText('Pel matí')).toBeInTheDocument()
     expect(screen.getByText('Liri Africà')).toBeInTheDocument()
