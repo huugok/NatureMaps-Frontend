@@ -103,8 +103,8 @@ export function Home() {
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-surface pt-[env(safe-area-inset-top)]">
-      <div className="flex justify-end px-4 pt-4">
+    <div className="flex min-h-full flex-col bg-surface pt-[calc(env(safe-area-inset-top)+var(--app-top-inset))]">
+      <div className="flex justify-end px-4 pt-5">
         <Link
           to="/buscar"
           aria-label={t('nav.search.aria')}
@@ -115,7 +115,7 @@ export function Home() {
         </Link>
       </div>
 
-      <section aria-label={t('home.hero.label')} className="relative mx-4 mt-4 h-[300px] shrink-0 overflow-hidden rounded-panel bg-night shadow-raised">
+      <section aria-label={t('home.hero.label')} className="relative mx-4 mt-10 h-[280px] shrink-0 overflow-hidden rounded-panel bg-night shadow-raised">
         <img src={heroImageFor(mode)} alt="" className="absolute inset-0 size-full object-cover ring-1 ring-inset ring-black/10" />
         <div className="absolute inset-0 bg-night/45" />
         <div className="absolute inset-x-0 top-0 p-4">
