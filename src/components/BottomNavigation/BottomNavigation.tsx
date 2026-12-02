@@ -9,14 +9,14 @@ const TAB_TEXT: Record<TabId, { label: StringKey; aria: StringKey }> = {
   mapa: { label: 'nav.map', aria: 'nav.map.aria' },
   escanear: { label: 'nav.scan', aria: 'nav.scan.aria' },
   rutas: { label: 'nav.routes', aria: 'nav.routes.aria' },
-  ajustes: { label: 'settings.title', aria: 'settings.title' },
+  ajustes: { label: 'settings.title', aria: 'nav.settings.aria' },
 };
 
 export interface BottomNavigationProps {
   /**
    * The currently active tab ID. If provided, the component acts as controlled.
    */
-  activeTab?: TabId;
+  activeTab?: TabId | null;
   /**
    * Initial active tab when uncontrolled. Defaults to 'mapa'.
    */

@@ -3,7 +3,10 @@ import type { TabId } from '../../types/navigation'
 import { BottomNavigation, DEFAULT_TABS } from '../BottomNavigation'
 
 /** Las rutas de las pestañas coinciden con su id. */
-function tabFromPath(pathname: string): TabId {
+function tabFromPath(pathname: string): TabId | null {
+  // El catálogo se abre desde Inicio, pero no es una pestaña de la barra.
+  // No marques Inicio como activo mientras se muestra otra pantalla.
+  if (pathname === '/catalogo') return null
   const id = pathname.split('/')[1]
   return DEFAULT_TABS.find((tab) => tab.id === id)?.id ?? 'inicio'
 }

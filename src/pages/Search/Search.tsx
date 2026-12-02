@@ -91,24 +91,33 @@ export function Search({ onSelectSpecies }: SearchProps) {
           <ul className="grid grid-cols-2 gap-3">
             {visible.map((species) => {
               const commonName = repairTextEncoding(commonNameFor(species.names, lang) ?? species.scientificName)
-              return (
-                <li key={species.id}>
-                  <button type="button" onClick={() => onSelectSpecies?.(species)} className="flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-catalog-line bg-surface text-left shadow-raised transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal">
-                    <span className="relative block aspect-square w-full bg-catalog-soft">
-                      {species.image?.url ? <img src={species.image.url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover outline outline-1 -outline-offset-1 outline-black/10" /> : <span className="grid h-full place-items-center text-catalog-teal"><Sprout size={40} aria-hidden="true" /></span>}
-                    </span>
-                    <span className="flex min-h-[64px] w-full flex-col p-2.5">
-                      <span className="line-clamp-2 text-small font-bold leading-tight text-ink">{commonName}</span>
-                      <span className="mt-1 line-clamp-1 text-caption italic text-muted">{repairTextEncoding(species.scientificName)}</span>
-                    </span>
-                  </button>
-                </li>
-              )
+              return <SpeciesCard key={species.id} species={species} commonName={commonName} onSelect={onSelectSpecies} />
             })}
           </ul>
           <div aria-hidden="true" className="h-48 shrink-0" />
         </>
       )}
     </Page>
+  )
+}
+
+function SpeciesCard({ species, commonName, onSelect }: {
+  species: FichaListItem
+  commonName: string
+  onSelect?: (species: FichaListItem) => void
+}) {
+  const [imageFailed, setImageFailed] = useState(false)
+  return (
+    <li>
+      <button type="button" onClick={() => onSelect?.(species)} className="flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-catalog-line bg-surface text-left shadow-raised transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal">
+        <span className="relative block aspect-square w-full bg-catalog-soft">
+          {species.image?.url && !imageFailed ? <img src={species.image.url} alt="" loading="lazy" onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover outline outline-1 -outline-offset-1 outline-black/10" /> : <span className="grid h-full place-items-center text-catalog-teal"><Sprout size={40} aria-hidden="true" /></span>}
+        </span>
+        <span className="flex min-h-[64px] w-full flex-col p-2.5">
+          <span className="line-clamp-2 text-small font-bold leading-tight text-ink">{commonName}</span>
+          <span className="mt-1 line-clamp-1 text-caption italic text-muted">{repairTextEncoding(species.scientificName)}</span>
+        </span>
+      </button>
+    </li>
   )
 }
