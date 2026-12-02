@@ -203,6 +203,16 @@
   }
 }
 
+/* Hero del Inicio: degradado del mockup de paseo y aventura. */
+.home-hero {
+  background: linear-gradient(
+    165deg,
+    oklch(0.56 0.105 187) 0%,
+    oklch(0.68 0.11 170) 52%,
+    oklch(0.87 0.07 150) 100%
+  );
+}
+
 
 @media (prefers-reduced-motion: reduce) {
   *,

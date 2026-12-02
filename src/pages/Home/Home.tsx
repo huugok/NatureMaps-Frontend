@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Flower2, MapPin, Route as RouteIcon, ScanLine, Search } from 'lucide-react'
+import { ArrowRight, BookOpen, Flower2, MapPin, Route as RouteIcon, ScanLine, Sun } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
@@ -33,11 +33,11 @@ function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
 }
 
 /**
- * Inicio con aspecto de app nativa: cabecera en blanco con el buscador,
- * carrusel de rutas sugeridas, accesos rápidos y planta en floración destacada.
+ * Inicio con aspecto de app nativa: hero verde con ubicación, clima y selector
+ * de paseo/aventura, carrusel de rutas sugeridas y planta en floración destacada.
  */
 export function Home() {
-  const { mode, lang, t } = useApp()
+  const { mode, setMode, lang, t } = useApp()
   const [featuredPlants, setFeaturedPlants] = useState<FichaListItem[]>([])
   const [featuredIndex, setFeaturedIndex] = useState(0)
   const [activeRoute, setActiveRoute] = useState(0)
@@ -102,21 +102,47 @@ export function Home() {
 
   return (
     <div className="flex min-h-full flex-col bg-surface pt-[calc(env(safe-area-inset-top)+var(--app-top-inset))]">
-      <div className="flex justify-end px-4 pt-5">
-        <Link
-          to="/buscar"
-          aria-label={t('nav.search.aria')}
-          className="flex h-10 w-40 items-center gap-2 rounded-full bg-surface px-4 text-small text-muted shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98]"
-        >
-          <Search size={17} strokeWidth={2} aria-hidden="true" />
-          <span>{t('nav.search')}</span>
-        </Link>
-      </div>
+      <section aria-label={t('home.hero.label')} className="home-hero flex min-h-[260px] shrink-0 flex-col px-4 pb-8 pt-4 text-on-accent">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-caption font-semibold text-on-accent">{t('home.hero.place')}</p>
+            <p className="mt-0.5 text-caption text-on-accent/85">{t('home.hero.city')}</p>
+          </div>
+          <div role="group" aria-label={t('home.hero.modeGroup')} className="flex shrink-0 items-center rounded-full bg-on-accent/20 p-1">
+            <button
+              type="button"
+              aria-pressed={mode === 'descubridor'}
+              onClick={() => setMode('descubridor')}
+              className={`min-h-8 rounded-full px-3 text-caption font-semibold outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
+                mode === 'descubridor' ? 'bg-surface text-accent' : 'text-on-accent'
+              }`}
+            >
+              {t('home.hero.paseo')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'aventura'}
+              onClick={() => setMode('aventura')}
+              className={`min-h-8 rounded-full px-3 text-caption font-semibold outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
+                mode === 'aventura' ? 'bg-surface text-accent' : 'text-on-accent'
+              }`}
+            >
+              {t('home.hero.aventura')}
+            </button>
+          </div>
+        </div>
 
-      {/* Cabecera en blanco, como en el mockup: solo el buscador y espacio. */}
-      <div aria-hidden="true" className="h-[310px] shrink-0" />
+        <h1 className="mt-8 font-display text-title leading-tight text-on-accent text-balance">{t('home.hero.greeting')}</h1>
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <p className="text-small text-on-accent/90 text-pretty">{t('home.hero.weather')}</p>
+          <span className="flex shrink-0 items-center gap-1 text-small font-semibold tabular-nums">
+            <Sun size={16} strokeWidth={2} aria-hidden="true" />
+            19°C
+          </span>
+        </div>
+      </section>
 
-      <section aria-label={t('home.routeCarousel')} className="mt-2">
+      <section aria-label={t('home.routeCarousel')} className="mt-4">
         <h2 className="px-4 font-display text-[22px] leading-snug text-ink text-balance">{t('home.routesForYou')}</h2>
         <div
           ref={carouselRef}
