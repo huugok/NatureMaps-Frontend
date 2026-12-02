@@ -30,9 +30,9 @@ describe('Home', () => {
     renderHome()
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hola, miles de plantas te están esperando')
-    expect(screen.getByText('Ruzafa 24')).toBeInTheDocument()
-    expect(screen.getByText('Murcia, VLC')).toBeInTheDocument()
-    expect(screen.getByText('Día soleado, perfecto para una aventura')).toBeInTheDocument()
+    expect(screen.getByText('Martes 24')).toBeInTheDocument()
+    expect(screen.getByText('Ruzafa, VLC')).toBeInTheDocument()
+    expect(screen.getByText('Día soleado, perfecto para una vuelta')).toBeInTheDocument()
     expect(screen.getByText('19°C')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Aventura' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Paseo' })).toHaveAttribute('aria-pressed', 'false')
