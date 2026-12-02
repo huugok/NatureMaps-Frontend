@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProvider } from '../../context/AppContext'
 import { RouteDetail } from './RouteDetail'
-import { fetchRouteDetail } from '../../services/routes'
+import { fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes'
 import type { RouteDetail as RouteDetailData } from '../../services/routes'
 
 // La ficha habla con GET /routes/:id a través de services/routes; se simula el
@@ -213,19 +213,26 @@ describe('RouteDetail', () => {
     expect(screen.getByText('mapa?verRuta=7')).toBeInTheDocument()
   })
 
-  it('incluye el botón «Descargar ruta» como marcador de posición', async () => {
-    const user = userEvent.setup()
+  it('explica la falta de almacenamiento offline cuando el navegador no lo permite', async () => {
     mockFetchRouteDetail.mockResolvedValue(route)
     renderDetail()
-
-    await user.click(await screen.findByRole('button', { name: 'Descargar ruta' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Disponible en próximas versiones.')
+    expect(await screen.findByText('Este navegador no permite guardar rutas sin conexión.')).toBeInTheDocument()
   })
 
   it('un id no numérico muestra «no existe» sin llamar al servicio', () => {
     renderDetail('abc')
     expect(screen.getByRole('alert')).toHaveTextContent('Esta ruta no existe o ya no está disponible.')
     expect(mockFetchRouteDetail).not.toHaveBeenCalled()
+  })
+
+  it('avisa cuando la ruta no está descargada y permite reintentar al volver la red', async () => {
+    const user = userEvent.setup()
+    mockFetchRouteDetail.mockRejectedValueOnce(new RouteUnavailableOfflineError())
+    renderDetail()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta ruta no está disponible sin conexión.')
+    mockFetchRouteDetail.mockResolvedValueOnce(route)
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('heading', { name: route.name })).toBeInTheDocument()
   })
 
   it('404 y fallo de red son estados distintos', async () => {
