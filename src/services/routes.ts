@@ -50,8 +50,8 @@ export interface RouteSummary {
   stopsCount: number;
   /** 1 hasta que exista login; las rutas del catálogo pertenecen al usuario 1. */
   userId: number;
-  /** «Predeterminado» para el catálogo, «Administración» para rutas propias. */
-  origin: 'Predeterminado' | 'Administración';
+  /** Origen de la ruta: catálogo, administración o usuario (editable). */
+  origin: 'Predeterminado' | 'Administración' | 'Usuario';
 }
 
 /** Ficha completa: añade paradas en orden y la geometría del recorrido. */

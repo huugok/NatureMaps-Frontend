@@ -165,7 +165,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
             {t('routes.download')}
           </button>
         </div>
-        {route.origin === 'Administración' && !editing && (
+        {route.origin === 'Usuario' && !editing && (
           <button type="button" onClick={() => setEditing(true)}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-small font-bold text-accent shadow-raised">
             <RouteIcon size={16} aria-hidden="true" />{t('routes.edit')}
