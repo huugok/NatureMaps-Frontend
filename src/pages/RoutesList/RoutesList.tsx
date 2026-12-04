@@ -6,8 +6,10 @@ import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useApp } from '../../context/useApp';
 import { formatDistance, formatDuration } from '../../i18n/format';
+import { routeStore } from '../../services/offlineRouteStorage';
 import { fetchRouteList } from '../../services/routes';
 import type { RouteShape, RouteSummary, RouteTheme } from '../../services/routes';
+import { DownloadedRoutes } from '../../components/OfflineRoute';
 import { DownloadedZones } from '../../components/OfflineZone'
 
 /** Rutas: catálogo predefinido del backend (GET /routes). Cada tarjeta lleva
@@ -41,7 +43,7 @@ function ShapeBadge({ shape }: { shape: RouteShape }) {
   return <Badge>{shape === 'circular' ? t('routes.shape.circular') : t('routes.shape.lineal')}</Badge>;
 }
 
-function RouteCard({ route, onOpen }: { route: RouteSummary, onOpen: (route: RouteSummary) => void }) {
+function RouteCard({ route, available, onOpen }: { route: RouteSummary, available: boolean, onOpen: (route: RouteSummary) => void }) {
   const { t, lang } = useApp();
   return (
     <button
@@ -57,6 +59,7 @@ function RouteCard({ route, onOpen }: { route: RouteSummary, onOpen: (route: Rou
       <p className="mt-1.5 text-small text-muted text-pretty break-words">{route.description}</p>
       <div className="mt-2">
         <ThemeBadge theme={route.theme} />
+        {available && <span className="ml-2"><Badge>{t('routeOffline.available')}</Badge></span>}
       </div>
       <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
         <li className="flex items-center gap-1.5">
@@ -81,6 +84,22 @@ export function RoutesList() {
   const navigate = useNavigate();
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [downloaded, setDownloaded] = useState<Set<number>>(() => new Set());
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => { void routeStore().all().then((records) => {
+      if (active) setDownloaded(new Set(records.filter((record) => record.tiles).map((record) => record.routeId)));
+    }).catch(() => { if (active) setDownloaded(new Set()); }); };
+    refresh();
+    window.addEventListener('naturemaps-route-downloads', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.removeEventListener('naturemaps-route-downloads', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
   const listRef = useRef<HTMLUListElement | null>(null);
 
   /** Abre la ficha de una ruta guardando dónde estaba la lista. */
@@ -146,11 +165,12 @@ export function RoutesList() {
         <ul ref={listRef} className="flex flex-col gap-3" aria-label={t('routes.title')}>
           {state.routes.map((route) => (
             <li key={route.id}>
-              <RouteCard route={route} onOpen={openRoute} />
+              <RouteCard route={route} available={downloaded.has(route.id)} onOpen={openRoute} />
             </li>
           ))}
         </ul>
       )}
+      <DownloadedRoutes />
       <DownloadedZones />
     </Page>
   );

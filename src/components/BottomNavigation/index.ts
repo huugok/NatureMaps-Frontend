@@ -3,9 +3,10 @@ export { DEFAULT_TABS } from './constants';
 export type { BottomNavigationProps } from './BottomNavigation';
 export {
   HomeNavIcon,
-  SproutNavIcon,
+  MapNavIcon,
   CameraNavIcon,
   RoutesNavIcon,
+  SettingsNavIcon,
   SearchNavIcon,
 } from './icons';
 export type { IconProps } from './icons';

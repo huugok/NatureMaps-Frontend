@@ -20,6 +20,11 @@
   --color-sponsor: oklch(0.62 0.17 330);
   --color-sponsor-strong: oklch(0.43 0.16 330);
   --color-night: oklch(0.225 0.035 150);
+  /* Acentos turquesa del rediseño del catálogo y su navegación. */
+  --color-catalog-teal: oklch(0.66 0.11 200);
+  --color-catalog-dark: oklch(0.48 0.095 205);
+  --color-catalog-soft: oklch(0.96 0.035 185);
+  --color-catalog-line: oklch(0.84 0.075 185);
 
   /* Texto y superficies */
   --color-ink: oklch(0.275 0.018 140);
