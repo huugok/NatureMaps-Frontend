@@ -24,9 +24,9 @@ function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
     <Link
       to={to}
       aria-label={ariaLabel}
-      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 py-2 text-caption text-ink shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98]"
+      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 py-2 text-caption text-hero-ink ring-1 ring-hero-mist shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-teal active:scale-[0.98]"
     >
-      <Icon size={16} strokeWidth={2} aria-hidden="true" className="text-accent" />
+      <Icon size={16} strokeWidth={2} aria-hidden="true" className="text-hero-ink" />
       <span>{label}</span>
     </Link>
   )
@@ -197,9 +197,9 @@ export function Home() {
               aria-label={t('home.goToRoute', { index: index + 1 })}
               aria-current={index === activeRoute ? 'true' : undefined}
               onClick={() => goToRoute(index)}
-              className="grid size-8 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="grid size-8 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-hero-teal"
             >
-              <span className={`size-2.5 rounded-full transition-colors ${index === activeRoute ? 'bg-accent' : 'bg-line-strong'}`} />
+              <span className={`size-2.5 rounded-full transition-colors ${index === activeRoute ? 'bg-hero-teal' : 'bg-hero-mist'}`} />
             </button>
           ))}
         </div>
