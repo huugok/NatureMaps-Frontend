@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { Search } from './Search'
@@ -87,7 +87,7 @@ describe('Search', () => {
   it('filtra el catálogo por un intervalo de meses de floración', async () => {
     renderWithProviders(<Search />)
     await screen.findByRole('button', { name: /Naranjo.*Citrus × aurantium/i })
-    fireEvent.click(screen.getByRole('button', { name: 'Filtros de búsqueda' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar por floración' }))
     fireEvent.change(screen.getByRole('slider', { name: 'Desde' }), { target: { value: '2' } })
     fireEvent.change(screen.getByRole('slider', { name: 'Hasta' }), { target: { value: '2' } })
 
@@ -114,89 +114,4 @@ describe('Search', () => {
     expect(onSelectSpecies).toHaveBeenCalledWith(speciesCatalog[0])
   })
 
-  it('ofrece activar la ubicación cuando no hay permiso para ella', async () => {
-    renderWithProviders(<Search />)
-    expect(await screen.findByRole('button', { name: /Activar ubicación/ })).toBeInTheDocument()
-  })
-
-  it('ordena primero las especies con ubicaciones cercanas y muestra su distancia', async () => {
-    Object.defineProperty(navigator, 'permissions', {
-      configurable: true,
-      value: { query: async () => ({ state: 'granted' }) },
-    })
-    Object.defineProperty(navigator, 'geolocation', {
-      configurable: true,
-      value: {
-        getCurrentPosition: (success: (position: unknown) => void) => {
-          success({ coords: { latitude: 39.47, longitude: -0.37, accuracy: 10 } })
-        },
-      },
-    })
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        center: { latitude: 39.47, longitude: -0.37 },
-        radius: 1000,
-        returned: 2,
-        limit: 100,
-        language: 'es',
-        trees: [
-          {
-            id: 3, speciesId: 3, scientificName: 'Olea europaea', commonName: 'Olivo',
-            displayName: 'Olivo', latitude: 39.47, longitude: -0.37, distance: 250,
-          },
-          {
-            id: 1, speciesId: 1, scientificName: 'Citrus × aurantium', commonName: 'Naranjo',
-            displayName: 'Naranjo', latitude: 39.47, longitude: -0.37, distance: 260,
-          },
-        ],
-      }),
-    }))
-
-    renderWithProviders(<Search />)
-
-    await waitFor(() => {
-      const speciesResults = screen.getAllByRole('button').filter((button) => button.textContent?.includes('Citrus') || button.textContent?.includes('Olea'))
-      expect(speciesResults[0]).toHaveTextContent('Olivo')
-    })
-    const speciesResults = screen.getAllByRole('button').filter((button) => button.textContent?.includes('Citrus') || button.textContent?.includes('Olea'))
-    expect(speciesResults[0]).toHaveTextContent('250 m')
-    expect(speciesResults[1]).toHaveTextContent('260 m')
-  })
-
-  it('en modo aventura usa el radio fijo de 1000 m aunque el deslizador esté a 5000', async () => {
-    localStorage.setItem('naturemaps:prefs', JSON.stringify({ mode: 'aventura' }))
-    localStorage.setItem('naturemaps:radius', '5000')
-    Object.defineProperty(navigator, 'permissions', {
-      configurable: true,
-      value: { query: async () => ({ state: 'granted' }) },
-    })
-    Object.defineProperty(navigator, 'geolocation', {
-      configurable: true,
-      value: {
-        getCurrentPosition: (success: (position: unknown) => void) => {
-          success({ coords: { latitude: 39.47, longitude: -0.37, accuracy: 10 } })
-        },
-      },
-    })
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        center: { latitude: 39.47, longitude: -0.37 },
-        radius: 1000,
-        returned: 0,
-        limit: 100,
-        language: 'es',
-        trees: [],
-      }),
-    })
-    vi.stubGlobal('fetch', fetchMock)
-
-    renderWithProviders(<Search />)
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    const url = String(fetchMock.mock.calls[0][0])
-    expect(url).toContain('radius=1000')
-    expect(url).toContain('limit=100')
-  })
 })

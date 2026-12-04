@@ -1,4 +1,6 @@
 import { apiGet, apiSend } from './api';
+import { isUnreachable } from './offlineError';
+import { routeStore } from './offlineRouteStorage';
 
 // Catálogo de rutas botánico-culturales predefinidas (GET /routes del backend).
 // El catálogo ya viene calculado y guardado en BD: la ficha pinta el `path`
@@ -26,7 +28,6 @@ export interface RouteStop {
   /** Especie del catálogo si la parada es una planta identificada; null en POIs
    * y plantas sin enlazar. Permite abrir su ficha real desde el mapa. */
   speciesId: number | null;
-  /** Nombre comercial y ubicación básica del patrocinador (solo `sponsor`). */
   businessName?: string;
   sponsorLocation?: string;
 }
@@ -34,6 +35,14 @@ export interface RouteStop {
 export interface RoutePoint {
   latitude: number;
   longitude: number;
+}
+
+/** Tramo de acceso calculado por el backend desde la ubicación al inicio. */
+export interface RouteAccess {
+  path: RoutePoint[];
+  distanceMeters: number;
+  durationSeconds: number;
+  start: RoutePoint;
 }
 
 /** Datos del listado: lo que pinta una tarjeta, sin la geometría. */
@@ -48,7 +57,7 @@ export interface RouteSummary {
   start: RoutePoint;
   description: string;
   stopsCount: number;
-  /** 1 hasta que exista login; las rutas del catálogo pertenecen al usuario 1. */
+  /** Sin login: 0=Administración, 1=Predeterminado, 2=Usuario. */
   userId: number;
   /** Origen de la ruta: catálogo, administración o usuario (editable). */
   origin: 'Predeterminado' | 'Administración' | 'Usuario';
@@ -76,13 +85,50 @@ export async function removeRoute(id: number): Promise<void> {
   await apiSend<null>('DELETE', `/routes/${id}`);
 }
 
+/** Una ficha sin descarga completa no está disponible cuando falla la red. */
+export class RouteUnavailableOfflineError extends Error {
+  constructor() {
+    super('This route is not available offline');
+    this.name = 'RouteUnavailableOfflineError';
+  }
+}
+
+/** Solo metadatos: recordar una tarjeta no descarga su recorrido ni sus fichas. */
+function summaryOf(route: RouteSummary): RouteSummary {
+  const { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount, userId, origin } = route;
+  return { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount, userId, origin };
+}
+
 /** Listado del catálogo, ordenado por distancia (corta → larga). */
 export async function fetchRouteList(signal?: AbortSignal): Promise<RouteSummary[]> {
-  const data = await apiGet<{ total: number; routes: RouteSummary[] }>('/routes', signal);
-  return data.routes;
+  try {
+    const data = await apiGet<{ total: number; routes: RouteSummary[] }>('/routes', signal);
+    await routeStore().saveCatalog(data.routes.map(summaryOf)).catch(() => undefined);
+    return data.routes;
+  } catch (error) {
+    if (!isUnreachable(error)) throw error;
+    const store = routeStore();
+    const [catalog, records] = await Promise.all([store.catalog(), store.all()]);
+    const routes = new Map(catalog.map((route) => [route.id, route]));
+    for (const record of records) routes.set(record.routeId, summaryOf(record.packet.route));
+    if (routes.size === 0) throw error;
+    return [...routes.values()].sort((a, b) => a.distanceMeters - b.distanceMeters);
+  }
 }
 
 /** Ficha completa de una ruta, con paradas y recorrido. */
 export async function fetchRouteDetail(id: number, signal?: AbortSignal): Promise<RouteDetail> {
-  return apiGet<RouteDetail>(`/routes/${id}`, signal);
+  try { return await apiGet<RouteDetail>(`/routes/${id}`, signal); }
+  catch (error) {
+    if (!isUnreachable(error)) throw error;
+    const saved = await routeStore().get(id);
+    if (!saved) throw new RouteUnavailableOfflineError();
+    return saved.packet.route;
+  }
+}
+
+/** Cómo llegar al inicio: distancia, tiempo y polilínea de acceso. */
+export async function fetchRouteAccess(id: number, from: RoutePoint, signal?: AbortSignal): Promise<RouteAccess> {
+  const query = new URLSearchParams({ lat: String(from.latitude), lon: String(from.longitude) });
+  return apiGet<RouteAccess>(`/routes/${id}/directions?${query.toString()}`, signal);
 }

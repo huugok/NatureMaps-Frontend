@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { savedRoute } from '../../test/routeOfflineFixtures'
+import { createMemoryRouteStore, notifyRouteDownloads, setOfflineRouteStore } from '../../services/offlineRouteStorage'
 import { RoutesList } from './RoutesList'
 import type { RouteSummary } from '../../services/routes'
 
@@ -38,7 +40,25 @@ function route(overrides: Partial<RouteSummary> = {}): RouteSummary {
   }
 }
 
+afterEach(() => setOfflineRouteStore())
+
 describe('RoutesList', () => {
+  it('marca solo las descargas completas y actualiza la marca al borrarlas', async () => {
+    const store = createMemoryRouteStore()
+    setOfflineRouteStore(store)
+    await store.put(savedRoute(1))
+    const legacy = savedRoute(2)
+    delete legacy.tiles
+    await store.put(legacy)
+    mockFetchRouteList.mockResolvedValue([route(), route({ id: 2, name: 'Ruta pendiente' })])
+    renderWithProviders(<RoutesList />, { route: '/rutas' })
+    const saved = await screen.findByRole('button', { name: 'Azahar y sombra del Carmen' })
+    expect(await within(saved).findByText('Disponible sin conexión')).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: 'Ruta pendiente' })).queryByText('Disponible sin conexión')).toBeNull()
+    await store.delete(1)
+    notifyRouteDownloads()
+    await waitFor(() => expect(within(saved).queryByText('Disponible sin conexión')).toBeNull())
+  })
   it('lista las rutas con nombre, tema, forma, longitud, duración y paradas', async () => {
     mockFetchRouteList.mockResolvedValue([
       route(),

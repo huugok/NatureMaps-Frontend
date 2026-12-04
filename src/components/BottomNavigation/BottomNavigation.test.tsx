@@ -12,9 +12,9 @@ describe('BottomNavigation Component', () => {
     expect(screen.getByRole('tab', { name: /ver mapa/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /escanear/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /ver rutas/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /buscar especies/i })).toBeInTheDocument();
-    expect(container.querySelector('nav')).toHaveClass('pb-[env(safe-area-inset-bottom,0px)]');
-    expect(screen.getByRole('tablist')).toHaveClass('h-[62px]');
+    expect(screen.getByRole('tab', { name: /abrir ajustes/i })).toBeInTheDocument();
+    expect(container.querySelector('nav')).not.toHaveClass('pb-[env(safe-area-inset-bottom,0px)]');
+    expect(screen.getByRole('tablist')).toHaveClass('h-16');
     expect(screen.getByRole('tablist')).not.toHaveClass('pb-[env(safe-area-inset-bottom,0px)]');
   });
 
@@ -47,9 +47,9 @@ describe('BottomNavigation Component', () => {
     const inicioTab = screen.getByRole('tab', { name: /ir a inicio/i });
     expect(inicioTab).toHaveAttribute('aria-selected', 'true');
 
-    const buscarTab = screen.getByRole('tab', { name: /buscar especies/i });
-    fireEvent.click(buscarTab);
-    expect(buscarTab).toHaveAttribute('aria-selected', 'true');
+    const ajustesTab = screen.getByRole('tab', { name: /abrir ajustes/i });
+    fireEvent.click(ajustesTab);
+    expect(ajustesTab).toHaveAttribute('aria-selected', 'true');
     expect(inicioTab).toHaveAttribute('aria-selected', 'false');
   });
 

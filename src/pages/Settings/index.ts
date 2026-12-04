@@ -1,3 +1,4 @@
+export { DownloadsSettings } from './DownloadsSettings'
 export { Settings } from './Settings'
 export { PermissionsSettings } from './PermissionsSettings'
 export { LanguageSettings } from './LanguageSettings'

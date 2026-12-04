@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import { fetchNearbyTrees } from '../../services/nearby';
@@ -17,7 +17,17 @@ interface RouteEditorProps {
 }
 
 const THEMES: RouteTheme[] = ['botanica', 'cultural', 'mixta', 'sponsor'];
+const STOP_KINDS: RouteStop['kind'][] = ['planta', 'poi', 'sponsor'];
 const MAX_CANDIDATES = 20;
+
+/** Mismos campos que valida el backend en PUT /routes/:id. */
+function validStop(stop: RouteStop): boolean {
+  return !!stop && STOP_KINDS.includes(stop.kind)
+    && Number.isFinite(stop.id) && typeof stop.name === 'string' && !!stop.name.trim()
+    && Number.isFinite(stop.latitude) && stop.latitude >= -90 && stop.latitude <= 90
+    && Number.isFinite(stop.longitude) && stop.longitude >= -180 && stop.longitude <= 180
+    && (stop.speciesId === null || Number.isFinite(stop.speciesId));
+}
 
 /** Editor de una ruta propia. Solo nombre, tema y paradas: la forma no se toca.
  *  El backend recalcula el recorrido (y el tema) al guardar. */
@@ -32,8 +42,10 @@ export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditor
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const anchor = stops[0] ?? route.start;
+  // Ancla fija: borrar la primera parada no debe recentrar la búsqueda.
+  const anchor = route.start;
 
   useEffect(() => {
     let cancelled = false;
@@ -44,7 +56,6 @@ export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditor
           fetchSponsors(),
         ]);
         if (cancelled) return;
-        const chosen = new Set(stops.map((stop) => `${stop.kind}-${stop.id}`));
         const all: RouteStop[] = [
           ...nearby.trees.map((tree) => ({
             kind: 'planta' as const, id: tree.id, name: tree.displayName,
@@ -56,23 +67,45 @@ export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditor
             businessName: sponsor.businessName, sponsorLocation: sponsor.sponsorLocation,
           })),
         ];
-        setCandidates(all
-          .filter((stop) => !chosen.has(`${stop.kind}-${stop.id}`))
-          .sort((a, b) => metersBetween(anchor, a) - metersBetween(anchor, b))
-          .slice(0, MAX_CANDIDATES));
+        setCandidates(all.sort((a, b) => metersBetween(anchor, a) - metersBetween(anchor, b)));
       } catch { if (!cancelled) setCandidates([]); }
     })();
     return () => { cancelled = true; };
   }, [anchor.latitude, anchor.longitude, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const preview = useMemo(() => ({ ...route, name, theme, description, stops }), [route, name, theme, description, stops]);
+  // Filtrar en render: al añadir una parada desaparece de la lista sin refetch.
+  const available = useMemo(() => {
+    const chosen = new Set(stops.map((stop) => `${stop.kind}-${stop.id}`));
+    return candidates.filter((stop) => !chosen.has(`${stop.kind}-${stop.id}`)).slice(0, MAX_CANDIDATES);
+  }, [candidates, stops]);
+
+  // Preview: une las paradas en orden (el backend recalcula el path real al
+  // guardar). Solo depende de `stops` para no remontar el mapa al escribir.
+  const preview = useMemo(() => {
+    const path = stops.map(({ latitude, longitude }) => ({ latitude, longitude }));
+    return { ...route, stops, path: path.length >= 2 ? path : [],
+      start: stops[0] ? { latitude: stops[0].latitude, longitude: stops[0].longitude } : route.start,
+      stopsCount: stops.length };
+  }, [route, stops]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (confirmDelete && dialog && !dialog.open) {
+      // jsdom y navegadores antiguos no tienen showModal: al menos marcan open.
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+  }, [confirmDelete]);
 
   async function handleSave() {
+    if (!name.trim()) { setError(t('routes.editNeedName')); return; }
+    if (!description.trim()) { setError(t('routes.editNeedDescription')); return; }
     if (stops.length < 2) { setError(t('routes.editNeedStops')); return; }
+    if (!stops.every(validStop)) { setError(t('routes.editInvalidStops')); return; }
     setSaving(true);
     setError('');
     try {
-      const changes: RouteEdit = { name, theme, description, stops };
+      const changes: RouteEdit = { name: name.trim(), theme, description: description.trim(), stops };
       onSaved(await saveRoute(route.id, changes));
     } catch { setError(t('routes.editError')); setSaving(false); }
   }
@@ -120,7 +153,7 @@ export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditor
           <div className="mt-2 rounded-card border border-line p-2">
             <p className="mb-2 text-caption text-muted">{t('routes.stopHint')}</p>
             <ul className="flex flex-col gap-1">
-              {candidates.map((stop) => {
+              {available.map((stop) => {
                 const distance = metersBetween(anchor, stop);
                 return <li key={`${stop.kind}-${stop.id}`}>
                   <button type="button" onClick={() => { setStops((current) => [...current, stop]); setShowCandidates(false); }}
@@ -160,9 +193,10 @@ export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditor
       </div>
 
       {confirmDelete && (
-        <div className="fixed inset-0 z-[1300] grid place-items-center bg-ink/40 p-4" role="presentation">
-          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-route-title"
-            className="w-full max-w-sm rounded-card bg-surface p-5 shadow-float">
+        <dialog ref={dialogRef} aria-labelledby="delete-route-title"
+          onCancel={(event) => { event.preventDefault(); setConfirmDelete(false); }}
+          onClose={() => setConfirmDelete(false)}
+          className="w-full max-w-sm rounded-card bg-surface p-5 shadow-float backdrop:bg-ink/40">
             <h2 id="delete-route-title" className="font-display text-heading font-semibold text-ink">{t('routes.confirmDelete')}</h2>
             <p className="mt-2 text-small text-muted">{route.name}</p>
             <div className="mt-4 flex gap-2">
@@ -175,8 +209,7 @@ export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditor
                 {t('routes.cancel')}
               </button>
             </div>
-          </section>
-        </div>
+        </dialog>
       )}
     </div>
   );

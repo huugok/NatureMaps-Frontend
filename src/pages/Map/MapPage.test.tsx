@@ -9,7 +9,8 @@ import { AppContext } from '../../context/state';
 import type { AppState } from '../../context/state';
 import { dictionaries } from '../../i18n/strings';
 import type { Mode } from '../../types';
-import { clearPaintedRoute, MapPage } from './MapPage';
+import { MapPage } from './MapPage';
+import { clearPaintedRoute } from './paintedRoute';
 
 /** MapPage usa useSearchParams («Ver en el mapa»): todo render lleva router. */
 function renderMap(ui: React.ReactNode = <MapPage />, route = '/mapa') {
@@ -208,7 +209,7 @@ describe('MapPage', () => {
       center: [39.4699, -0.3763],
       zoom: 15,
       zoomControl: false,
-      attributionControl: false,
+      attributionControl: true,
     }));
     expect(leaflet.tileLayer).toHaveBeenCalledWith(expect.stringContaining('tile.openstreetmap.org'), expect.any(Object));
     expect(leaflet.markerFactory).not.toHaveBeenCalled();

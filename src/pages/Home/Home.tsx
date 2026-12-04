@@ -1,4 +1,4 @@
-import { BookOpen, Flower2, Leaf, Route, ScanLine } from 'lucide-react'
+import { BookOpen, Flower2, Leaf, Route, ScanLine, Search } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Page } from '../../components/Page'
@@ -69,6 +69,7 @@ export function Home() {
       </Link>
 
       <List>
+        <ListItem icon={Search} title={t('search.title')} subtitle={t('home.fichaDesc')} to="/catalogo" />
         <ListItem icon={ScanLine} title={t('home.scan')} to="/escanear" />
         <ListItem icon={Leaf} title={t('home.map')} to="/mapa" />
         <ListItem icon={Route} title={t('home.routes')} to="/rutas" />
