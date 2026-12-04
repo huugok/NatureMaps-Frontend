@@ -24,9 +24,9 @@ function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
     <Link
       to={to}
       aria-label={ariaLabel}
-      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 py-2 text-caption text-hero-ink ring-1 ring-hero-mist shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-teal active:scale-[0.98]"
+      className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-surface px-1.5 py-2 text-caption text-hero-ink ring-1 ring-hero-mist shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-teal active:scale-[0.98]"
     >
-      <Icon size={16} strokeWidth={2} aria-hidden="true" className="text-hero-ink" />
+      <Icon size={14} strokeWidth={2} aria-hidden="true" className="text-hero-ink" />
       <span>{label}</span>
     </Link>
   )
@@ -205,7 +205,7 @@ export function Home() {
         </div>
       </section>
 
-      <nav aria-label={t('home.shortcuts')} className="mt-4 flex gap-2 overflow-x-auto px-4 pb-1 scroll-pl-4">
+      <nav aria-label={t('home.shortcuts')} className="mt-4 flex gap-1 overflow-x-auto px-3 pb-1 scroll-pl-3">
         <QuickLink to="/mapa" icon={MapPin} label={t('home.short.map')} ariaLabel={t('home.map')} />
         <QuickLink to="/escanear" icon={ScanLine} label={t('home.short.scan')} ariaLabel={t('home.scan')} />
         <QuickLink to="/rutas" icon={RouteIcon} label={t('home.short.routes')} ariaLabel={t('home.routes')} />
