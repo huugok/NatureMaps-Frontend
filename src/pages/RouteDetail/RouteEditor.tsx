@@ -9,7 +9,7 @@ import { metersBetween } from '../../services/plantGroups';
 import { formatDistance } from '../../i18n/format';
 import { RouteMap } from './RouteMap';
 
-interface RouteEditorProps {
+export interface RouteEditorProps {
   route: RouteDetail;
   onSaved: (route: RouteDetail) => void;
   onDeleted: () => void;
@@ -31,7 +31,7 @@ function validStop(stop: RouteStop): boolean {
 
 /** Editor de una ruta propia. Solo nombre, tema y paradas: la forma no se toca.
  *  El backend recalcula el recorrido (y el tema) al guardar. */
-export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditorProps) {
+export const RouteEditor: React.FC<RouteEditorProps> = ({ route, onSaved, onDeleted, onCancel }) => {
   const { t, lang } = useApp();
   const [name, setName] = useState(route.name);
   const [theme, setTheme] = useState<RouteTheme>(route.theme);
@@ -129,7 +129,7 @@ export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditor
         </select>
         <label className="text-caption font-semibold text-muted" htmlFor="edit-desc">{t('routes.editDescription')}</label>
         <textarea id="edit-desc" value={description} onChange={(event) => setDescription(event.target.value)}
-          className="min-h-20 rounded-control border border-line bg-surface p-3 text-small text-ink" />
+          className="min-h-20 rounded-control border border-line bg-surface p-3 text-body text-ink" />
       </div>
 
       <section aria-label={t('routes.stopsList')}>
@@ -171,6 +171,7 @@ export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditor
 
       <section aria-label={t('routes.preview')}>
         <h2 className="font-display text-body font-bold">{t('routes.preview')}</h2>
+        <p className="mt-1 text-caption text-muted">{t('routes.previewHint')}</p>
         <div className="mt-2 h-48 overflow-hidden rounded-card">
           <RouteMap route={preview} />
         </div>
@@ -213,4 +214,4 @@ export function RouteEditor({ route, onSaved, onDeleted, onCancel }: RouteEditor
       )}
     </div>
   );
-}
+};
