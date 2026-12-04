@@ -101,9 +101,9 @@ export function Home() {
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-surface pt-[calc(env(safe-area-inset-top)+var(--app-top-inset))]">
-      <section aria-label={t('home.hero.label')} className="home-hero flex min-h-[455px] shrink-0 flex-col pl-4 pr-6 pb-6 pt-5 text-on-accent">
-        <div aria-hidden="true" className="flex items-center justify-between pl-1 pr-6 text-night">
+    <div className="flex min-h-full flex-col bg-surface">
+      <section aria-label={t('home.hero.label')} className="home-hero flex min-h-[455px] shrink-0 flex-col px-4 pb-6 pt-[calc(env(safe-area-inset-top)+var(--app-top-inset)+1.25rem)] text-on-accent">
+        <div aria-hidden="true" className="flex items-center justify-between text-night">
           <span className="text-[15px] font-bold">9:41</span>
           <div className="flex items-center gap-1.5">
             <Signal size={14} strokeWidth={2.6} />
@@ -117,13 +117,13 @@ export function Home() {
             <p className="text-small font-semibold text-on-accent">{t('home.hero.place')}</p>
             <p className="mt-0.5 text-small text-on-accent/90">{t('home.hero.city')}</p>
           </div>
-          <div role="group" aria-label={t('home.hero.modeGroup')} className="flex shrink-0 items-center rounded-full bg-on-accent/25 p-1 ring-1 ring-on-accent/30">
+          <div role="group" aria-label={t('home.hero.modeGroup')} data-mode={mode} className="hero-segment flex shrink-0 items-center rounded-full p-1">
             <button
               type="button"
               aria-pressed={mode === 'descubridor'}
               onClick={() => setMode('descubridor')}
-              className={`min-h-8 rounded-full px-4 text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                mode === 'descubridor' ? 'bg-on-accent/80 font-semibold text-ink' : 'text-on-accent'
+              className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
+                mode === 'descubridor' ? 'font-semibold text-hero-ink' : 'text-on-accent'
               }`}
             >
               {t('home.hero.paseo')}
@@ -132,8 +132,8 @@ export function Home() {
               type="button"
               aria-pressed={mode === 'aventura'}
               onClick={() => setMode('aventura')}
-              className={`min-h-8 rounded-full px-4 text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                mode === 'aventura' ? 'bg-on-accent/80 font-semibold text-ink' : 'text-on-accent'
+              className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
+                mode === 'aventura' ? 'font-semibold text-hero-ink' : 'text-on-accent'
               }`}
             >
               {t('home.hero.aventura')}
@@ -141,10 +141,10 @@ export function Home() {
           </div>
         </div>
 
-        <h1 className="mt-14 max-w-[300px] font-display text-[34px] font-light leading-[1.12] tracking-[-0.01em] text-on-accent">
+        <h1 className="mt-[68px] max-w-[330px] font-display text-[38px] font-light leading-[1.08] tracking-[-0.01em] text-on-accent">
           {t('home.hero.greeting')}
         </h1>
-        <div className="mr-2 mt-[76px] flex items-end justify-between gap-3">
+        <div className="mt-2 flex items-end justify-between gap-3">
           <p className="max-w-[190px] text-small text-on-accent/90 text-pretty">{t('home.hero.weather')}</p>
           <span className="flex shrink-0 items-center gap-1.5 text-[20px] font-normal tabular-nums">
             <Sun size={22} strokeWidth={1.5} aria-hidden="true" />
@@ -180,7 +180,7 @@ export function Home() {
                 <p className="text-caption text-muted">{t('home.route.stops', { count: route.stopsCount })}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {route.tags.map((tag) => (
-                    <span key={tag} className="rounded-full bg-accent-soft px-2.5 py-1 text-caption font-semibold text-accent">
+                    <span key={tag} className="rounded-full bg-hero-mist px-2.5 py-1 text-caption font-semibold text-hero-ink">
                       {t(tag)}
                     </span>
                   ))}

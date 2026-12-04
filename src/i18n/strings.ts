@@ -199,6 +199,8 @@ const es = {
   'routes.stopSponsor': 'Comercio patrocinado',
 
   'settings.title': 'Ajustes',
+  'settings.language': 'Idioma',
+  'settings.changeMode': 'Cambiar de modo',
   'settings.modeSection': 'Modo de uso',
   'settings.languageSection': 'Idioma base',
   'settings.downloadSection': 'Descargas',
@@ -689,6 +691,8 @@ const va: Dict = {
   'routes.stopSponsor': 'Comerç patrocinat',
 
   'settings.title': 'Ajustos',
+  'settings.language': 'Idioma',
+  'settings.changeMode': 'Canviar de mode',
   'settings.modeSection': 'Mode d’ús',
   'settings.languageSection': 'Idioma base',
   'settings.downloadSection': 'Descàrregues',
@@ -1176,6 +1180,8 @@ const en: Dict = {
   'routes.stopSponsor': 'sponsored shop',
 
   'settings.title': 'Settings',
+  'settings.language': 'Language',
+  'settings.changeMode': 'Change mode',
   'settings.modeSection': 'Usage mode',
   'settings.languageSection': 'Base language',
   'settings.downloadSection': 'Downloads',

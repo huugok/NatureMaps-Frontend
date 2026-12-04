@@ -49,9 +49,11 @@
   --color-hero-teal: oklch(0.6 0.095 198);
   --color-hero-mid: oklch(0.68 0.105 196);
   --color-hero-mist: oklch(0.91 0.04 196);
-  --color-hero-fade: oklch(0.995 0.005 197);
+  --color-hero-fade: var(--color-surface);
   --color-hero-glow: oklch(0.85 0.12 182);
   --color-hero-topglow: oklch(0.75 0.1 194 / 0.45);
+  /* Etiquetas turquesas del Inicio, sobre hero-mist (4.8:1). */
+  --color-hero-ink: oklch(0.48 0.09 198);
 
   /* Mapa: ubicación azul funcional; lugar buscado, ocre de la paleta. */
   --color-location: #3b7ddd;
@@ -215,15 +217,13 @@
   }
 }
 
-/* Hero del Inicio: degradado teal con resplandor central y desvanecido a
-   blanco, calcado del mockup de alta fidelidad. */
+/* Hero del Inicio: degradado teal con un resplandor que barre del centro a la
+   izquierda y vuelve (animación del mockup), desvanecido a blanco. */
 .home-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background:
-    radial-gradient(
-      ellipse 42% 62% at 46% 34%,
-      var(--color-hero-glow) 0%,
-      transparent 74%
-    ),
     radial-gradient(
       ellipse 50% 16% at 50% 4%,
       var(--color-hero-topglow) 0%,
@@ -237,6 +237,75 @@
       var(--color-hero-mist) 92%,
       var(--color-hero-fade) 100%
     );
+}
+
+.home-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 -50%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 21% 62% at 48% 34%,
+    var(--color-hero-glow) 0%,
+    transparent 74%
+  );
+  animation: hero-glow-sweep 2s ease-in-out infinite alternate;
+}
+
+@keyframes hero-glow-sweep {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-22.5%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero::before {
+    animation: none;
+  }
+}
+
+/* Selector Paseo/Aventura con acabado "liquid glass": vidrio translúcido,
+   reflejo superior y pastilla que se desliza al cambiar de modo. */
+.hero-segment {
+  position: relative;
+  isolation: isolate;
+  background: oklch(1 0 0 / 0.12);
+  border: 1px solid oklch(1 0 0 / 0.34);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.45),
+    inset 0 -1px 0 oklch(1 0 0 / 0.1),
+    0 6px 18px oklch(0.25 0.04 198 / 0.18);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+.hero-segment::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 2);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, oklch(1 0 0 / 0.92), oklch(1 0 0 / 0.72));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.9),
+    0 2px 8px oklch(0.25 0.04 198 / 0.2);
+  transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.hero-segment[data-mode='aventura']::before {
+  transform: translateX(100%);
+}
+
+.hero-segment button {
+  position: relative;
+  z-index: 1;
+  justify-content: center;
 }
 
 

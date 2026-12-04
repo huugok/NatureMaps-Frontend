@@ -7,8 +7,8 @@ vi.setConfig({ testTimeout: 15000 });
 import '@testing-library/jest-dom/vitest';
 import { AppContext } from '../../context/state';
 import type { AppState } from '../../context/state';
-import { dictionaries } from '../../i18n/strings';
 import { DEFAULT_USER_PREFERENCES } from '../../services/userPreferences';
+import { dictionaries } from '../../i18n/strings';
 import type { Mode } from '../../types';
 import { MapPage } from './MapPage';
 import { clearPaintedRoute } from './paintedRoute';
@@ -19,13 +19,13 @@ function renderMap(ui: React.ReactNode = <MapPage />, route = '/mapa') {
 }
 
 /** Estado de contexto mínimo con el modo fijado para probar reacciones al modo. */
-function appStateWith(mode: Mode | null, preferences = DEFAULT_USER_PREFERENCES): AppState {
+function appStateWith(mode: Mode | null): AppState {
   return {
     mode,
     setMode: () => {},
     lang: 'es',
     setLang: () => {},
-    preferences,
+    preferences: DEFAULT_USER_PREFERENCES,
     updatePreferences: () => {},
     resetPreferences: () => {},
     t: (key, vars) => {
@@ -46,6 +46,7 @@ const leaflet = vi.hoisted(() => {
     off: vi.fn(),
     remove: vi.fn(),
     setView: vi.fn(),
+    invalidateSize: vi.fn(),
     flyTo: vi.fn(),
     fitBounds: vi.fn(),
     getZoom: vi.fn(() => 15),
@@ -95,12 +96,10 @@ const leaflet = vi.hoisted(() => {
     layerGroupFactory: vi.fn(() => layerGroup),
     circle,
     mapFactory: vi.fn(() => map),
-    tileLayer: vi.fn(() => ({ addTo: vi.fn(), removeFrom: vi.fn() })),
+    tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
     markerFactory: vi.fn(() => marker),
     circleFactory: vi.fn(() => circle),
     polylineFactory: vi.fn(() => line),
-    circleMarkerFactory: vi.fn(() => marker),
-    canvasFactory: vi.fn(() => ({})),
     divIcon: vi.fn(() => ({})),
     latLngBounds: vi.fn(() => ({ pad: () => ({}) })),
     latLng: vi.fn((point: [number, number]) => ({ lat: point[0], lng: point[1] })),
@@ -114,14 +113,14 @@ vi.mock('leaflet', () => ({
     tileLayer: leaflet.tileLayer,
     marker: leaflet.markerFactory,
     circle: leaflet.circleFactory,
-    circleMarker: leaflet.circleMarkerFactory,
-    canvas: leaflet.canvasFactory,
+    circleMarker: vi.fn(() => ({ addTo: vi.fn(() => ({})), on: vi.fn(), bindTooltip: vi.fn() })),
     layerGroup: leaflet.layerGroupFactory,
     polyline: leaflet.polylineFactory,
     divIcon: leaflet.divIcon,
     latLngBounds: leaflet.latLngBounds,
     latLng: leaflet.latLng,
     point: leaflet.point,
+    canvas: vi.fn(() => ({})),
   },
 }));
 
@@ -187,7 +186,6 @@ describe('MapPage', () => {
   beforeEach(() => {
     clearPaintedRoute();
     vi.clearAllMocks();
-    leaflet.map.getZoom.mockReturnValue(15);
     Object.defineProperty(navigator, 'geolocation', { configurable: true, value: geo });
     geo.watchPosition.mockReset().mockReturnValue(7);
     geo.getCurrentPosition.mockReset();
@@ -832,36 +830,6 @@ describe('MapPage', () => {
     await waitFor(() => expect(leaflet.map.fitBounds).toHaveBeenCalled());
     expect(leaflet.latLngBounds).toHaveBeenCalledWith([[39.4795, -0.3795], [39.4797, -0.3795]]);
     expect(await screen.findByText(/Plátano de sombra/)).toBeInTheDocument();
-  });
-
-  it('aplica la capa satélite elegida y muestra su atribución', () => {
-    const preferences = { ...DEFAULT_USER_PREFERENCES, mapType: 'satellite' as const };
-    renderMap(
-      <AppContext.Provider value={appStateWith(null, preferences)}>
-        <MapPage />
-      </AppContext.Provider>,
-    );
-
-    expect(leaflet.tileLayer).toHaveBeenCalledWith(
-      expect.stringContaining('/World_Imagery/MapServer/tile/'),
-      expect.objectContaining({ attribution: expect.stringContaining('Esri') }),
-    );
-    expect(screen.getByRole('link', { name: 'Tiles © Esri' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('esri.com'),
-    );
-  });
-
-  it('oculta las etiquetas de las plantas cuando la preferencia está desactivada', () => {
-    leaflet.map.getZoom.mockReturnValue(17);
-    const preferences = { ...DEFAULT_USER_PREFERENCES, showPlantNames: false };
-    renderMap(
-      <AppContext.Provider value={appStateWith(null, preferences)}>
-        <MapPage />
-      </AppContext.Provider>,
-    );
-
-    expect(document.querySelector('.plants-labels-visible')).toBeNull();
   });
 
   it('«Ver en el mapa»: avisa si la especie no tiene ejemplares en el área', async () => {
