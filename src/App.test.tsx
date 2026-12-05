@@ -115,6 +115,17 @@ describe('rutas, pestañas y marco', () => {
     vi.unstubAllGlobals()
   })
 
+  it('sin sesión empieza en la pantalla INICIO y no deja entrar en la app', () => {
+    renderWithProviders(<App />, { user: null })
+    expect(screen.getByRole('heading', { name: /bienvenido, la botánica de valencia/i })).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+  })
+
+  it('sin sesión, una ruta interna también lleva a INICIO', () => {
+    renderWithProviders(<App />, { route: '/mapa', user: null })
+    expect(screen.getByRole('button', { name: 'Empezar' })).toBeInTheDocument()
+  })
+
   it('sin modo elegido empieza en la selección de modo', () => {
     renderWithProviders(<App />)
     expect(screen.getByRole('heading', { name: /cómo quieres explorar valencia/i })).toBeInTheDocument()

@@ -1,5 +1,6 @@
-import { Download, Languages, Palette, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Download, Languages, LogOut, Palette, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Page } from '../../components/Page'
 import { List } from '../../components/ui/List'
 import { ListItem } from '../../components/ui/ListItem'
@@ -7,6 +8,7 @@ import { SectionLabel } from '../../components/ui/SectionLabel'
 import { StatusDot } from '../../components/ui/StatusDot'
 import { getModeOption } from '../../constants/modes'
 import { useApp } from '../../context/useApp'
+import { useAuth } from '../../context/useAuth'
 import { formatDistance } from '../../i18n/format'
 import { checkHealth } from '../../services/api'
 import {
@@ -25,7 +27,9 @@ export interface SettingsProps {
 }
 
 export function Settings({ language, onBack }: SettingsProps) {
-  const { mode, t } = useApp()
+  const { mode, setMode, t } = useApp()
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
   const [server, setServer] = useState<'checking' | 'ok' | 'error'>('checking')
   const [radius, setRadius] = useState(readNearbyRadius)
 
@@ -55,6 +59,18 @@ export function Settings({ language, onBack }: SettingsProps) {
         <ListItem icon={Download} title={t('settings.downloads')} to="/ajustes/descargas" />
         <ListItem icon={Palette} title={t('settings.components')} to="/componentes" />
         <ListItem icon={ShieldCheck} title={t('settings.permissions')} to="/ajustes/permisos" />
+        {user && (
+          <ListItem
+            icon={LogOut}
+            title={t('auth.logout')}
+            subtitle={user.email}
+            onClick={async () => {
+              setMode(null)
+              await signOut()
+              navigate('/', { replace: true })
+            }}
+          />
+        )}
       </List>
       <SectionLabel>{t('settings.mapSection')}</SectionLabel>
       <div className="rounded-card bg-surface p-4 shadow-raised">
