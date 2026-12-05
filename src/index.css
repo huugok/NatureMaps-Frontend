@@ -880,3 +880,34 @@
   100% { transform: translateY(110vh) rotate(320deg); opacity: 0.8; }
 }
 @keyframes adv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+/* Misiones: brillo de «lista para recoger» y estallido al recogerla. */
+@keyframes adv-rise {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, -4px) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -46px) scale(1); }
+}
+@keyframes adv-burst {
+  0% { opacity: 0; transform: scale(0.3); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+@keyframes adv-spark {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(0.4); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-44px) scale(1); }
+}
+@keyframes adv-shine {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  60%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+.adv-ready { box-shadow: 0 0 0 2px #F2B66D, 0 0 18px 2px rgba(242, 182, 109, 0.65); }
+.adv-shine { position: relative; overflow: hidden; }
+.adv-shine::after {
+  content: ''; position: absolute; inset: 0; width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  animation: adv-shine 2.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .adv-fx, .adv-fx *, .adv-shine::after { animation: none !important; }
+}

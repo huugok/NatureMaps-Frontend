@@ -466,7 +466,7 @@ export default function App() {
                 path="/escanear"
                 element={
                   <CameraScreen
-                    onClose={() => navigate('/inicio')}
+                    onClose={() => (location.key !== 'default' ? navigate(-1) : navigate('/inicio'))}
                     onPhotoCaptured={handlePhotoCaptured}
                     onIdentifyPhoto={handleIdentifyPhoto}
                     onOpenSpecies={handleOpenSpecies}

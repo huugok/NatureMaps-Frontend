@@ -142,3 +142,34 @@ export function subscribeBackgroundMusic(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
+
+/**
+ * Sonido de recompensa al recoger una misión: arpegio ascendente brillante (Do-Mi-Sol-Do) con
+ * un destello agudo al final. Corto y sin bucle; suena aunque la música de fondo esté en pausa.
+ */
+export function playRewardSound(volume = 0.16) {
+  const Context = audioContextClass()
+  if (!Context) return
+  const ctx = new Context()
+  const master = ctx.createGain()
+  master.gain.value = volume
+  master.connect(ctx.destination)
+  const start = ctx.currentTime + 0.02
+  const notes: [semitone: number, at: number, length: number, wave: OscillatorType][] = [
+    [3, 0, 0.18, 'triangle'], [7, 0.08, 0.18, 'triangle'], [10, 0.16, 0.2, 'triangle'],
+    [15, 0.24, 0.5, 'triangle'], [27, 0.3, 0.45, 'sine'], [31, 0.36, 0.4, 'sine'],
+  ]
+  for (const [semitone, at, length, wave] of notes) {
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = wave
+    osc.frequency.value = 440 * 2 ** (semitone / 12)
+    gain.gain.setValueAtTime(0, start + at)
+    gain.gain.linearRampToValueAtTime(wave === 'sine' ? 0.5 : 1, start + at + 0.015)
+    gain.gain.exponentialRampToValueAtTime(0.001, start + at + length)
+    osc.connect(gain).connect(master)
+    osc.start(start + at)
+    osc.stop(start + at + length + 0.05)
+  }
+  window.setTimeout(() => void ctx.close(), 1200)
+}

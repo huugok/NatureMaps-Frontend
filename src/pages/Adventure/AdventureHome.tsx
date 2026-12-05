@@ -8,6 +8,7 @@ import { useAuth } from '../../context/useAuth'
 import { applyReward, claimMission, getAdventureCatalog, runAdventureTest, sendAdventureEvent, updateAdventureProfile } from '../../services/adventure'
 import type { AdventureCatalog, AdventureState, AdventureTestAction, Mission, Reward, RewardType } from '../../services/adventure'
 import { MissionRow } from './MissionRow'
+import { useClaimFx } from './useClaimFx'
 import { AdventureButton, AdventureDialog, AdventureError, AdventureShell, AdventureLoading } from './AdventureShell'
 import { useAdventureState } from './adventureState'
 import { useAdventureFeedback } from './useAdventureFeedback'
@@ -91,9 +92,26 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
     updateAdventureProfile({ guideSeen: true }).then(onChange).catch(() => {})
   }
 
+  const { justClaimed, celebrateClaim } = useClaimFx()
+  // Durante el estallido se sigue viendo la misión recién recogida; luego pasa a la siguiente.
+  const shownMission = (justClaimed ? daily.find((m) => m.id === justClaimed) : undefined) ?? dailyMission
+  const simulateHunt = async () => {
+    setMessage(null)
+    try {
+      onChange((await runAdventureTest('caza')).state)
+    } catch (e) {
+      setMessage(e instanceof AuthError && e.status === 409 ? e.message : t('adv.test.error'))
+    }
+  }
+
   const claim = async (mission: Mission) => {
     setMessage(null)
-    try { onChange(await claimMission(mission.id)) } catch { setMessage(t('adv.missions.error')) }
+    try {
+      onChange(await claimMission(mission.id))
+      celebrateClaim(mission.id)
+    } catch {
+      setMessage(t('adv.missions.error'))
+    }
   }
 
   const changeReward = async (reward: Reward, apply: boolean) => {
@@ -182,7 +200,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       <GuideSection step={2} active={guide}>
         <section className="adv-glass rounded-card p-4">
           <SectionTitle title={t('adv.home.daily')} to="/aventura/misiones" linkLabel={t('adv.home.allMissions')} />
-          {dailyMission ? <MissionRow mission={dailyMission} onClaim={claim} /> : <p className="font-bold">{t('adv.home.allDone')}</p>}
+          {shownMission ? <MissionRow mission={shownMission} justClaimed={justClaimed === shownMission.id} onClaim={claim} onSimulate={state.testTools ? () => void simulateHunt() : undefined} /> : <p className="font-bold">{t('adv.home.allDone')}</p>}
         </section>
       </GuideSection>
 

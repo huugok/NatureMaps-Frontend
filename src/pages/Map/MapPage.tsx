@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ChevronDown, ChevronUp, Landmark, Leaf, LocateFixed, MapPinOff, Search, Trash2, Trees, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Landmark, Leaf, LocateFixed, MapPinOff, Search, Trash2, Trees, X } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import { LocationPermissionPrompt, useLocationPermission } from '../../components/Location';
 import { formatDistance, formatDuration, repairTextEncoding } from '../../i18n/format';
@@ -162,6 +162,12 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const { t, lang, mode } = useApp();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  // Si se llega desde otra pantalla para ver algo concreto (una ruta, una zona, una especie),
+  // la flecha de volver regresa allí: el mapa es una pestaña y normalmente no la tiene. Se
+  // decide al entrar, porque después el propio mapa reescribe la URL (al iniciar la ruta…).
+  const [canGoBack] = useState(() => location.key !== 'default'
+    && ((location.state as { back?: boolean } | null)?.back === true
+      || ['verRuta', 'zona', 'verEspecie', 'barrio'].some((key) => searchParams.has(key))));
   // Ruta pintada: el parámetro `verRuta` manda al iniciarla; si ya no está
   // (el usuario cambió de pestaña), se recupera la última pintada. Solo se
   // borra con «Limpiar mapa» o al iniciar otra.
@@ -1688,9 +1694,20 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
 
       <div className="absolute inset-x-0 top-0 z-[1000] px-4 pt-4">
         <div className="relative w-full">
+          <div className="flex items-center gap-2">
+          {canGoBack && (
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              aria-label={t('common.back')}
+              className="flex size-12 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <ArrowLeft size={20} aria-hidden="true" />
+            </button>
+          )}
           <form
             onSubmit={handleSearchSubmit}
-            className="flex min-h-12 items-center gap-3 rounded-card bg-surface px-4 shadow-raised"
+            className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-card bg-surface px-4 shadow-raised"
           >
             <Search size={20} className="shrink-0 text-muted" aria-hidden="true" />
             <input
@@ -1721,6 +1738,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
               {isSubmittingSearch ? t('map.searching') : t('map.searchSubmit')}
             </button>
           </form>
+          </div>
 
           {zoneSpeciesId !== null && (zoneSpecies !== null || zoneSpeciesFailed) && (
             <div className="mt-2 flex items-center gap-2 rounded-full bg-surface py-1 pr-1 pl-4 shadow-float" role="status">
@@ -1893,7 +1911,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
 
       {locationPermission === 'prompt' && (
         <div className="absolute inset-0 z-[1100]">
-          <LocationPermissionPrompt onAllow={allowLocation} onDeny={denyLocation} />
+          <LocationPermissionPrompt onAllow={allowLocation} onDeny={denyLocation} onBack={canGoBack ? () => navigate(-1) : undefined} />
         </div>
       )}
 

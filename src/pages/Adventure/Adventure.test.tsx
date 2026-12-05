@@ -169,9 +169,37 @@ describe('modo aventura', () => {
     expect(await screen.findByText('Llega con la caza de especies')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Recoger' }))
     expect(await screen.findByText('Recogida')).toBeInTheDocument()
+    // Estallido de recompensa con la XP ganada.
+    expect(screen.getByText('+10 XP')).toBeInTheDocument()
     expect(calls.some((c) => c.path === '/aventura/misiones/abre-aventura/recoger')).toBe(true)
     fireEvent.click(screen.getByRole('tab', { name: 'Semanales' }))
     expect(screen.getByRole('link', { name: 'Ver rutas' })).toHaveAttribute('href', '/rutas')
+  })
+
+  it('con el backend local, las misiones de caza se pueden simular desde Misiones', async () => {
+    const hunting = (progress: number) => {
+      const state = makeState({ testTools: true, capturesEnabled: true })
+      state.missions[1] = { ...state.missions[1], pending: false, progress }
+      return state
+    }
+    const calls = stubBackend({
+      'GET /aventura/estado': () => hunting(0),
+      'POST /aventura/pruebas': () => ({ recorded: true, xp: 15, newAchievements: [], state: hunting(1) }),
+    })
+    renderAt('/aventura/misiones')
+    expect(await screen.findByRole('link', { name: 'Ir a cazar' })).toHaveAttribute('href', '/escanear')
+    fireEvent.click(screen.getByRole('button', { name: 'Simular caza' }))
+    expect(await screen.findByText('1/5')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/aventura/pruebas')?.body).toEqual({ action: 'caza' })
+  })
+
+  it('sin el backend local no se ofrece simular la caza', async () => {
+    const state = makeState({ capturesEnabled: true })
+    state.missions[1] = { ...state.missions[1], pending: false }
+    stubBackend({ 'GET /aventura/estado': () => state })
+    renderAt('/aventura/misiones')
+    await screen.findByRole('link', { name: 'Ir a cazar' })
+    expect(screen.queryByRole('button', { name: 'Simular caza' })).not.toBeInTheDocument()
   })
 
   it('el panel de pruebas solo sale con el backend local y avisa del nivel, el logro y el premio', async () => {
