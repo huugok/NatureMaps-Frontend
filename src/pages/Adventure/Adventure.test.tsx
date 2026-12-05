@@ -7,7 +7,8 @@ import { AdventureAchievements } from './AdventureAchievements'
 import { AdventureData } from './AdventureData'
 import { AdventureHome } from './AdventureHome'
 import { AdventureMissions } from './AdventureMissions'
-import { PendingScreen } from './PendingScreen'
+import { AdventureCatalog } from './AdventureCatalog'
+import { CaptureResultPage } from './CaptureResultPage'
 
 function makeState(overrides: Partial<AdventureState> = {}): AdventureState {
   return {
@@ -52,17 +53,19 @@ function stubBackend(handlers: Record<string, (body: unknown) => unknown>) {
   return calls
 }
 
-function renderAt(route: string) {
+function renderAt(route: string | { pathname: string; state: unknown }) {
   return renderWithProviders(
     <Routes>
       <Route path="/aventura/juego" element={<AdventureHome />} />
       <Route path="/aventura/datos" element={<AdventureData />} />
       <Route path="/aventura/misiones" element={<AdventureMissions />} />
       <Route path="/aventura/logros" element={<AdventureAchievements />} />
-      <Route path="/aventura/coleccion" element={<PendingScreen />} />
+      <Route path="/aventura/coleccion" element={<AdventureCatalog />} />
+      <Route path="/aventura/captura" element={<CaptureResultPage />} />
+      <Route path="/escanear" element={<p>Cámara</p>} />
       <Route path="/descubre" element={<p>Descubre València</p>} />
     </Routes>,
-    { route },
+    { route: route as string },
   )
 }
 
@@ -179,8 +182,40 @@ describe('modo aventura', () => {
     expect(await screen.findByText('Descubre València')).toBeInTheDocument()
   })
 
-  it('la colección queda pendiente hasta la caza de especies', () => {
+  it('el catálogo enseña lo cazado y deja el resto en gris con candado', async () => {
+    stubBackend({
+      'GET /aventura/catalogo': () => ({
+        species: [
+          { speciesId: 1, scientificName: 'Platanus x hispanica', locations: 900, captured: true, capturedAt: '2026-12-05T10:00:00Z' },
+          { speciesId: 2, scientificName: 'Melia azedarach', locations: 800, captured: false, capturedAt: null },
+        ],
+        captured: 1, total: 120, energy: { left: 3, max: 5 },
+      }),
+      'GET /species': () => ({ species: [] }),
+    })
     renderAt('/aventura/coleccion')
-    expect(screen.getByRole('heading', { name: 'Próximamente' })).toBeInTheDocument()
+    expect(await screen.findByText('1/120 especies')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Energía de hoy: 3 de 5' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Platanus x hispanica' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: '2 · Sin cazar' })).toBeInTheDocument()
+  })
+
+  it('una planta fuera del catálogo no suma y ofrece hacer otra foto', async () => {
+    stubBackend({})
+    const result = { status: 'fuera-del-catalogo', speciesId: null, xp: 0, newAchievements: [], energy: { left: 5, max: 5 }, state: makeState() }
+    renderAt({ pathname: '/aventura/captura', state: { result, name: 'Adelfa', photo: null } })
+    expect(screen.getByRole('heading', { name: 'No es la planta buscada' })).toBeInTheDocument()
+    expect(screen.getByText(/Es Adelfa, pero no está en el catálogo/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Hacer otra foto' }))
+    expect(await screen.findByText('Cámara')).toBeInTheDocument()
+  })
+
+  it('una planta registrada enseña la XP ganada y los logros nuevos', () => {
+    stubBackend({})
+    const result = { status: 'registrada', speciesId: 1, xp: 15, newAchievements: ['cazador'], energy: { left: 4, max: 5 }, state: makeState() }
+    renderAt({ pathname: '/aventura/captura', state: { result, name: 'Plátano de sombra', photo: null } })
+    expect(screen.getByRole('heading', { name: '¡Planta registrada!' })).toBeInTheDocument()
+    expect(screen.getByText('+15 XP')).toBeInTheDocument()
+    expect(screen.getByText('¡Nuevo logro: Cazadora!')).toBeInTheDocument()
   })
 })

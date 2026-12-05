@@ -122,3 +122,55 @@ export function reportAdventureEvent(mode: string | null, event: AdventureEvent)
   if (mode !== 'aventura') return
   sendAdventureEvent(event).catch(() => {})
 }
+
+// --- NM-29 · Caza de especies -------------------------------------------------------
+
+export interface Energy {
+  left: number
+  max: number
+}
+
+export interface CatalogEntry {
+  speciesId: number
+  scientificName: string
+  locations: number
+  captured: boolean
+  capturedAt: string | null
+}
+
+export interface AdventureCatalog {
+  species: CatalogEntry[]
+  captured: number
+  total: number
+  energy: Energy
+}
+
+export type CaptureStatus = 'registrada' | 'ya-registrada' | 'fuera-del-catalogo' | 'sin-energia'
+
+export interface CaptureResult {
+  status: CaptureStatus
+  /** null si la planta identificada no está en el inventario de Valencia. */
+  speciesId: number | null
+  xp: number
+  newAchievements: string[]
+  energy: Energy
+  state: AdventureState
+}
+
+export interface NearbyTarget {
+  speciesId: number
+  scientificName: string
+  locationId: number
+  latitude: number
+  longitude: number
+  distanceMeters: number
+}
+
+export const getAdventureCatalog = () => call<AdventureCatalog>('GET', '/catalogo')
+
+/** Apunta una planta identificada: por id de especie o por el nombre científico de Pl@ntNet. */
+export const captureSpecies = (species: { speciesId: number } | { scientificName: string }) =>
+  call<CaptureResult>('POST', '/capturas', species)
+
+export const getNearbyTarget = (latitude: number, longitude: number) =>
+  call<{ target: NearbyTarget | null }>('GET', `/cerca?lat=${latitude.toFixed(5)}&lon=${longitude.toFixed(5)}`)

@@ -4,12 +4,14 @@ import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
-import { applyReward, claimMission, sendAdventureEvent, updateAdventureProfile } from '../../services/adventure'
-import type { AdventureState, Mission, Reward, RewardType } from '../../services/adventure'
+import { applyReward, claimMission, getAdventureCatalog, sendAdventureEvent, updateAdventureProfile } from '../../services/adventure'
+import type { AdventureCatalog, AdventureState, Mission, Reward, RewardType } from '../../services/adventure'
 import { MissionRow } from './MissionRow'
 import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from './AdventureShell'
 import { useAdventureState } from './adventureState'
 import { Avatar } from './Avatar'
+import { EnergyChip } from './EnergyChip'
+import { NearbyCard } from './NearbyCard'
 import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
 import { playMelody } from './music'
 import { ACHIEVEMENT_COLORS, achievementName, rewardName } from './names'
@@ -60,6 +62,15 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [photo, setPhoto] = useState<string | null>(() => readProfilePhoto(user?.id))
+  const [catalog, setCatalog] = useState<AdventureCatalog | null>(null)
+
+  // Colección y energía (NM-29). Se recarga cuando cambia la XP (p. ej. tras una caza).
+  useEffect(() => {
+    if (!state.capturesEnabled) return
+    let cancelled = false
+    getAdventureCatalog().then((data) => { if (!cancelled) setCatalog(data) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [state.capturesEnabled, state.xp])
 
   const pickPhoto = async (file: File) => {
     setMessage(null)
@@ -128,6 +139,8 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
       )}
       {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
 
+      {state.capturesEnabled && guide === null && <NearbyCard />}
+
       <GuideSection step={1} active={guide}>
         <section aria-label={user?.name ?? ''} className="adv-glass flex items-center gap-4 rounded-card p-4">
           <Avatar name={user?.name ?? '?'} frame={profile.applied.frame} photo={photo} onPickPhoto={(file) => void pickPhoto(file)} pickLabel={t('adv.photo.change')} />
@@ -157,9 +170,13 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
           <Leaf size={28} aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="font-bold">{t('adv.home.collection')}</p>
-            <p className="text-small opacity-90">{t('adv.home.collectionDesc')}</p>
+            <p className="text-small opacity-90">
+              {catalog ? t('adv.catalog.count', { captured: catalog.captured, total: catalog.total }) : t('adv.home.collectionDesc')}
+            </p>
           </div>
-          <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-caption font-bold">{t('adv.pending.title')}</span>
+          {catalog
+            ? <EnergyChip energy={catalog.energy} />
+            : !state.capturesEnabled && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-caption font-bold">{t('adv.pending.title')}</span>}
         </Link>
       </GuideSection>
 
