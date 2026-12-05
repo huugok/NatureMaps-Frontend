@@ -20,6 +20,7 @@ export interface PageProps {
   settings?: boolean
   /** Contenido a ancho completo sin márgenes (p. ej. un mapa). */
   flush?: boolean
+  className?: string
   children: ReactNode
 }
 
@@ -31,11 +32,11 @@ export interface PageProps {
  *     ...contenido...
  *   </Page>
  */
-export function Page({ title, subtitle, back, onBack, backClassName, actions, settings = true, flush, children }: PageProps) {
+export function Page({ title, subtitle, back, onBack, backClassName, actions, settings = true, flush, className, children }: PageProps) {
   const { t } = useApp()
   const navigate = useNavigate()
   return (
-    <div className={cn('flex min-h-full flex-col pt-[env(safe-area-inset-top)]', flush && 'h-full')}>
+    <div className={cn('flex min-h-full flex-col pt-[env(safe-area-inset-top)]', flush && 'h-full', className)}>
       <header className="flex items-center gap-3 px-4 pt-[calc(20px+var(--app-top-inset))] pb-4">
         {back && <IconButton icon={ArrowLeft} label={t('common.back')} onClick={onBack ?? (() => navigate(-1))} className={backClassName} />}
         <div className="min-w-0 flex-1">

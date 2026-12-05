@@ -1,4 +1,4 @@
-import { ArrowLeft, ImagePlus, Sprout } from 'lucide-react';
+import { ArrowLeft, Info, Sprout } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import type { PlantMatch } from '../../types/identify';
 import {
@@ -70,7 +70,6 @@ export function ResultadoEscaneo({
   selectedName = null,
   onSelectAlternative,
   onOpenPrimary,
-  onSavePhoto,
   onBack,
   onRepeatPhoto,
   maxAlternatives = MAX_ALTERNATIVAS,
@@ -82,19 +81,20 @@ export function ResultadoEscaneo({
   const ordenadas = [...matches].sort((a, b) => b.score - a.score);
   const principal = ordenadas[0] ?? null;
   const alternativas = ordenadas.slice(1, 1 + maxAlternatives);
-  const detalles = principal !== null ? subtitulo(principal) : null;
-  const nivel = principal !== null ? nivelCerteza(principal.score) : null;
-  const pct = principal !== null ? porcentaje(principal.score) : null;
+  const elegida = ordenadas.find((match) => match.scientificName === selectedName) ?? principal;
+  const detalles = elegida !== null ? subtitulo(elegida) : null;
+  const nivel = elegida !== null ? nivelCerteza(elegida.score) : null;
+  const pct = elegida !== null ? porcentaje(elegida.score) : null;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t('result.title')}
-      className="absolute inset-0 z-[65] flex justify-center overflow-y-auto overscroll-contain bg-night"
+      className="absolute inset-0 z-[65] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/45 p-3 backdrop-blur-sm"
     >
-      <div className="flex min-h-full w-full flex-col bg-surface text-ink">
-        <header className="relative h-48 shrink-0 overflow-hidden bg-accent-2">
+      <div className="flex max-h-full w-full max-w-[390px] flex-col overflow-y-auto rounded-[30px] border border-white/70 bg-surface text-ink shadow-float">
+        <header className="relative h-40 shrink-0 overflow-hidden bg-catalog-teal">
           {photoUrl !== null ? (
             <img
               src={photoUrl}
@@ -116,9 +116,12 @@ export function ResultadoEscaneo({
             <ArrowLeft size={20} strokeWidth={2.2} aria-hidden="true" />
           </button>
 
-          <span className="absolute bottom-3 left-4 rounded-full bg-accent px-3 py-1 text-caption font-medium text-on-accent">
-            {t('result.yourPhoto')}
-          </span>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface via-surface/75 to-transparent" />
+          {nivel !== null && (
+            <span className="absolute right-4 top-1/2 rounded-full bg-surface/90 px-3 py-1 text-caption font-semibold text-ink shadow-raised">
+              {t(nivel)}
+            </span>
+          )}
         </header>
 
         <div className="flex-1 px-4 pb-6 pt-4">
@@ -133,75 +136,51 @@ export function ResultadoEscaneo({
             </p>
           ) : (
             <section aria-labelledby="especie-mas-probable">
-              <h2
-                id="especie-mas-probable"
-                className="text-caption uppercase tracking-wider text-muted"
-              >
-                {t('result.best')}
+              <h2 id="especie-mas-probable" className="sr-only">
+                {selectedName ? t('result.selected') : t('result.best')}
               </h2>
 
-              <article className="mt-2.5 rounded-card bg-surface p-3.5 shadow-raised ring-2 ring-accent">
+              <article className="mt-0 rounded-card bg-surface px-1 py-1">
                 <div className="flex items-start gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"
-                  >
-                    <Sprout size={26} strokeWidth={1.7} />
-                  </span>
-
                   <div className="min-w-0 flex-1">
                     <p className="font-display break-words text-heading text-ink">
-                      {principal.scientificName}
+                      {elegida?.commonNames[0] ?? elegida?.scientificName}
                     </p>
                     {detalles !== null && (
                       <p className="mt-0.5 break-words text-small text-muted">
-                        {detalles}
+                        {[elegida?.scientificName, elegida?.family].filter(Boolean).join(' · ')}
                       </p>
                     )}
                   </div>
 
-                  <p className="shrink-0 text-title tabular-nums text-accent">
+                  <p className="shrink-0 text-heading font-semibold tabular-nums text-ink">
                     {pct}%
                   </p>
                 </div>
 
                 <div
                   role="progressbar"
-                  aria-label={t('result.confidenceAria', { name: principal.scientificName })}
+                  aria-label={t('result.confidenceAria', { name: elegida?.scientificName ?? '' })}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={pct ?? 0}
-                  className="mt-3 h-1.5 overflow-hidden rounded-full bg-accent-soft"
+                  className="mt-3 h-1.5 overflow-hidden rounded-full bg-catalog-line"
                 >
                   <div
-                    className="h-full rounded-full bg-accent"
+                    className="h-full rounded-full bg-catalog-dark"
                     style={{ width: `${pct ?? 0}%` }}
                   />
                 </div>
-                {nivel !== null && (
-                  <p className={`mt-1.5 text-small font-medium ${nivel === 'result.low' ? 'text-warm-strong' : 'text-muted'}`}>{t(nivel)}</p>
-                )}
-
                 {onOpenPrimary !== undefined && (
                   <button
                     type="button"
-                    onClick={() => onOpenPrimary(principal)}
-                    className="mt-3 flex min-h-12 w-full items-center justify-center rounded-card bg-accent px-4 text-body font-semibold text-on-accent shadow-raised transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                    onClick={() => elegida && onOpenPrimary(elegida)}
+                    className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-catalog-teal px-4 text-body font-semibold text-on-accent shadow-raised transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-dark focus-visible:ring-offset-2"
                   >
                     {t('result.viewCard')}
                   </button>
                 )}
 
-                {onSavePhoto !== undefined && photoUrl !== null && (
-                  <button
-                    type="button"
-                    onClick={() => onSavePhoto(principal)}
-                    className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-card border border-line bg-surface-2 px-4 text-body font-semibold text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-                  >
-                    <ImagePlus size={18} aria-hidden="true" />
-                    {t('result.usePhoto')}
-                  </button>
-                )}
               </article>
             </section>
           )}
@@ -226,19 +205,19 @@ export function ResultadoEscaneo({
             <button
               type="button"
               onClick={onRepeatPhoto}
-              className="inline-flex min-h-12 items-center justify-center rounded-card px-4 text-body font-semibold text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="inline-flex min-h-12 items-center justify-center rounded-card px-4 text-body font-semibold text-catalog-dark transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-dark"
             >
               {t('result.none')}
             </button>
           </div>
         </div>
 
-        <footer className="mt-auto flex items-start gap-2.5 border-t border-line bg-surface-2 px-4 pt-4 pb-4 text-caption text-muted">
+        <footer className="mt-auto flex items-start gap-2.5 bg-surface px-4 pt-2 pb-4 text-caption text-muted">
           <span
             aria-hidden="true"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface text-accent"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface text-muted"
           >
-            <Sprout size={14} strokeWidth={2} />
+            <Info size={14} strokeWidth={2} />
           </span>
           <p>{t('result.footer')}</p>
         </footer>

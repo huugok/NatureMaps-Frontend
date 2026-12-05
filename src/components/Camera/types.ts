@@ -30,6 +30,8 @@ export interface CameraScreenProps {
   onOpenSpecies?: (match: PlantMatch, photo: string | null) => void;
   /** Guarda la foto de la muestra en la ficha de la especie (PA 2941). */
   onSavePhotoToFicha?: (match: PlantMatch, photo: string | null) => void;
+  /** Señal para limpiar la captura y volver al visor activo. */
+  resetCaptureToken?: number;
   identificationStatus?: 'idle' | 'identifying' | 'completed' | 'error';
   identificationResults?: PlantIdentification | null;
   identificationError?: string | null;
