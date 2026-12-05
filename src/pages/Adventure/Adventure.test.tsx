@@ -234,6 +234,25 @@ describe('modo aventura', () => {
     expect(await screen.findByText('Descubre València')).toBeInTheDocument()
   })
 
+  it('con la caza activa, el pop-up señala la planta del catálogo más cercana y su dirección', async () => {
+    const state = makeState({ capturesEnabled: true })
+    stubBackend({
+      'GET /aventura/estado': () => state,
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state }),
+      'GET /aventura/cerca': () => ({ target: { speciesId: 7, scientificName: 'Citrus × aurantium', locationId: 1, latitude: 39.4710, longitude: -0.3760, distanceMeters: 120 } }),
+      'GET /species': () => ({ species: [] }),
+    })
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      geolocation: { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: 39.4699, longitude: -0.3760 } } as GeolocationPosition) },
+    })
+    renderAt('/aventura/juego')
+    const popup = await screen.findByRole('dialog', { name: '¡Planta a la vista!' })
+    expect(within(popup).getByText(/está a 120 m al norte/)).toBeInTheDocument()
+    fireEvent.click(within(popup).getByRole('button', { name: 'Ir a cazarla' }))
+    expect(await screen.findByText('Cámara')).toBeInTheDocument()
+  })
+
   it('el catálogo enseña lo cazado y deja el resto en gris con candado', async () => {
     stubBackend({
       'GET /aventura/catalogo': () => ({

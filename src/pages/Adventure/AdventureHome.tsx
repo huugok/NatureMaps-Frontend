@@ -13,6 +13,8 @@ import { useAdventureFeedback } from './useAdventureFeedback'
 import { Avatar } from './Avatar'
 import { EnergyChip } from './EnergyChip'
 import { NearbyCard } from './NearbyCard'
+import { useNearbyTarget } from './useNearbyTarget'
+import type { NearbyNudge } from './nudges'
 import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
 import { playMelody } from './music'
 import { ACHIEVEMENT_COLORS, achievementName, rewardName } from './names'
@@ -26,7 +28,11 @@ export function AdventureHome() {
   const { state, setState, error, reload } = useAdventureState()
   const opened = useRef(false)
   // Logros, nivel y premios ganados, y los pop-ups que animan a seguir jugando.
-  const { update, requestNudge, overlays } = useAdventureFeedback({ state, setState, ready: Boolean(state?.profile?.guideSeen) })
+  // NM-29: la planta del catálogo más cercana entra en los pop-ups, con distancia y dirección.
+  const { nearby, settled } = useNearbyTarget(Boolean(state?.capturesEnabled && state.profile?.guideSeen))
+  const { update, requestNudge, overlays } = useAdventureFeedback({
+    state, setState, nearby, ready: Boolean(state?.profile?.guideSeen) && settled,
+  })
 
   // Abrir el modo cuenta para la misión diaria (el backend lo apunta una vez al día).
   useEffect(() => {
@@ -39,10 +45,10 @@ export function AdventureHome() {
   if (error !== null) return <AdventureShell title=" "><AdventureError onRetry={reload} /></AdventureShell>
   if (!state) return <AdventureShell><p className="sr-only" role="status">…</p></AdventureShell>
   if (!state.profile) return <Navigate to="/aventura/datos" replace />
-  return <><AdventureHomeView state={state} onChange={update} />{overlays}</>
+  return <><AdventureHomeView state={state} onChange={update} nearby={nearby} />{overlays}</>
 }
 
-function AdventureHomeView({ state, onChange }: { state: AdventureState; onChange: (s: AdventureState) => void }) {
+function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState; onChange: (s: AdventureState) => void; nearby: NearbyNudge | null }) {
   const { t, lang } = useApp()
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -128,7 +134,7 @@ function AdventureHomeView({ state, onChange }: { state: AdventureState; onChang
     >
       {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
 
-      {state.capturesEnabled && guide === null && <NearbyCard />}
+      {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
 
       <GuideSection step={1} active={guide}>
         <section aria-label={user?.name ?? ''} className="adv-glass flex items-center gap-4 rounded-card p-4">
