@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { claimMission } from '../../services/adventure'
 import type { Mission, MissionPeriod } from '../../services/adventure'
 import { AdventureError, AdventureShell } from './AdventureShell'
-import { useAdventureState } from './adventureState'
+import { celebrationsBetween, useAdventureState } from './adventureState'
+import type { Celebration } from './adventureState'
+import { CelebrationToast } from './Celebrations'
 import { MissionRow } from './MissionRow'
 
 const PERIODS: MissionPeriod[] = ['diaria', 'semanal', 'aventurero']
@@ -15,13 +17,21 @@ export function AdventureMissions() {
   const { state, setState, error, reload } = useAdventureState()
   const [period, setPeriod] = useState<MissionPeriod>('diaria')
   const [message, setMessage] = useState<string | null>(null)
+  const [toast, setToast] = useState<Celebration[]>([])
+  const clearToast = useCallback(() => setToast([]), [])
 
   if (error === 401) return <Navigate to="/bienvenida" replace />
   if (state && !state.profile) return <Navigate to="/aventura/datos" replace />
 
   const claim = async (mission: Mission) => {
     setMessage(null)
-    try { setState(await claimMission(mission.id)) } catch { setMessage(t('adv.missions.error')) }
+    try {
+      const next = await claimMission(mission.id)
+      setToast(celebrationsBetween(state, next))
+      setState(next)
+    } catch {
+      setMessage(t('adv.missions.error'))
+    }
   }
 
   return (
@@ -39,6 +49,9 @@ export function AdventureMissions() {
             {t(`adv.missions.${p}`)}
           </button>
         ))}
+      </div>
+      <div className="pointer-events-none fixed inset-x-4 top-4 z-[1280]">
+        <CelebrationToast items={toast} form={state?.profile?.titleForm ?? 'neutro'} onDone={clearToast} />
       </div>
       {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
       {error !== null && <AdventureError onRetry={reload} />}

@@ -58,6 +58,8 @@ export interface AdventureState {
   missions: Mission[]
   rewards: Reward[]
   capturesEnabled: boolean
+  /** El backend local tiene herramientas de prueba (solo con npm run dev:local). */
+  testTools?: boolean
 }
 
 export interface EventResult {
@@ -174,3 +176,10 @@ export const captureSpecies = (species: { speciesId: number } | { scientificName
 
 export const getNearbyTarget = (latitude: number, longitude: number) =>
   call<{ target: NearbyTarget | null }>('GET', `/cerca?lat=${latitude.toFixed(5)}&lon=${longitude.toFixed(5)}`)
+
+/** Acciones del panel de pruebas (solo backend local): simular rutas, desbloquear todo o empezar de cero. */
+export type AdventureTestAction = 'ruta' | 'ruta-rapida' | 'ruta-madrugada' | 'todo' | 'reiniciar'
+
+export function runAdventureTest(action: AdventureTestAction): Promise<EventResult> {
+  return call<EventResult>('POST', '/pruebas', { action })
+}

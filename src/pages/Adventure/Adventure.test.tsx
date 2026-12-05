@@ -172,6 +172,31 @@ describe('modo aventura', () => {
     expect(screen.getByRole('link', { name: 'Ver rutas' })).toHaveAttribute('href', '/rutas')
   })
 
+  it('el panel de pruebas solo sale con el backend local y avisa del nivel, el logro y el premio', async () => {
+    const before = makeState({ testTools: true })
+    const after = makeState({ testTools: true, level: 3, xp: 150, xpInLevel: 0, xpForNext: 150 })
+    after.achievements[0] = { ...after.achievements[0], progress: 5, unlocked: true }
+    after.rewards[2] = { ...after.rewards[2], unlocked: true }
+    const calls = stubBackend({
+      'GET /aventura/estado': () => before,
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: before }),
+      'POST /aventura/pruebas': () => ({ recorded: true, xp: 76, newAchievements: [], state: after }),
+    })
+    renderAt('/aventura/juego')
+    fireEvent.click(await screen.findByRole('button', { name: 'Terminar una ruta de 3 km' }))
+    expect(await screen.findByText('¡Has subido al nivel 3!')).toBeInTheDocument()
+    expect(screen.getByText(/Nuevo logro/)).toBeInTheDocument()
+    expect(screen.getByText(/Premio desbloqueado/)).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/aventura/pruebas')?.body).toEqual({ action: 'ruta' })
+  })
+
+  it('sin el backend local no hay panel de pruebas', async () => {
+    stubBackend({ 'GET /aventura/estado': () => makeState() })
+    renderAt('/aventura/juego')
+    await screen.findByText('Nivel 2')
+    expect(screen.queryByRole('region', { name: 'Pruebas (solo en local)' })).not.toBeInTheDocument()
+  })
+
   it('el detalle de Lectora curiosa lleva a Descubre València', async () => {
     stubBackend({ 'GET /aventura/estado': () => makeState() })
     renderAt('/aventura/logros')
