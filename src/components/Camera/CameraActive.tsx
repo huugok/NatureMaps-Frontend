@@ -1,8 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { ArrowLeft, X, Zap, ZapOff, RefreshCw, Image as ImageIcon, Download, Leaf, Landmark, Check, ScanSearch, Ban } from 'lucide-react';
-import type { CameraMode } from './types';
-import type { SavedPhoto } from './types';
+import { ArrowLeft, Zap, ZapOff, Image as ImageIcon, Landmark, ScanSearch } from 'lucide-react';
+import type { CameraMode, SavedPhoto } from './types';
 import { useApp } from '../../context/useApp';
+import { NatureMapsMark } from '../ui/NatureMapsMark';
 import { IDENTIFICATION_UNREACHABLE } from '../../services/identify';
 import type { PlantIdentification, PlantMatch } from '../../types/identify';
 import { CameraIdentificationResult } from './CameraIdentificationResult';
@@ -11,7 +11,7 @@ type IdentificationStatus = 'idle' | 'identifying' | 'completed' | 'error';
 
 export interface CameraActiveProps {
   mode: CameraMode;
-  onModeChange: (mode: CameraMode) => void;
+  onModeChange?: (mode: CameraMode) => void;
   onClose: () => void;
   onSelectFromGallery: () => void;
   onPhotoCaptured?: (dataUrl: string, mode: CameraMode) => void;
@@ -20,7 +20,7 @@ export interface CameraActiveProps {
   onOpenSpecies?: (match: PlantMatch, photo: string | null) => void;
   /** Guarda la foto de la muestra en la ficha de la especie (PA 2941). */
   onSavePhotoToFicha?: (match: PlantMatch, photo: string | null) => void;
-  onSavePhoto: (photo: SavedPhoto) => boolean;
+  onSavePhoto?: (photo: SavedPhoto) => boolean;
   identificationStatus: IdentificationStatus;
   identificationResults: PlantIdentification | null;
   identificationError: string | null;
@@ -32,14 +32,12 @@ export interface CameraActiveProps {
 
 export const CameraActive: React.FC<CameraActiveProps> = ({
   mode,
-  onModeChange,
   onClose,
   onSelectFromGallery,
   onPhotoCaptured,
   onIdentifyPhoto,
   onOpenSpecies,
   onSavePhotoToFicha,
-  onSavePhoto,
   identificationStatus,
   identificationResults,
   identificationError,
@@ -50,16 +48,12 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [flashOn, setFlashOn] = useState(false);
   const [hasRealStream, setHasRealStream] = useState(false);
-  const [photoSaved, setPhotoSaved] = useState(false);
-  const [saveError, setSaveError] = useState(false);
   const isBackendConnectionError = identificationError === IDENTIFICATION_UNREACHABLE;
 
   useEffect(() => {
-    // Con una foto elegida (por ejemplo, desde la galería) no hace falta abrir
-    // la cámara: se muestra la vista previa y el botón de identificar.
+    // Al elegir una foto de la galería se identifica sin abrir la cámara.
     if (photo !== null) {
       return;
     }
@@ -79,7 +73,7 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: { ideal: facingMode },
+            facingMode: { ideal: 'environment' },
             width: { ideal: 1280 },
             height: { ideal: 720 },
           },
@@ -112,11 +106,7 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
         streamRef.current = null;
       }
     };
-  }, [facingMode, photo]);
-
-  const handleToggleFacingMode = () => {
-    setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
-  };
+  }, [photo]);
 
   const handleToggleFlash = async () => {
     const newFlashState = !flashOn;
@@ -137,8 +127,6 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
   };
 
   const handleTakePhoto = () => {
-    setPhotoSaved(false);
-    setSaveError(false);
     if (videoRef.current && hasRealStream) {
       const video = videoRef.current;
       const canvas = document.createElement('canvas');
@@ -150,6 +138,7 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
         const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
         onPhotoChange(dataUrl);
         onPhotoCaptured?.(dataUrl, mode);
+        if (mode === 'planta') onIdentifyPhoto?.(dataUrl, mode);
         return;
       }
     }
@@ -172,27 +161,8 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
       const dataUrl = dummyCanvas.toDataURL('image/jpeg');
       onPhotoChange(dataUrl);
       onPhotoCaptured?.(dataUrl, mode);
+      if (mode === 'planta') onIdentifyPhoto?.(dataUrl, mode);
     }
-  };
-
-  const handleSavePhoto = () => {
-    if (!photo) return;
-    const downloadLink = document.createElement('a');
-    downloadLink.href = photo;
-    downloadLink.download = `${mode}-${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
-    document.body.appendChild(downloadLink);
-    downloadLink.click();
-    downloadLink.remove();
-
-    const saved = onSavePhoto({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      dataUrl: photo,
-      mode,
-      label: '',
-      createdAt: new Date().toISOString(),
-    });
-    setPhotoSaved(saved);
-    setSaveError(!saved);
   };
 
   const handleDiscardPhoto = () => {
@@ -200,8 +170,6 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
     // Reinicia el estado de identificación en App: la siguiente foto empieza
     // limpia aunque la anterior se quedara en error.
     onPhotoCaptured?.('', mode);
-    setPhotoSaved(false);
-    setSaveError(false);
   };
 
   const handleIdentify = () => {
@@ -217,7 +185,10 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
     error: identificationError,
     photo,
     onRetry: handleIdentify,
-    onOpenSpecies: (match: PlantMatch) => onOpenSpecies?.(match, photo),
+    onOpenSpecies: (match: PlantMatch) => {
+      if (onSavePhotoToFicha) onSavePhotoToFicha(match, photo);
+      else onOpenSpecies?.(match, photo);
+    },
     onSavePhoto: (match: PlantMatch) => onSavePhotoToFicha?.(match, photo),
     // Volver desde el resultado devuelve a la cámara con la foto descartada,
     // no cierra el escáner entero: el usuario sigue en el mismo flujo.
@@ -240,14 +211,14 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
           }`}
         />
 
-        {/* Fallback visual cuando no hay hardware de cámara física */}
+        {/* Fallback visual mientras inicia la cámara o si no hay hardware físico */}
         {!hasRealStream && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-night">
-            <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-accent-2 mb-2 animate-pulse">
-              {mode === 'planta' ? <Leaf size={30} /> : <Landmark size={30} />}
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-catalog-night">
+            <div className="mb-3 grid size-20 place-items-center rounded-[22px] bg-catalog-teal/15 ring-1 ring-catalog-line/25">
+              <NatureMapsMark size={48} className="text-catalog-line animate-pulse" />
             </div>
-            <p className="text-caption font-semibold text-white/90">
-              {t('camera.active')} ({mode === 'planta' ? t('camera.modePlant') : t('camera.modeMonument')})
+            <p className="text-caption font-medium text-catalog-soft/85">
+              {t('camera.active')}
             </p>
           </div>
         )}
@@ -257,16 +228,16 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
           <div className="absolute inset-0 bg-warm/15 pointer-events-none" />
         )}
 
-        {/* Header superior: Cerrar (X), Título, Flash */}
+        {/* Cabecera mínima: volver y flash. */}
         <div className="relative z-20 flex flex-col pt-[max(28px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] px-4 pb-2 bg-gradient-to-b from-black/80 via-black/30 to-transparent">
           <div className="flex items-center justify-between w-full mb-2.5">
             <button
               type="button"
               onClick={onClose}
-              aria-label={t('camera.close')}
+              aria-label={t('common.back')}
               className="flex items-center justify-center w-11 h-11 rounded-full bg-black/50 hover:bg-black/65 text-white transition-colors cursor-pointer"
             >
-              <X size={20} strokeWidth={2.2} />
+              <ArrowLeft size={20} strokeWidth={2.2} />
             </button>
 
             <span aria-hidden="true" />
@@ -285,42 +256,15 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
             </button>
           </div>
 
-          {/* Selector Planta / Monumento o calle */}
-          <div className="mx-auto inline-flex items-center bg-black/55 p-1 rounded-full border border-white/15 text-caption font-medium">
-            <button
-              type="button"
-              onClick={() => onModeChange('planta')}
-              className={`flex min-h-11 items-center gap-1.5 px-3.5 rounded-full transition duration-150 cursor-pointer ${
-                mode === 'planta'
-                  ? 'bg-surface text-ink font-bold shadow-xs'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              <Leaf
-                size={12}
-                strokeWidth={2.5}
-                className={mode === 'planta' ? 'text-accent' : 'text-accent-2'}
-              />
-              <span className="text-caption">{t('camera.modePlant')}</span>
-            </button>
+        </div>
 
-            <button
-              type="button"
-              onClick={() => onModeChange('monumento')}
-              className={`flex min-h-11 items-center gap-1.5 px-3.5 rounded-full transition duration-150 cursor-pointer ${
-                mode === 'monumento'
-                  ? 'bg-surface text-ink font-bold shadow-xs'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              <Landmark
-                size={12}
-                strokeWidth={2.2}
-                className={mode === 'monumento' ? 'text-warm-strong' : 'text-white/70'}
-              />
-              <span className="text-caption">{t('camera.modeMonument')}</span>
-            </button>
-          </div>
+        <div className="pointer-events-none absolute inset-x-5 top-[22%] z-10 text-center">
+          <p className="font-display text-heading font-semibold text-white drop-shadow-sm">
+            {mode === 'monumento' ? t('camera.hintMonument') : t('camera.hint')}
+          </p>
+          <p className="mt-1 text-small text-white/85 drop-shadow-sm">
+            {mode === 'monumento' ? t('camera.hintMonumentSub') : t('camera.hintSub')}
+          </p>
         </div>
 
         {/* Marco de encuadre centrado en la zona visible de la cámara */}
@@ -338,53 +282,29 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
         <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-b from-transparent via-black/80 to-black pointer-events-none" />
       </div>
 
-      {/* 2. ZONA INFERIOR EN NEGRO: TEXTO Y CONTROLES PEGADOS A LA BARRA INFERIOR */}
-      <div className="absolute z-10 bottom-0 left-0 right-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/90 to-transparent px-6 pt-16 pb-6">
-        {/* Texto de instrucción */}
-        <div className="text-center mb-4">
-          <p className="text-body font-bold text-white">
-            {mode === 'monumento'
-              ? t('camera.hintMonument')
-              : t('camera.hint')}
-          </p>
-          <p className="text-small text-white/60 mt-0.5 font-medium">
-            {mode === 'monumento'
-              ? t('camera.hintMonumentSub')
-              : t('camera.hintSub')}
-          </p>
-        </div>
-
-        {/* Fila de controles de cámara justo encima de la barra inferior */}
-        <div className="flex items-center justify-between px-4 pb-1">
-          {/* Botón de galería */}
-          <button
-            type="button"
-            onClick={onSelectFromGallery}
-            aria-label={t('camera.galleryButton')}
-            className="flex items-center justify-center w-12 h-12 rounded-2xl bg-night/90 hover:bg-night border border-white/15 text-white transition-colors cursor-pointer active:scale-95"
-          >
-            <ImageIcon size={22} strokeWidth={2} />
-          </button>
-
-          {/* Botón disparador central */}
+      {/* Disparador y galería sobre la zona segura inferior. */}
+      <div className="absolute z-10 bottom-0 left-0 right-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/70 to-transparent px-6 pt-16 pb-[max(24px,env(safe-area-inset-bottom))]">
+        <div className="relative flex items-center justify-center px-4 pb-1">
+          {/* Botón disparador: captura e identifica de inmediato. */}
           <button
             type="button"
             onClick={handleTakePhoto}
             aria-label={t('camera.takePhoto')}
-            className="group relative flex items-center justify-center w-18 h-18 rounded-full border-4 border-white/95 p-1 transition-transform cursor-pointer active:scale-90 focus:outline-none"
+            className="group relative flex h-20 w-20 items-center justify-center rounded-full border-[6px] border-catalog-teal bg-white p-1 transition-transform cursor-pointer active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            <span className="w-full h-full rounded-full bg-white group-hover:bg-white/90 transition-colors shadow-inner" />
+            <span className="h-full w-full rounded-full bg-white shadow-inner" />
           </button>
 
-          {/* Botón girar cámara */}
+          {/* Galería a la derecha, sin desplazar el disparador del centro. */}
           <button
             type="button"
-            onClick={handleToggleFacingMode}
-            aria-label={t('camera.flip')}
-            className="flex items-center justify-center w-12 h-12 rounded-full bg-night/90 hover:bg-night border border-white/15 text-white transition-colors cursor-pointer active:scale-95"
+            onClick={onSelectFromGallery}
+            aria-label={t('camera.galleryButton')}
+            className="absolute right-8 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/65 bg-white/30 text-white shadow-raised transition-colors hover:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            <RefreshCw size={20} strokeWidth={2.2} />
+            <ImageIcon size={24} strokeWidth={1.7} />
           </button>
+
         </div>
       </div>
 
@@ -398,116 +318,94 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
             <button
               type="button"
               onClick={handleDiscardPhoto}
-              aria-label={t('camera.discard')}
+              aria-label={t('camera.pendingBackAria')}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-white transition-colors active:bg-black/65 cursor-pointer"
             >
-              <X size={20} strokeWidth={2.2} />
+              <ArrowLeft size={20} strokeWidth={2.2} />
             </button>
-            <span className="flex justify-center text-white drop-shadow-sm" aria-label={mode === 'planta' ? t('camera.modePlant') : t('camera.modeMonument')}>
-              {mode === 'planta' ? <Leaf size={19} /> : <Landmark size={19} />}
+            <span className="flex justify-center text-catalog-line drop-shadow-sm" aria-label={mode === 'planta' ? t('camera.modePlant') : t('camera.modeMonument')}>
+              {mode === 'planta' ? <NatureMapsMark size={26} /> : <Landmark size={19} className="text-white" />}
             </span>
             <span aria-hidden="true" />
           </header>
 
           {identificationStatus === 'completed' && <CameraIdentificationResult {...identificationResult} />}
 
-          <div className="absolute bottom-0 left-0 right-0 z-10 px-7 pb-7 pt-20">
-            {!isBackendConnectionError &&
-              identificationStatus !== 'idle' &&
-              identificationStatus !== 'completed' && (
-                <CameraIdentificationResult {...identificationResult} />
-              )}
-            {(photoSaved || saveError) && (
-              <p className={`mb-3 text-center text-caption ${photoSaved ? 'text-white/80' : 'text-warm'}`} role={saveError ? 'alert' : 'status'}>
-                {photoSaved ? t('camera.saved') : t('camera.saveError')}
-              </p>
-            )}
-            <div className="flex items-end justify-between">
-              <button
-                type="button"
-                onClick={handleSavePhoto}
-                disabled={photoSaved}
-                aria-label={photoSaved ? t('camera.savedAria') : t('camera.save')}
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-black/50 hover:bg-black/65 disabled:text-white/60 cursor-pointer disabled:cursor-default"
-              >
-                {photoSaved ? <Check size={22} /> : <Download size={22} />}
-              </button>
-
-              <button
-                type="button"
-                disabled={mode !== 'planta' || identificationStatus === 'identifying' || identificationStatus === 'completed'}
-                onClick={handleIdentify}
-                aria-label={mode !== 'planta' ? t('camera.identifyOnlyPlants') : identificationStatus === 'identifying' ? t('camera.identifying') : identificationStatus === 'completed' ? t('camera.identifyDone') : t('camera.identify')}
-                title={mode === 'planta' ? t('camera.identifyTitle') : t('camera.identifyUnavailable')}
-                className="flex h-[72px] w-[72px] items-center justify-center rounded-full border-4 border-white bg-accent text-on-accent disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {identificationStatus === 'identifying' ? (
-                  <span className="h-7 w-7 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                ) : <ScanSearch size={28} />}
-              </button>
-
-              <button
-                type="button"
-                aria-label={t('camera.manualSoon')}
-                title={t('camera.manualSoon')}
-                disabled
-                className="relative flex h-12 w-12 items-center justify-center rounded-full bg-black/50 text-white/70 cursor-not-allowed"
-              >
-                <ScanSearch size={22} />
-                <Ban size={30} className="absolute text-danger" />
+          {identificationStatus === 'identifying' && (
+            <div
+              role="status"
+              aria-label={t('camera.identifying')}
+              className="absolute inset-x-0 bottom-24 z-20 flex justify-center"
+            >
+              <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-catalog-line/35 border-t-catalog-teal" />
+            </div>
+          )}
+          {!isBackendConnectionError && identificationStatus === 'error' && (
+            <div className="absolute inset-x-5 bottom-20 z-20 rounded-card bg-surface p-4 text-ink shadow-float">
+              <CameraIdentificationResult {...identificationResult} />
+              <button type="button" onClick={handleDiscardPhoto} className="mt-2 min-h-11 w-full rounded-card text-body font-semibold text-accent">
+                {t('result.none')}
               </button>
             </div>
-          </div>
+          )}
 
           {/* Sin conexión con el backend se muestra una respuesta honesta:
               la foto se conserva y se puede reintentar sin perder el flujo. */}
           {isBackendConnectionError && identificationStatus === 'error' && mode === 'planta' && (
-            <section className="absolute inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-app text-ink">
-              <div className="relative h-64 w-full shrink-0 overflow-hidden bg-accent-soft">
+            <section className="absolute inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-surface text-ink">
+              <div className="relative h-72 w-full shrink-0 overflow-hidden bg-catalog-soft/50">
                 <img
                   src={photo}
                   alt={t('camera.pendingPhotoAlt')}
-                  className="h-full w-full object-cover outline outline-1 -outline-offset-1 outline-black/10"
+                  className="h-full w-full object-cover"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(180deg,transparent_0%,color-mix(in_oklch,var(--color-surface)_50%,transparent)_48%,color-mix(in_oklch,var(--color-surface)_90%,transparent)_82%,var(--color-surface)_100%)]"
                 />
                 <header className="absolute inset-x-0 top-0 flex items-center gap-3 px-4 pt-[max(20px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] pb-4">
                   <button
                     type="button"
                     onClick={handleDiscardPhoto}
                     aria-label={t('camera.pendingBackAria')}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface/90 text-ink shadow-raised transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface/95 text-catalog-dark shadow-raised transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
                   >
                     <ArrowLeft size={20} aria-hidden="true" />
                   </button>
-                  <h1 className="font-display rounded-full bg-surface/90 px-4 py-2 text-heading text-ink shadow-raised">
+                  <h1 className="font-display rounded-full bg-surface/95 px-4 py-1.5 text-heading text-ink shadow-raised">
                     {t('camera.pendingTitle')}
                   </h1>
                 </header>
               </div>
 
-              <div className="flex flex-1 flex-col px-4 pt-3 pb-4">
-                <div className="rounded-card bg-surface p-5 text-center shadow-raised">
+              <div className="relative z-10 -mt-8 flex flex-1 flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))]">
+                <div className="rounded-[24px] bg-surface p-6 text-center shadow-catalog-card ring-1 ring-black/[0.04]">
                   <span
                     aria-hidden="true"
-                    className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent"
+                    className="mx-auto flex size-14 items-center justify-center rounded-full bg-catalog-soft text-catalog-dark"
                   >
-                    <ScanSearch size={24} />
+                    <ScanSearch size={26} />
                   </span>
-                  <h2 className="font-display mt-3 text-heading text-ink">{t('camera.pendingHeading')}</h2>
+                  <h2 className="font-display mt-3.5 text-heading text-ink">{t('camera.pendingHeading')}</h2>
                   <p className="mt-2 text-small text-muted text-pretty">{t('camera.pendingDesc')}</p>
                   <button
                     type="button"
                     onClick={handleIdentify}
-                    className="mt-5 flex min-h-12 w-full items-center justify-center rounded-card bg-accent px-4 text-body font-semibold text-on-accent transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                    className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-catalog-dark px-5 text-body font-semibold text-on-accent shadow-catalog-card transition-all hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
                   >
                     {t('camera.pendingRetry')}
                   </button>
                   <button
                     type="button"
                     onClick={handleDiscardPhoto}
-                    className="mt-2 flex min-h-12 w-full items-center justify-center rounded-card bg-surface px-4 text-body font-semibold text-ink shadow-raised transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="mt-2.5 flex min-h-12 w-full items-center justify-center rounded-full bg-catalog-soft/80 px-5 text-body font-semibold text-catalog-dark transition-colors hover:bg-catalog-soft active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
                   >
                     {t('camera.pendingBack')}
                   </button>
+                </div>
+
+                <div aria-hidden="true" className="mt-auto flex justify-center pt-6 pb-2">
+                  <NatureMapsMark size={38} className="text-catalog-line" />
                 </div>
               </div>
             </section>

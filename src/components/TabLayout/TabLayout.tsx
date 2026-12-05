@@ -19,14 +19,25 @@ export function TabLayout() {
 
   return (
     <div className="relative h-full min-h-0">
-      <main className="absolute inset-0 overflow-y-auto overscroll-contain">
+      <main className={`absolute inset-0 overflow-y-auto overscroll-contain ${pathname === '/catalogo' ? 'bg-surface' : ''}`}>
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="h-full">
           <Outlet />
         </div>
-        {pathname !== '/mapa' && <div aria-hidden="true" className="h-48 shrink-0" />}
+        {pathname !== '/mapa' && pathname !== '/escanear' && (
+          <div aria-hidden="true" className="h-48 shrink-0" />
+        )}
       </main>
-      <BottomNavigation position="absolute" activeTab={activeTab} onChange={(tab) =>
-        navigate(tab === 'ajustes' ? '/ajustes' : `/${tab}`, tab === 'mapa' ? { state: { centerOnUser: Date.now() } } : undefined)} />
+      {pathname !== '/escanear' && (
+        <BottomNavigation
+          position="absolute"
+          activeTab={activeTab}
+          onChange={(tab) =>
+            navigate(
+              tab === 'ajustes' ? '/ajustes' : `/${tab}`,
+              tab === 'mapa' ? { state: { centerOnUser: Date.now() } } : undefined,
+            )}
+        />
+      )}
     </div>
   )
 }

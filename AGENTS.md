@@ -48,9 +48,10 @@ Pantallas actuales: `/inicio`, `/mapa` (`MapPage`), `/rutas`, `/buscar`, `/escan
 `src/pages/Scan/` se eliminaron: el escaneo es `CameraScreen` directo y la ficha se abre como
 overlay sobre él o en `/ficha`.
 
-`/escanear` es una pestaña de `TabLayout`: la cámara ocupa el área sobre `BottomNavigation`,
-que conserva su fila de 62 px y añade el safe-area inferior debajo. Los controles de cámara no
-deben volver a sumar el inset inferior, porque ya quedan por encima de la barra.
+`/escanear` se mantiene dentro de `TabLayout`, pero oculta `BottomNavigation` y la cámara ocupa
+todo el marco. El disparador captura e inicia directamente la identificación; la foto de galería
+entra en el mismo flujo. Mientras identifica se conserva la captura de fondo y, al llegar el
+resultado, aparece la tarjeta de probabilidad y alternativas.
 
 Ramas con PR abierta (a 3/11/2026): #12 (`feat/traduccion-pantallas`, superada), #19
 (`feat/ficha-desde-alternativa`, superada) y la PR de backend #12 (`feat/arbolado-licencia`,
@@ -73,15 +74,18 @@ Cuando Pl@ntNet identifica una foto, App busca el nombre científico del resulta
 catálogo ya cargado (match client-side, `findSpeciesIndexByScientificName`, inmune a
 mayúsculas y a la notación de híbrido `×`): si hay ficha, «Ver ficha» abre la especie real; si
 no, se construye una ficha honesta con `fichaDesdeIdentificacion`. Tocar una alternativa abre
-su ficha y la deja marcada.
+directamente su ficha y la alternativa se limpia al volver al resultado.
 
-El resultado de la identificación ofrece también «Usar esta foto en la ficha» (PA 2941):
-guarda la captura como imagen de la especie con `src/services/speciesPhoto.ts` (único escritor
-de `naturemaps.speciesPhotos`) y abre su ficha con esa cabecera. La foto se queda en el
-dispositivo —el backend todavía no acepta fotos de usuario— y App la aplica al construir
-cualquier ficha (escaneo, mapa o `/ficha`), por encima de la imagen del catálogo y de sus
-créditos. Se conservan las 6 capturas más recientes; si localStorage la rechaza (modo privado,
-cuota llena), la ficha se abre igualmente con la foto, pero no persiste.
+El resultado de la identificación se muestra en una tarjeta sobre la foto atenuada de la cámara.
+Se puede seleccionar una alternativa y «Ver ficha» abre la especie elegida guardando esa captura
+en su galería local de forma provisional. Si se vuelve al resultado, se restaura la galería
+anterior y se limpia la alternativa; `src/services/speciesPhoto.ts` es el único escritor de
+`naturemaps.speciesPhotos`. La ficha muestra
+primero la captura más reciente y permite recorrer hasta 6 fotos por especie con botones o gesto
+lateral. Las fotos se quedan en el dispositivo —el backend todavía no acepta fotos de usuario— y
+App las aplica en escaneo, mapa y `/ficha`, por encima de la imagen del catálogo y de sus créditos.
+Si localStorage la rechaza (modo privado o cuota llena), la ficha abierta conserva y muestra la
+captura actual, pero no persiste.
 
 Ajustes (`src/pages/Settings/`) permite elegir idioma (es/va/en) y guarda la preferencia en
 `localStorage` con `languagePreference`; la UI está traducida con `t()` y los diccionarios de
@@ -240,8 +244,8 @@ BottomNavigation/
 ## Layout y tamaño de pantalla
 
 - Todas las pantallas viven dentro de `.app-frame` (`src/App.tsx` + `src/index.css`).
-- `/escanear` vive en `TabLayout`, como las otras pestañas: la cámara ocupa solo el área sobre
-  el selector inferior; el botón Cerrar vuelve a Inicio y el selector permite cambiar de vista.
+- `/escanear` vive en `TabLayout`, pero oculta `BottomNavigation` y ocupa el marco completo; el
+  botón Cerrar vuelve a Inicio.
 - Marco de tamaño **constante**: **402×874** (iPhone 17/18, 6,3"). No escala con la altura de la
   ventana: si no cabe, la página hace scroll. En móvil ocupa `100vw × 100dvh`.
 - Los componentes usan px/rem con raíz fija de 16 px. No usar `vw`/`vh` para tipografía ni
@@ -317,8 +321,8 @@ Reglas:
 - `viewport` con `viewport-fit=cover` e `interactive-widget=resizes-content`; `theme-color`
   a juego con el fondo de la app.
 - Safe areas con `env(safe-area-inset-*)` en `Page`, barra inferior, ficha y overlays fullscreen.
-  `BottomNavigation` añade el inset debajo de su fila de 62px. La cámara-tab queda encima de
-  esa barra: sus controles usan un padding fijo, sin sumar otra vez el inset inferior.
+  `BottomNavigation` añade el inset debajo de su fila de 62px. La cámara oculta esa barra y
+  respeta el inset inferior directamente en sus controles.
 - Área táctil mínima de 44 px: `IconButton` es `size-11`; la barra inferior, 48 px.
 - Inputs a 16 px; `touch-action: manipulation`; sin tap highlight; `user-select: none` solo en
   controles.

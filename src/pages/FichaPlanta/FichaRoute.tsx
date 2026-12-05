@@ -18,6 +18,9 @@ export interface FichaRouteProps {
   list: FichaListState;
   index: number;
   detail: FichaDetailState;
+  photos?: string[];
+  userPhotos?: string[];
+  onDeletePhoto?: (photoUrl: string) => void;
   onBack: () => void;
   onRetryList: () => void;
   onRetryDetail: () => void;
@@ -79,6 +82,9 @@ export function FichaRoute({
   list,
   index,
   detail,
+  photos = [],
+  userPhotos = [],
+  onDeletePhoto,
   onBack,
   onRetryList,
   onRetryDetail,
@@ -115,6 +121,9 @@ export function FichaRoute({
     <div className="min-h-full bg-surface-2">
       <FichaPlantaPage
         species={detail.especie}
+        photos={photos}
+        userPhotos={userPhotos}
+        onDeletePhoto={onDeletePhoto}
         position={index}
         total={list.items.length}
         onBack={onBack}
