@@ -45,13 +45,13 @@ export function AdventureIntro() {
           onClick={toggleMusic}
           aria-pressed={music}
           aria-label={music ? t('adv.intro.musicOff') : t('adv.intro.musicOn')}
-          className="ml-auto grid size-11 place-items-center rounded-full bg-white/15 transition hover:bg-white/25 active:scale-95"
+          className="ml-auto grid size-11 place-items-center rounded-full adv-icon-btn transition active:scale-95"
         >
           {music ? <Volume2 size={20} aria-hidden="true" /> : <VolumeX size={20} aria-hidden="true" />}
         </button>
       }
     >
-      <div className="flex justify-center"><AuthLogo /></div>
+      <div className="adv-logo flex justify-center"><AuthLogo /></div>
       <div className="mt-auto flex flex-col items-center gap-3 pt-16 text-center">
         <Sparkles size={40} aria-hidden="true" className="animate-pulse motion-reduce:animate-none" />
         <h1 className="auth-vignette font-display text-[40px] leading-[1.05] font-light">{t('adv.intro.title')}</h1>

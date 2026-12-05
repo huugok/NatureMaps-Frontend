@@ -39,8 +39,8 @@ export function AdventureCatalog() {
           <div className="adv-glass flex items-center justify-between gap-3 rounded-card p-4">
             <div className="min-w-0 flex-1">
               <p className="font-display text-heading">{t('adv.catalog.count', { captured: catalog.captured, total: catalog.total })}</p>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/25">
-                <div className="h-full rounded-full bg-white" style={{ width: `${catalog.total ? (catalog.captured / catalog.total) * 100 : 0}%` }} />
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#C1E1DD]">
+                <div className="h-full rounded-full bg-[#29A5AA]" style={{ width: `${catalog.total ? (catalog.captured / catalog.total) * 100 : 0}%` }} />
               </div>
             </div>
             <EnergyChip energy={catalog.energy} />
@@ -54,7 +54,7 @@ export function AdventureCatalog() {
                 <li
                   key={entry.speciesId}
                   aria-label={entry.captured ? name : `${index + 1} · ${t('adv.catalog.locked')}`}
-                  className={`relative flex aspect-square flex-col items-center justify-end overflow-hidden rounded-control p-1.5 text-center ${entry.captured ? 'bg-white/25' : 'bg-white/10'}`}
+                  className={`relative flex aspect-square flex-col items-center justify-end overflow-hidden rounded-control p-1.5 text-center ${entry.captured ? 'bg-[#E6F6F3]' : 'bg-[#12393A]/5'}`}
                 >
                   {entry.captured ? (
                     <>

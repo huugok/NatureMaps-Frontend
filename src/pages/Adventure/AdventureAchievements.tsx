@@ -38,7 +38,7 @@ export function AdventureAchievements() {
                       <button type="button" onClick={() => setOpen(a)} className="flex w-full flex-col items-center gap-1.5 text-center active:scale-95">
                         <span
                           className="grid size-16 place-items-center rounded-full"
-                          style={{ background: a.unlocked ? `linear-gradient(135deg, ${soft}, ${strong})` : 'rgb(255 255 255 / 0.15)' }}
+                          style={{ background: a.unlocked ? `linear-gradient(135deg, ${soft}, ${strong})` : 'radial-gradient(circle, #F4FAF8 60%, #C1E1DD 62%)' }}
                         >
                           {a.unlocked ? <Award size={28} aria-hidden="true" /> : <Lock size={20} aria-hidden="true" className="opacity-70" />}
                         </span>

@@ -15,14 +15,14 @@ export function MissionRow({ mission, onClaim, dark = false }: { mission: Missio
   const percent = Math.round((mission.progress / mission.goal) * 100)
   return (
     <div className={`flex items-center gap-3 ${locked && !dark ? 'opacity-75' : ''}`}>
-      <span className={`grid size-11 shrink-0 place-items-center rounded-full ${locked ? 'bg-white/10' : 'bg-white/25'}`}>
+      <span className={`grid size-11 shrink-0 place-items-center rounded-full ${locked ? 'bg-[#12393A]/5' : 'bg-[#E6F6F3]'}`}>
         <Icon size={20} aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-bold">{t(`adv.mission.${mission.id}` as Parameters<typeof t>[0])}</p>
         <div className="mt-1 flex items-center gap-2">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20">
-            <div className="h-full rounded-full bg-white" style={{ width: `${percent}%` }} />
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#C1E1DD]">
+            <div className="h-full rounded-full bg-[#29A5AA]" style={{ width: `${percent}%` }} />
           </div>
           <span className="text-caption">{mission.progress}/{mission.goal}</span>
         </div>
@@ -31,7 +31,7 @@ export function MissionRow({ mission, onClaim, dark = false }: { mission: Missio
         </p>
       </div>
       {!mission.completed && !mission.pending && ACTION_LINKS[mission.id] && (
-        <Link to={ACTION_LINKS[mission.id].to} className="shrink-0 rounded-full bg-white/20 px-3 py-2 text-caption font-bold hover:bg-white/30">
+        <Link to={ACTION_LINKS[mission.id].to} className="shrink-0 rounded-full bg-[#E6F6F3] px-3 py-2 text-caption font-bold text-[#0B4F52] hover:bg-[#D4EFEA]">
           {t(ACTION_LINKS[mission.id].label)}
         </Link>
       )}

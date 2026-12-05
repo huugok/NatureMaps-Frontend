@@ -57,7 +57,7 @@ export function Avatar({ name, frame, size = 72, photo = null, onPickPhoto, pick
     <div className="relative shrink-0" style={{ width: size, height: size }} data-frame={frame ?? 'none'}>
       {onPickPhoto ? (
         <>
-          <button type="button" onClick={() => input.current?.click()} aria-label={pickLabel} className="group relative size-full rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          <button type="button" onClick={() => input.current?.click()} aria-label={pickLabel} className="group relative size-full rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]">
             {picture}
             <span aria-hidden="true" className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-full bg-white text-[oklch(0.42_0.09_198)] shadow-raised">
               <Camera size={14} />

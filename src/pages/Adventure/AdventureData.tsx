@@ -55,7 +55,7 @@ function AdventureDataForm({ initial }: { initial: { country: string; birthDate:
     }
   }
 
-  const field = 'min-h-12 w-full rounded-control bg-white px-4 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white'
+  const field = 'min-h-12 w-full rounded-control bg-white px-4 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]'
 
   return (
     <AdventureShell title={t('adv.data.title')} back={editing ? '/aventura/juego' : '/aventura'}>
@@ -82,7 +82,7 @@ function AdventureDataForm({ initial }: { initial: { country: string; birthDate:
                 role="radio"
                 aria-checked={titleForm === form}
                 onClick={() => setTitleForm(form)}
-                className={`min-h-11 rounded-full font-bold transition ${titleForm === form ? 'bg-white text-[oklch(0.42_0.09_198)]' : 'bg-white/15'}`}
+                className={`min-h-11 rounded-full font-bold transition ${titleForm === form ? 'bg-[#29A5AA] text-white' : 'bg-[#E6F6F3] text-[#0B4F52]'}`}
               >
                 {t(`adv.data.form.${form}`)}
               </button>
@@ -91,7 +91,7 @@ function AdventureDataForm({ initial }: { initial: { country: string; birthDate:
           <p className="text-small">{t('adv.data.preview', { title: rewardName('exploradora-del-turia', lang, titleForm) })}</p>
         </fieldset>
         <label className="flex items-center gap-3 font-bold">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="size-5 accent-white" />
+          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="size-5 accent-[#29A5AA]" />
           {t('adv.data.confirm')}
         </label>
         {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}

@@ -146,8 +146,8 @@ export const FRAME_STYLES: Record<string, string> = {
 
 /** Fondos de la pantalla del modo aventura. */
 export const BACKGROUND_STYLES: Record<string, string> = {
-  'atardecer-en-la-albufera': 'linear-gradient(180deg, #F4A261 0%, #E76F51 35%, #6D597A 75%, #355070 100%)',
-  'huerta-valenciana': 'linear-gradient(180deg, #A7D49B 0%, #5FA35A 45%, #3C6E3A 100%)',
+  'atardecer-en-la-albufera': 'linear-gradient(180deg, #FFE3B8 0%, #F9CBA7 40%, #EDB9C6 72%, #CFC8EE 100%)',
+  'huerta-valenciana': 'linear-gradient(180deg, #F1F7C9 0%, #D3EC9F 40%, #A9D98C 75%, #8FCB86 100%)',
 }
 
 /** Dónde se avanza cada logro o misión: el detalle ofrece ir directamente allí. */

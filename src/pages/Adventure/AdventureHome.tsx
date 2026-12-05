@@ -122,11 +122,11 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
       actions={
         <div className="flex gap-2">
           {profile.applied.melody && (
-            <button type="button" onClick={() => playMelody(profile.applied.melody!)} aria-label={t('adv.reward.play')} className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25 active:scale-95">
+            <button type="button" onClick={() => playMelody(profile.applied.melody!)} aria-label={t('adv.reward.play')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">
               <Music size={20} aria-hidden="true" />
             </button>
           )}
-          <button type="button" onClick={() => navigate('/ajustes')} aria-label={t('settings.title')} className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25 active:scale-95">
+          <button type="button" onClick={() => navigate('/ajustes')} aria-label={t('settings.title')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">
             <SettingsIcon size={20} aria-hidden="true" />
           </button>
         </div>
@@ -147,11 +147,11 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-heading">{user?.name}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-caption font-bold text-[oklch(0.42_0.09_198)]">{t('adv.level', { level: state.level })}</span>
-              {title && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-caption font-bold">{title}</span>}
+              <span className="rounded-full bg-[#29A5AA] px-2.5 py-0.5 text-caption font-bold text-white">{t('adv.level', { level: state.level })}</span>
+              {title && <span className="rounded-full bg-[#E6F6F3] px-2.5 py-0.5 text-caption font-bold text-[#0B4F52]">{title}</span>}
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/25" role="progressbar" aria-valuemin={0} aria-valuemax={state.xpForNext} aria-valuenow={state.xpInLevel} aria-label={t('adv.xp.aria', { xp: state.xpInLevel, next: state.xpForNext })}>
-              <div className="h-full rounded-full bg-white" style={{ width: `${percent}%` }} />
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#C1E1DD]" role="progressbar" aria-valuemin={0} aria-valuemax={state.xpForNext} aria-valuenow={state.xpInLevel} aria-label={t('adv.xp.aria', { xp: state.xpInLevel, next: state.xpForNext })}>
+              <div className="h-full rounded-full bg-[#29A5AA]" style={{ width: `${percent}%` }} />
             </div>
             <p className="mt-1 text-caption">{t('adv.xp', { xp: state.xpInLevel, next: state.xpForNext })}</p>
           </div>
@@ -166,7 +166,7 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
       </GuideSection>
 
       <GuideSection step={3} active={guide}>
-        <Link to="/aventura/coleccion" className="adv-glass flex items-center gap-3 rounded-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+        <Link to="/aventura/coleccion" className="adv-glass flex items-center gap-3 rounded-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]">
           <Leaf size={28} aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="font-bold">{t('adv.home.collection')}</p>
@@ -176,7 +176,7 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
           </div>
           {catalog
             ? <EnergyChip energy={catalog.energy} />
-            : !state.capturesEnabled && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-caption font-bold">{t('adv.pending.title')}</span>}
+            : !state.capturesEnabled && <span className="rounded-full bg-[#E6F6F3] px-2.5 py-0.5 text-caption font-bold text-[#0B4F52]">{t('adv.pending.title')}</span>}
         </Link>
       </GuideSection>
 
@@ -184,14 +184,14 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
         <section className="adv-glass rounded-card p-4">
           <SectionTitle title={t('adv.home.achievements')} to="/aventura/logros" linkLabel={t('adv.home.seeAll')} />
           <ul className="flex gap-3 overflow-x-auto pb-1">
-            {state.achievements.map((a) => {
+            {[...state.achievements].sort((x, y) => Number(y.unlocked) - Number(x.unlocked)).map((a) => {
               const [strong, soft] = ACHIEVEMENT_COLORS[a.id] ?? ['#2E7D4F', '#6CC08B']
               const name = achievementName(a.id, lang, form)
               return (
-                <li key={a.id} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
+                <li key={a.id} className="flex w-20 shrink-0 flex-col items-center gap-1 text-center">
                   <span
                     className="grid size-14 place-items-center rounded-full"
-                    style={{ background: a.unlocked ? `linear-gradient(135deg, ${soft}, ${strong})` : 'rgb(255 255 255 / 0.18)' }}
+                    style={{ background: a.unlocked ? `linear-gradient(135deg, ${soft}, ${strong})` : 'radial-gradient(circle, #F4FAF8 60%, #C1E1DD 62%)' }}
                     aria-label={`${name}: ${a.unlocked ? t('adv.ach.unlocked') : t('adv.home.locked')}`}
                     role="img"
                   >
@@ -219,7 +219,7 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
                     onClick={() => setDialog(reward)}
                     aria-label={`${rewardName(reward.id, lang, form)} · ${t(`adv.reward.type.${reward.type}`)}${used ? ` · ${t('adv.home.inUse')}` : ''}${reward.unlocked ? '' : ` · ${t('adv.home.locked')}`}`}
                     className={`flex min-h-10 items-center gap-1.5 rounded-full px-3 text-small font-bold transition active:scale-95 ${
-                      used ? 'bg-white text-[oklch(0.42_0.09_198)]' : reward.unlocked ? 'bg-white/20' : 'bg-white/10 opacity-60'
+                      used ? 'bg-[#29A5AA] text-white' : reward.unlocked ? 'bg-[#E6F6F3] text-[#0B4F52]' : 'bg-[#12393A]/5 opacity-60'
                     }`}
                   >
                     <Icon size={16} aria-hidden="true" />
@@ -312,7 +312,7 @@ function GuideSection({ step, active, children }: { step: number; active: number
     if (on) ref.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
   }, [on])
   return (
-    <div ref={ref} data-guide-step={step} className={on ? 'relative z-[1260] rounded-card ring-4 ring-white' : undefined}>
+    <div ref={ref} data-guide-step={step} className={on ? 'relative z-[1260] rounded-card ring-4 ring-[#0B787C]' : undefined}>
       {children}
     </div>
   )
@@ -323,7 +323,7 @@ function GuideBubble({ step, onNext, onSkip }: { step: number; onNext: () => voi
   const { t } = useApp()
   return (
     <>
-      <div aria-hidden="true" className="fixed inset-0 z-[1250] bg-black/50" />
+      <div aria-hidden="true" className="fixed inset-0 z-[1250] bg-[#12393A]/40" />
       <div role="dialog" aria-modal="true" aria-label={t('adv.guide.label')} className="fixed inset-x-4 bottom-6 z-[1270] rounded-card bg-surface p-5 text-ink shadow-float">
         <p className="text-body">{t(`adv.guide.${step}` as Parameters<typeof t>[0])}</p>
         <div className="mt-4 flex items-center gap-3">

@@ -10,7 +10,7 @@ export function EnergyChip({ energy }: { energy: Energy }) {
       role="img"
       aria-label={t('adv.energy.aria', { left: energy.left, max: energy.max })}
       title={t('adv.energy.hint')}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-caption font-bold ${energy.left > 0 ? 'bg-white text-[oklch(0.42_0.09_198)]' : 'bg-white/20'}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-caption font-bold ${energy.left > 0 ? 'bg-[#29A5AA] text-white' : 'bg-[#12393A]/5'}`}
     >
       <Zap size={14} aria-hidden="true" />
       {t('adv.energy', { left: energy.left, max: energy.max })}

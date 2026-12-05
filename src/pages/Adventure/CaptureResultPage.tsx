@@ -34,7 +34,7 @@ export function CaptureResultPage() {
           : <Icon size={48} aria-hidden="true" />}
         <p className="text-pretty font-bold">{t(`adv.capture.${result.status}.desc`, { name })}</p>
         {result.status === 'registrada' && (
-          <p className="rounded-full bg-white px-4 py-1.5 font-display text-heading text-[oklch(0.42_0.09_198)]">{t('adv.capture.xp', { xp: result.xp })}</p>
+          <p className="rounded-full bg-[#29A5AA] px-4 py-1.5 font-display text-heading text-white">{t('adv.capture.xp', { xp: result.xp })}</p>
         )}
         {result.newAchievements.length > 0 && (
           <p role="status" className="font-bold">{t('adv.ach.new', { name: result.newAchievements.map((id) => achievementName(id, lang, form)).join(', ') })}</p>

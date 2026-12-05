@@ -3,26 +3,52 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
-import { AuthBackground } from '../Auth/AuthLayout'
 import { BACKGROUND_STYLES } from './names'
 
 export interface AdventureShellProps {
   title?: string
-  /** Fondo aplicado como premio (id), que sustituye al turquesa. */
+  /** Fondo aplicado como premio (id), que sustituye al degradado verde. */
   background?: string | null
   back?: string | (() => void)
   actions?: ReactNode
   children: ReactNode
 }
 
-/** Pantallas del modo aventura: degradado con halos rápidos, texto blanco y cabecera propia. */
+const LEAVES = [
+  { size: 140, style: { right: -40, top: 150, transform: 'rotate(35deg)', opacity: 0.14 }, fill: '#2E8B3E' },
+  { size: 170, style: { left: -70, top: 520, transform: 'rotate(-30deg)', opacity: 0.12 }, fill: '#2E8B3E' },
+  { size: 150, style: { right: -50, top: 900, transform: 'rotate(-70deg)', opacity: 0.12 }, fill: '#1F7A6E' },
+]
+
+/** Fondo del modo aventura: degradado verde hierba, halos rápidos y siluetas de hojas. */
+function AdventureBackground({ background, children }: { background?: string | null; children: ReactNode }) {
+  const style = background ? BACKGROUND_STYLES[background] : undefined
+  return (
+    <div className="adv-bg relative flex min-h-full flex-col overflow-hidden">
+      {style && <div aria-hidden="true" className="absolute inset-0" style={{ background: style }} />}
+      <div aria-hidden="true" className="auth-halo auth-halo--fast adv-halo">
+        <span className="auth-halo__blob auth-halo__blob--1" />
+        <span className="auth-halo__blob auth-halo__blob--2" />
+        <span className="auth-halo__blob auth-halo__blob--3" />
+        <span className="auth-halo__blob auth-halo__blob--4" />
+      </div>
+      {LEAVES.map((leaf, index) => (
+        <svg key={index} aria-hidden="true" width={leaf.size} height={leaf.size} viewBox="0 0 24 24" className="pointer-events-none absolute" style={leaf.style}>
+          <path d="M12 2C5 7 3 14 6 22c9-3 13-10 6-20z" fill={leaf.fill} />
+          <path d="M12 3 7 21" stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="0.6" fill="none" />
+        </svg>
+      ))}
+      <div className="relative flex flex-1 flex-col">{children}</div>
+    </div>
+  )
+}
+
+/** Pantallas del modo aventura: fondo verde, texto oscuro y cabecera propia. */
 export function AdventureShell({ title, background, back, actions, children }: AdventureShellProps) {
   const { t } = useApp()
   const navigate = useNavigate()
-  const style = background ? BACKGROUND_STYLES[background] : undefined
   return (
-    <AuthBackground fast padded={false}>
-      {style && <div aria-hidden="true" className="absolute inset-0 opacity-90" style={{ background: style }} />}
+    <AdventureBackground background={background}>
       <div className="relative flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
         {(title || back || actions) && (
           <header className="flex items-center gap-3 px-4 pt-[calc(20px+var(--app-top-inset))] pb-3">
@@ -31,18 +57,18 @@ export function AdventureShell({ title, background, back, actions, children }: A
                 type="button"
                 onClick={() => (typeof back === 'string' ? navigate(back) : back())}
                 aria-label={t('common.back')}
-                className="grid size-11 place-items-center rounded-full bg-white/15 transition hover:bg-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="grid size-11 place-items-center rounded-full adv-icon-btn transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]"
               >
                 <ArrowLeft size={20} aria-hidden="true" />
               </button>
             )}
-            {title && <h1 className="auth-vignette min-w-0 flex-1 font-display text-title text-balance">{title}</h1>}
+            {title && <h1 className="min-w-0 flex-1 font-display text-title font-light text-balance text-[#0B4F52]">{title}</h1>}
             {actions}
           </header>
         )}
         <div className="flex flex-1 flex-col gap-4 px-4 pb-6">{children}</div>
       </div>
-    </AuthBackground>
+    </AdventureBackground>
   )
 }
 
@@ -52,7 +78,7 @@ export function AdventureError({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" className="adv-glass mt-10 flex flex-col items-center gap-3 rounded-card p-6 text-center">
       <p className="font-bold">{t('adv.home.error')}</p>
-      <button type="button" onClick={onRetry} className="rounded-full bg-white px-5 py-2.5 font-bold text-[oklch(0.45_0.09_198)] active:scale-95">
+      <button type="button" onClick={onRetry} className="rounded-full bg-[#29A5AA] px-5 py-2.5 font-bold text-white active:scale-95">
         {t('adv.home.retry')}
       </button>
     </div>
@@ -90,7 +116,7 @@ export function AdventureDialog({ title, children, onClose, actions }: DialogPro
   )
 }
 
-/** Botones del modo: blanco sólido (principal) o cristal (secundario). */
+/** Botones del modo: turquesa sólido (principal) o tarjeta blanca (secundario). */
 export function AdventureButton({ children, onClick, variant = 'primary', disabled, type = 'button' }: {
   children: ReactNode
   onClick?: () => void
@@ -99,8 +125,8 @@ export function AdventureButton({ children, onClick, variant = 'primary', disabl
   type?: 'button' | 'submit'
 }) {
   const styles = {
-    primary: 'bg-white text-[oklch(0.42_0.09_198)] shadow-raised',
-    glass: 'adv-glass text-white',
+    primary: 'bg-[#29A5AA] text-white shadow-raised',
+    glass: 'adv-glass text-[#0B4F52]',
     accent: 'bg-accent text-on-accent',
     plain: 'bg-surface-2 text-ink',
   }[variant]
@@ -109,7 +135,7 @@ export function AdventureButton({ children, onClick, variant = 'primary', disabl
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`min-h-12 rounded-full px-5 font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${styles}`}
+      className={`min-h-12 rounded-full px-5 font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C] ${styles}`}
     >
       {children}
     </button>

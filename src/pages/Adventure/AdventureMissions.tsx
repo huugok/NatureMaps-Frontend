@@ -34,7 +34,7 @@ export function AdventureMissions() {
             role="tab"
             aria-selected={period === p}
             onClick={() => setPeriod(p)}
-            className={`min-h-11 rounded-full text-small font-bold transition ${period === p ? 'bg-white text-[oklch(0.42_0.09_198)]' : 'bg-white/15'}`}
+            className={`min-h-11 rounded-full text-small font-bold transition ${period === p ? 'bg-[#29A5AA] text-white' : 'bg-[#E6F6F3] text-[#0B4F52]'}`}
           >
             {t(`adv.missions.${p}`)}
           </button>
