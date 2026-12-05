@@ -7,7 +7,7 @@ import { AuthError } from './auth'
 export type TitleForm = 'ella' | 'el' | 'neutro'
 export type RewardType = 'title' | 'frame' | 'background' | 'melody'
 export type MissionPeriod = 'diaria' | 'semanal' | 'aventurero'
-export type AchievementCategory = 'exploracion' | 'coleccion' | 'constancia'
+export type AchievementCategory = 'exploracion' | 'coleccion' | 'constancia' | 'distancia'
 
 export interface AdventureProfile {
   country: string

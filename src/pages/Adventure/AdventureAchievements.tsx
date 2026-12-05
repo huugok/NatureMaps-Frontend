@@ -7,7 +7,7 @@ import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from
 import { useAdventureState } from './adventureState'
 import { ACHIEVEMENT_COLORS, ACTION_LINKS, achievementName, rewardName } from './names'
 
-const CATEGORIES: AchievementCategory[] = ['exploracion', 'coleccion', 'constancia']
+const CATEGORIES: AchievementCategory[] = ['exploracion', 'distancia', 'coleccion', 'constancia']
 
 /** Mis logros (pantalla 7): por categoría, con su progreso y la recompensa de cada uno. */
 export function AdventureAchievements() {
