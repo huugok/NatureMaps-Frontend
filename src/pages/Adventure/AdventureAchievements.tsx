@@ -5,7 +5,7 @@ import { useApp } from '../../context/useApp'
 import type { Achievement, AchievementCategory } from '../../services/adventure'
 import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from './AdventureShell'
 import { useAdventureState } from './adventureState'
-import { ACHIEVEMENT_COLORS, ACTION_LINKS, achievementName, rewardName } from './names'
+import { ACHIEVEMENT_COLORS, ACTION_LINKS, achievementName, rewardName, FROM_ADVENTURE } from './names'
 
 const CATEGORIES: AchievementCategory[] = ['exploracion', 'distancia', 'coleccion', 'constancia']
 
@@ -60,7 +60,7 @@ export function AdventureAchievements() {
           actions={
             <>
               {!open.unlocked && !open.pending && ACTION_LINKS[open.id] && (
-                <AdventureButton variant="accent" onClick={() => navigate(ACTION_LINKS[open.id].to)}>{t(ACTION_LINKS[open.id].label)}</AdventureButton>
+                <AdventureButton variant="accent" onClick={() => navigate(ACTION_LINKS[open.id].to, { state: FROM_ADVENTURE })}>{t(ACTION_LINKS[open.id].label)}</AdventureButton>
               )}
               <AdventureButton variant="plain" onClick={() => setOpen(null)}>{t('adv.ach.close')}</AdventureButton>
             </>

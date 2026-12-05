@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import type { Mission } from '../../services/adventure'
 import { AdventureButton } from './AdventureShell'
-import { ACTION_LINKS } from './names'
+import { ACTION_LINKS, FROM_ADVENTURE } from './names'
 
 const MISSION_ICONS = { leaf: Leaf, star: Star, route: Route, book: BookOpen }
 
@@ -31,7 +31,7 @@ export function MissionRow({ mission, onClaim, dark = false }: { mission: Missio
         </p>
       </div>
       {!mission.completed && !mission.pending && ACTION_LINKS[mission.id] && (
-        <Link to={ACTION_LINKS[mission.id].to} className="shrink-0 rounded-full bg-[#E6F6F3] px-3 py-2 text-caption font-bold text-[#0B4F52] hover:bg-[#D4EFEA]">
+        <Link to={ACTION_LINKS[mission.id].to} state={FROM_ADVENTURE} className="shrink-0 rounded-full bg-[#E6F6F3] px-3 py-2 text-caption font-bold text-[#0B4F52] hover:bg-[#D4EFEA]">
           {t(ACTION_LINKS[mission.id].label)}
         </Link>
       )}

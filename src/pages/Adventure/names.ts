@@ -150,6 +150,12 @@ export const BACKGROUND_STYLES: Record<string, string> = {
   'huerta-valenciana': 'linear-gradient(180deg, #F1F7C9 0%, #D3EC9F 40%, #A9D98C 75%, #8FCB86 100%)',
 }
 
+/**
+ * Estado de navegación al ir desde una misión o un logro a otra sección. Rutas es una
+ * pestaña sin flecha de volver: con este estado la muestra para regresar a Misiones o Logros.
+ */
+export const FROM_ADVENTURE = { fromAdventure: true }
+
 /** Dónde se avanza cada logro o misión: el detalle ofrece ir directamente allí. */
 export const ACTION_LINKS: Record<string, { to: string; label: 'adv.go.descubre' | 'adv.go.rutas' }> = {
   'lectora-curiosa': { to: '/descubre', label: 'adv.go.descubre' },

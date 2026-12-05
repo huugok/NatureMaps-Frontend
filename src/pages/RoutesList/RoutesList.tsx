@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Footprints, MapPin, Route as RouteIcon } from 'lucide-react';
 import { Page } from '../../components/Page';
 import { Badge } from '../../components/ui/Badge';
@@ -82,6 +82,9 @@ function RouteCard({ route, available, onOpen }: { route: RouteSummary, availabl
 export function RoutesList() {
   const { t } = useApp();
   const navigate = useNavigate();
+  // Si se llega desde una misión o un logro del modo aventura, la flecha de volver
+  // regresa allí (Rutas es una pestaña y normalmente no la tiene).
+  const fromAdventure = (useLocation().state as { fromAdventure?: boolean } | null)?.fromAdventure === true;
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [downloaded, setDownloaded] = useState<Set<number>>(() => new Set());
@@ -135,7 +138,7 @@ export function RoutesList() {
   }, [state]);
 
   return (
-    <Page title={t('routes.title')} subtitle={t('routes.subtitle')}>
+    <Page title={t('routes.title')} subtitle={t('routes.subtitle')} back={fromAdventure}>
       {state.status === 'loading' && (
         <p role="status" className="text-small text-muted">
           {t('routes.loading')}
