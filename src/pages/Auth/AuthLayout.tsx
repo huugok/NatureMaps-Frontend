@@ -10,17 +10,23 @@ import { useApp } from '../../context/useApp'
  * difuminadas que se desplazan) para que funcione en cualquier móvil. Con «reducir
  * movimiento» activado los halos se quedan quietos.
  */
-export function AuthBackground({ children }: { children: ReactNode }) {
+export function AuthBackground({ children, fast = false, padded = true }: {
+  children: ReactNode
+  /** Halos más rápidos (modo aventura). */
+  fast?: boolean
+  /** Márgenes de las pantallas de acceso; las pantallas con cabecera propia lo quitan. */
+  padded?: boolean
+}) {
   return (
     <div className="relative flex min-h-full flex-col overflow-hidden auth-bg text-white">
       {/* Halos del degradado animado del diseño. */}
-      <div aria-hidden="true" className="auth-halo">
+      <div aria-hidden="true" className={fast ? 'auth-halo auth-halo--fast' : 'auth-halo'}>
         <span className="auth-halo__blob auth-halo__blob--1" />
         <span className="auth-halo__blob auth-halo__blob--2" />
         <span className="auth-halo__blob auth-halo__blob--3" />
         <span className="auth-halo__blob auth-halo__blob--4" />
       </div>
-      <div className="relative flex flex-1 flex-col px-6 pt-[calc(28px+var(--app-top-inset)+env(safe-area-inset-top))] pb-[calc(32px+env(safe-area-inset-bottom))]">
+      <div className={padded ? 'relative flex flex-1 flex-col px-6 pt-[calc(28px+var(--app-top-inset)+env(safe-area-inset-top))] pb-[calc(32px+env(safe-area-inset-bottom))]' : 'relative flex flex-1 flex-col'}>
         {children}
       </div>
     </div>

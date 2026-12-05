@@ -1,0 +1,186 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AdventureState } from '../../services/adventure'
+import { renderWithProviders } from '../../test/renderWithProviders'
+import { AdventureAchievements } from './AdventureAchievements'
+import { AdventureData } from './AdventureData'
+import { AdventureHome } from './AdventureHome'
+import { AdventureMissions } from './AdventureMissions'
+import { PendingScreen } from './PendingScreen'
+
+function makeState(overrides: Partial<AdventureState> = {}): AdventureState {
+  return {
+    profile: {
+      country: 'ES', birthDate: '2000-05-01', titleForm: 'ella', guideSeen: true,
+      applied: { title: 'sabia-de-valencia', frame: null, background: null, melody: null },
+    },
+    xp: 74, level: 2, xpInLevel: 24, xpForNext: 100,
+    achievements: [
+      { id: 'lectora-curiosa', category: 'exploracion', progress: 1, goal: 5, unlocked: false, reward: 'sabia-de-valencia', pending: false },
+      { id: 'superveloz', category: 'exploracion', progress: 1, goal: 1, unlocked: true, reward: 'viento-veloz', pending: false },
+      { id: 'cazador', category: 'coleccion', progress: 0, goal: 10, unlocked: false, reward: 'cazadora-de-plantas', pending: true },
+    ],
+    missions: [
+      { id: 'abre-aventura', period: 'diaria', progress: 1, goal: 1, xp: 10, icon: 'star', completed: true, claimed: false, pending: false },
+      { id: 'caza-5', period: 'diaria', progress: 0, goal: 5, xp: 50, icon: 'leaf', completed: false, claimed: false, pending: true },
+      { id: 'rutas-3', period: 'semanal', progress: 0, goal: 3, xp: 150, icon: 'route', completed: false, claimed: false, pending: false },
+    ],
+    rewards: [
+      { id: 'sabia-de-valencia', type: 'title', unlocked: true, achievement: 'lectora-curiosa', level: null },
+      { id: 'viento-veloz', type: 'frame', unlocked: true, achievement: 'superveloz', level: null },
+      { id: 'herbario', type: 'frame', unlocked: false, achievement: 'botanico', level: null },
+    ],
+    capturesEnabled: false,
+    ...overrides,
+  }
+}
+
+/** Backend falso: responde según método y ruta y guarda las peticiones. */
+function stubBackend(handlers: Record<string, (body: unknown) => unknown>) {
+  const calls: { method: string; path: string; body: unknown }[] = []
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input))
+    const method = init?.method ?? 'GET'
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    calls.push({ method, path: url.pathname, body })
+    const handler = handlers[`${method} ${url.pathname}`]
+    if (!handler) return Response.json({ error: 'no' }, { status: 404 })
+    return Response.json(handler(body))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return calls
+}
+
+function renderAt(route: string) {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/aventura/juego" element={<AdventureHome />} />
+      <Route path="/aventura/datos" element={<AdventureData />} />
+      <Route path="/aventura/misiones" element={<AdventureMissions />} />
+      <Route path="/aventura/logros" element={<AdventureAchievements />} />
+      <Route path="/aventura/coleccion" element={<PendingScreen />} />
+      <Route path="/descubre" element={<p>Descubre València</p>} />
+    </Routes>,
+    { route },
+  )
+}
+
+describe('modo aventura', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('la pantalla principal muestra perfil, nivel, título, misión diaria y la registra al abrir', async () => {
+    const calls = stubBackend({
+      'GET /aventura/estado': () => makeState(),
+      'POST /aventura/eventos': () => ({ recorded: true, xp: 0, newAchievements: [], state: makeState() }),
+    })
+    renderAt('/aventura/juego')
+    expect(await screen.findByText('Paseante')).toBeInTheDocument()
+    expect(screen.getByText('Nivel 2')).toBeInTheDocument()
+    expect(screen.getAllByText('Sabia de València').length).toBeGreaterThan(1) // título puesto y premio
+    expect(screen.getByRole('progressbar', { name: /24 de 100/ })).toBeInTheDocument()
+    expect(screen.getByText('Abre el modo aventura')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /mi colección/i })).toHaveAttribute('href', '/aventura/coleccion')
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.body && (c.body as { kind: string }).kind === 'mode_opened')).toBe(true))
+  })
+
+  it('sin perfil manda a completar los datos', async () => {
+    stubBackend({ 'GET /aventura/estado': () => makeState({ profile: null }) })
+    renderAt('/aventura/juego')
+    expect(await screen.findByRole('heading', { name: 'Antes de empezar' })).toBeInTheDocument()
+  })
+
+  it('al tocar un premio pregunta si aplicarlo y lo aplica', async () => {
+    const applied = makeState()
+    applied.profile!.applied.frame = 'viento-veloz'
+    const calls = stubBackend({
+      'GET /aventura/estado': () => makeState(),
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: makeState() }),
+      'PUT /aventura/premios/frame': () => applied,
+    })
+    renderAt('/aventura/juego')
+    fireEvent.click(await screen.findByRole('button', { name: /viento veloz · marco/i }))
+    const dialog = screen.getByRole('dialog', { name: '¿Aplicar este premio?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ reward: 'viento-veloz' }))
+    expect(await screen.findByRole('button', { name: /viento veloz · marco · en uso/i })).toBeInTheDocument()
+  })
+
+  it('un premio bloqueado explica cómo se consigue y no se aplica', async () => {
+    const calls = stubBackend({
+      'GET /aventura/estado': () => makeState(),
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: makeState() }),
+    })
+    renderAt('/aventura/juego')
+    fireEvent.click(await screen.findByRole('button', { name: /herbario · marco · bloqueado/i }))
+    expect(screen.getByText('Se consigue con el logro «Botánica»')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aplicar' })).toBeNull()
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('la guía sale la primera vez y al saltarla se guarda como vista', async () => {
+    const fresh = makeState()
+    fresh.profile!.guideSeen = false
+    const calls = stubBackend({
+      'GET /aventura/estado': () => fresh,
+      'POST /aventura/eventos': () => ({ recorded: true, xp: 0, newAchievements: [], state: fresh }),
+      'PATCH /aventura/perfil': () => makeState(),
+    })
+    renderAt('/aventura/juego')
+    const guide = await screen.findByRole('dialog', { name: 'Guía del modo aventura' })
+    expect(within(guide).getByText('Paso 1 de 5')).toBeInTheDocument()
+    fireEvent.click(within(guide).getByRole('button', { name: 'Siguiente' }))
+    expect(within(guide).getByText('Paso 2 de 5')).toBeInTheDocument()
+    fireEvent.click(within(guide).getByRole('button', { name: 'Saltar guía' }))
+    expect(screen.queryByRole('dialog', { name: 'Guía del modo aventura' })).toBeNull()
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ guideSeen: true }))
+  })
+
+  it('los datos piden confirmación antes de guardar', async () => {
+    const calls = stubBackend({
+      'GET /aventura/estado': () => makeState({ profile: null }),
+      'PUT /aventura/perfil': () => makeState(),
+    })
+    renderAt('/aventura/datos')
+    const submit = await screen.findByRole('button', { name: 'Empezar aventura' })
+    expect(submit).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Fecha de nacimiento'), { target: { value: '2001-03-04' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Él' }))
+    expect(screen.getByText('Así se verá: Explorador del Turia')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: /confirmo/i }))
+    fireEvent.click(submit)
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ country: 'ES', birthDate: '2001-03-04', titleForm: 'el', confirm: true }))
+  })
+
+  it('recoge una misión completada y marca las pendientes de la caza', async () => {
+    const claimed = makeState()
+    claimed.missions[0] = { ...claimed.missions[0], claimed: true }
+    const calls = stubBackend({
+      'GET /aventura/estado': () => makeState(),
+      'POST /aventura/misiones/abre-aventura/recoger': () => claimed,
+    })
+    renderAt('/aventura/misiones')
+    expect(await screen.findByText('Llega con la caza de especies')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Recoger' }))
+    expect(await screen.findByText('Recogida')).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/aventura/misiones/abre-aventura/recoger')).toBe(true)
+    fireEvent.click(screen.getByRole('tab', { name: 'Semanales' }))
+    expect(screen.getByRole('link', { name: 'Ver rutas' })).toHaveAttribute('href', '/rutas')
+  })
+
+  it('el detalle de Lectora curiosa lleva a Descubre València', async () => {
+    stubBackend({ 'GET /aventura/estado': () => makeState() })
+    renderAt('/aventura/logros')
+    fireEvent.click(await screen.findByRole('button', { name: /lectora curiosa/i }))
+    const dialog = screen.getByRole('dialog', { name: 'Lectora curiosa' })
+    expect(within(dialog).getByText(/Al conseguirlo:.*Sabia de València/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ir a Descubre València' }))
+    expect(await screen.findByText('Descubre València')).toBeInTheDocument()
+  })
+
+  it('la colección queda pendiente hasta la caza de especies', () => {
+    renderAt('/aventura/coleccion')
+    expect(screen.getByRole('heading', { name: 'Próximamente' })).toBeInTheDocument()
+  })
+})

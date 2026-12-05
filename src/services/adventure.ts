@@ -1,0 +1,124 @@
+import { API_URL } from './api'
+import { AuthError } from './auth'
+
+// Modo aventura contra el backend (/aventura/*). Va con la cookie de sesión
+// (`credentials: 'include'`), igual que los servicios de acceso.
+
+export type TitleForm = 'ella' | 'el' | 'neutro'
+export type RewardType = 'title' | 'frame' | 'background' | 'melody'
+export type MissionPeriod = 'diaria' | 'semanal' | 'aventurero'
+export type AchievementCategory = 'exploracion' | 'coleccion' | 'constancia'
+
+export interface AdventureProfile {
+  country: string
+  birthDate: string
+  titleForm: TitleForm
+  applied: Record<RewardType, string | null>
+  guideSeen: boolean
+}
+
+export interface Achievement {
+  id: string
+  category: AchievementCategory
+  progress: number
+  goal: number
+  unlocked: boolean
+  reward: string
+  /** Depende de la caza de especies (NM-29), que aún no está. */
+  pending: boolean
+}
+
+export interface Mission {
+  id: string
+  period: MissionPeriod
+  progress: number
+  goal: number
+  xp: number
+  icon: 'leaf' | 'star' | 'route' | 'book'
+  completed: boolean
+  claimed: boolean
+  pending: boolean
+}
+
+export interface Reward {
+  id: string
+  type: RewardType
+  unlocked: boolean
+  achievement: string | null
+  level: number | null
+}
+
+export interface AdventureState {
+  profile: AdventureProfile | null
+  xp: number
+  level: number
+  xpInLevel: number
+  xpForNext: number
+  achievements: Achievement[]
+  missions: Mission[]
+  rewards: Reward[]
+  capturesEnabled: boolean
+}
+
+export interface EventResult {
+  recorded: boolean
+  xp: number
+  newAchievements: string[]
+  state: AdventureState
+}
+
+export type AdventureEvent =
+  | { kind: 'mode_opened' }
+  | { kind: 'article_read'; ref: string }
+  | { kind: 'green_area_visited'; ref: string }
+  | { kind: 'route_completed'; meters: number; minutes: number; ref?: string }
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${API_URL}/aventura${path}`, {
+      method,
+      credentials: 'include',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new AuthError(0, 'Sin conexión con el servidor')
+  }
+  if (!res.ok) {
+    let message = `${method} /aventura${path} → ${res.status}`
+    try {
+      const data = (await res.json()) as { error?: unknown }
+      if (typeof data.error === 'string') message = data.error
+    } catch {
+      /* respuesta sin JSON */
+    }
+    throw new AuthError(res.status, message)
+  }
+  return res.json() as Promise<T>
+}
+
+export const getAdventureState = () => call<AdventureState>('GET', '/estado')
+
+export const saveAdventureProfile = (data: { country: string; birthDate: string; titleForm: TitleForm; confirm: true }) =>
+  call<AdventureState>('PUT', '/perfil', data)
+
+export const updateAdventureProfile = (data: { titleForm?: TitleForm; guideSeen?: boolean }) =>
+  call<AdventureState>('PATCH', '/perfil', data)
+
+export const applyReward = (type: RewardType, reward: string | null) =>
+  call<AdventureState>('PUT', `/premios/${type}`, { reward })
+
+export const claimMission = (id: string) => call<AdventureState>('POST', `/misiones/${encodeURIComponent(id)}/recoger`)
+
+export const sendAdventureEvent = (event: AdventureEvent) => call<EventResult>('POST', '/eventos', event)
+
+/**
+ * Avisa al modo aventura de algo que ha hecho el jugador (leer un artículo, visitar una
+ * zona verde…). Solo si juega en modo aventura; si no tiene perfil o no hay conexión, no
+ * pasa nada: el resto de la app no depende de esto.
+ */
+export function reportAdventureEvent(mode: string | null, event: AdventureEvent): void {
+  if (mode !== 'aventura') return
+  sendAdventureEvent(event).catch(() => {})
+}

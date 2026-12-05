@@ -20,6 +20,14 @@ import type { FichaEspecie, IdentificacionFicha } from './pages/FichaPlanta';
 import { ArticlePage, Discover } from './pages/Discover';
 import { GreenAreaPage } from './pages/GreenArea';
 import { Home } from './pages/Home';
+import {
+  AdventureAchievements,
+  AdventureData,
+  AdventureHome,
+  AdventureIntro,
+  AdventureMissions,
+  PendingScreen,
+} from './pages/Adventure';
 import { FloweringPlants } from './pages/FloweringPlants';
 import { ModeSelect } from './pages/ModeSelect';
 import {
@@ -422,10 +430,17 @@ export default function App() {
                   .catch(() => undefined);
               }} />} />
               <Route path="/buscar" element={<Navigate to="/catalogo" replace />} />
+              {/* Modo aventura. La colección depende de la caza de especies (NM-29). */}
+              <Route path="/aventura/juego" element={<AdventureHome />} />
+              <Route path="/aventura/misiones" element={<AdventureMissions />} />
+              <Route path="/aventura/logros" element={<AdventureAchievements />} />
+              <Route path="/aventura/coleccion" element={<PendingScreen />} />
             </Route>
 
             <Route element={<FullLayout />}>
               <Route path="/modo" element={<ModeSelect />} />
+              <Route path="/aventura" element={<AdventureIntro />} />
+              <Route path="/aventura/datos" element={<AdventureData />} />
               <Route
                 path="/ajustes/idioma"
                 element={

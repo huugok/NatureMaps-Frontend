@@ -1,5 +1,7 @@
 import { ExternalLink, Trees } from 'lucide-react';
 import { useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { reportAdventureEvent } from '../../services/adventure';
 import { Page } from '../../components/Page';
 import { RemoteError, RemoteLoading } from '../../components/RemoteStatus';
 import { Badge } from '../../components/ui/Badge';
@@ -18,6 +20,13 @@ export function ArticlePage() {
   const { t, lang } = useApp();
   const { slug = '' } = useParams();
   const { state, retry } = useRemote<Article>(`${lang}|${slug}`, (signal) => fetchArticle(slug, lang, signal));
+
+  const { mode } = useApp();
+  const ready = state.status === 'ready';
+  // Modo aventura: cuenta para logros y misiones (el backend ignora los repetidos).
+  useEffect(() => {
+    if (ready && slug) reportAdventureEvent(mode, { kind: 'article_read', ref: slug });
+  }, [ready, slug, mode]);
 
   if (state.status !== 'ready') {
     return (

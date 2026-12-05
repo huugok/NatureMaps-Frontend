@@ -1,4 +1,4 @@
-import { Download, Languages, LogOut, Palette, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Download, Languages, LogOut, Palette, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Page } from '../../components/Page'
@@ -56,6 +56,9 @@ export function Settings({ language, onBack }: SettingsProps) {
           subtitle={mode ? t(getModeOption(mode).titleKey) : undefined}
           to="/modo"
         />
+        {mode === 'aventura' && user?.kind === 'user' && (
+          <ListItem icon={Sparkles} title={t('adv.settings')} subtitle={t('adv.settings.desc')} to="/aventura/datos" />
+        )}
         <ListItem icon={Download} title={t('settings.downloads')} to="/ajustes/descargas" />
         <ListItem icon={Palette} title={t('settings.components')} to="/componentes" />
         <ListItem icon={ShieldCheck} title={t('settings.permissions')} to="/ajustes/permisos" />

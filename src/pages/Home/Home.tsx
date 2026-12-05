@@ -12,6 +12,7 @@ import { getFloweringSpecies } from '../../services/ficha'
 import type { FichaListItem } from '../../services/ficha'
 import { commonNameFor } from '../../services/ficha'
 import { repairTextEncoding } from '../../i18n/format'
+import { introSeen } from '../Adventure'
 
 /** Inicio. Cada modo podrá tener su propio contenido debajo de los accesos. */
 export function Home() {
@@ -41,6 +42,8 @@ export function Home() {
   }, [featuredPlants])
 
   if (!mode) return <Navigate to="/modo" replace />
+  // En modo aventura el Inicio es la pantalla del juego (la intro con música, una vez por sesión).
+  if (mode === 'aventura') return <Navigate to={introSeen() ? '/aventura/juego' : '/aventura'} replace />
 
   const option = getModeOption(mode)
   const featured = featuredPlants[featuredIndex] ?? null

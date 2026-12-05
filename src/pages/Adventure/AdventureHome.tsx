@@ -1,0 +1,320 @@
+import { Award, ChevronRight, Circle, Image, Leaf, Lock, Music, Settings as SettingsIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useApp } from '../../context/useApp'
+import { useAuth } from '../../context/useAuth'
+import { applyReward, claimMission, sendAdventureEvent, updateAdventureProfile } from '../../services/adventure'
+import type { AdventureState, Mission, Reward, RewardType } from '../../services/adventure'
+import { MissionRow } from './MissionRow'
+import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from './AdventureShell'
+import { useAdventureState } from './adventureState'
+import { Avatar } from './Avatar'
+import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
+import { playMelody } from './music'
+import { ACHIEVEMENT_COLORS, achievementName, rewardName } from './names'
+
+const REWARD_ICONS: Record<RewardType, typeof Award> = { title: Award, frame: Circle, background: Image, melody: Music }
+const REWARD_ORDER: RewardType[] = ['title', 'frame', 'background', 'melody']
+const GUIDE_STEPS = 5
+
+/** Pantalla principal del modo aventura (pantalla 2 del diseño). */
+export function AdventureHome() {
+  const { state, setState, error, reload } = useAdventureState()
+  const opened = useRef(false)
+  const [toast, setToast] = useState<string[]>([])
+
+  // Abrir el modo cuenta para la misión diaria (el backend lo apunta una vez al día).
+  useEffect(() => {
+    if (!state?.profile || opened.current) return
+    opened.current = true
+    sendAdventureEvent({ kind: 'mode_opened' })
+      .then((result) => {
+        setState(result.state)
+        if (result.newAchievements.length > 0) setToast(result.newAchievements)
+      })
+      .catch(() => {})
+  }, [state, setState])
+
+  useEffect(() => {
+    if (toast.length === 0) return
+    const timer = window.setTimeout(() => setToast([]), 4000)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  if (error === 401) return <Navigate to="/bienvenida" replace />
+  if (error !== null) return <AdventureShell title=" "><AdventureError onRetry={reload} /></AdventureShell>
+  if (!state) return <AdventureShell><p className="sr-only" role="status">…</p></AdventureShell>
+  if (!state.profile) return <Navigate to="/aventura/datos" replace />
+  return <AdventureHomeView state={state} onChange={setState} toast={toast} />
+}
+
+function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; onChange: (s: AdventureState) => void; toast: string[] }) {
+  const { t, lang } = useApp()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const profile = state.profile!
+  const form = profile.titleForm
+  const [guide, setGuide] = useState<number | null>(profile.guideSeen ? null : 1)
+  const [dialog, setDialog] = useState<Reward | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [photo, setPhoto] = useState<string | null>(() => readProfilePhoto(user?.id))
+
+  const pickPhoto = async (file: File) => {
+    setMessage(null)
+    try {
+      const dataUrl = await resizePhoto(file)
+      if (!user || !saveProfilePhoto(user.id, dataUrl)) throw new Error('No se pudo guardar')
+      setPhoto(dataUrl)
+    } catch {
+      setMessage(t('adv.photo.error'))
+    }
+  }
+
+  const daily = state.missions.filter((m) => m.period === 'diaria' && !m.pending)
+  const dailyMission = daily.find((m) => !m.claimed) ?? null
+  const title = profile.applied.title ? rewardName(profile.applied.title, lang, form) : null
+  const percent = Math.round((state.xpInLevel / state.xpForNext) * 100)
+
+  const finishGuide = () => {
+    setGuide(null)
+    updateAdventureProfile({ guideSeen: true }).then(onChange).catch(() => {})
+  }
+
+  const claim = async (mission: Mission) => {
+    setMessage(null)
+    try { onChange(await claimMission(mission.id)) } catch { setMessage(t('adv.missions.error')) }
+  }
+
+  const changeReward = async (reward: Reward, apply: boolean) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      onChange(await applyReward(reward.type, apply ? reward.id : null))
+      if (apply && reward.type === 'melody') playMelody(reward.id)
+      setDialog(null)
+    } catch {
+      setMessage(t('adv.reward.error'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const inUse = (reward: Reward) => profile.applied[reward.type] === reward.id
+  const rewards = [...state.rewards].sort((a, b) => REWARD_ORDER.indexOf(a.type) - REWARD_ORDER.indexOf(b.type) || Number(b.unlocked) - Number(a.unlocked))
+
+  return (
+    <AdventureShell
+      title={t('adv.home.title')}
+      background={profile.applied.background}
+      actions={
+        <div className="flex gap-2">
+          {profile.applied.melody && (
+            <button type="button" onClick={() => playMelody(profile.applied.melody!)} aria-label={t('adv.reward.play')} className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25 active:scale-95">
+              <Music size={20} aria-hidden="true" />
+            </button>
+          )}
+          <button type="button" onClick={() => navigate('/ajustes')} aria-label={t('settings.title')} className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25 active:scale-95">
+            <SettingsIcon size={20} aria-hidden="true" />
+          </button>
+        </div>
+      }
+    >
+      {toast.length > 0 && (
+        <p role="status" className="rounded-full bg-white px-4 py-2 text-center font-bold text-[oklch(0.42_0.09_198)] shadow-raised">
+          {t('adv.ach.new', { name: toast.map((id) => achievementName(id, lang, form)).join(', ') })}
+        </p>
+      )}
+      {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
+
+      <GuideSection step={1} active={guide}>
+        <section aria-label={user?.name ?? ''} className="adv-glass flex items-center gap-4 rounded-card p-4">
+          <Avatar name={user?.name ?? '?'} frame={profile.applied.frame} photo={photo} onPickPhoto={(file) => void pickPhoto(file)} pickLabel={t('adv.photo.change')} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-heading">{user?.name}</p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-caption font-bold text-[oklch(0.42_0.09_198)]">{t('adv.level', { level: state.level })}</span>
+              {title && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-caption font-bold">{title}</span>}
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/25" role="progressbar" aria-valuemin={0} aria-valuemax={state.xpForNext} aria-valuenow={state.xpInLevel} aria-label={t('adv.xp.aria', { xp: state.xpInLevel, next: state.xpForNext })}>
+              <div className="h-full rounded-full bg-white" style={{ width: `${percent}%` }} />
+            </div>
+            <p className="mt-1 text-caption">{t('adv.xp', { xp: state.xpInLevel, next: state.xpForNext })}</p>
+          </div>
+        </section>
+      </GuideSection>
+
+      <GuideSection step={2} active={guide}>
+        <section className="adv-glass rounded-card p-4">
+          <SectionTitle title={t('adv.home.daily')} to="/aventura/misiones" linkLabel={t('adv.home.allMissions')} />
+          {dailyMission ? <MissionRow mission={dailyMission} onClaim={claim} /> : <p className="font-bold">{t('adv.home.allDone')}</p>}
+        </section>
+      </GuideSection>
+
+      <GuideSection step={3} active={guide}>
+        <Link to="/aventura/coleccion" className="adv-glass flex items-center gap-3 rounded-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          <Leaf size={28} aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">{t('adv.home.collection')}</p>
+            <p className="text-small opacity-90">{t('adv.home.collectionDesc')}</p>
+          </div>
+          <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-caption font-bold">{t('adv.pending.title')}</span>
+        </Link>
+      </GuideSection>
+
+      <GuideSection step={4} active={guide}>
+        <section className="adv-glass rounded-card p-4">
+          <SectionTitle title={t('adv.home.achievements')} to="/aventura/logros" linkLabel={t('adv.home.seeAll')} />
+          <ul className="flex gap-3 overflow-x-auto pb-1">
+            {state.achievements.map((a) => {
+              const [strong, soft] = ACHIEVEMENT_COLORS[a.id] ?? ['#2E7D4F', '#6CC08B']
+              const name = achievementName(a.id, lang, form)
+              return (
+                <li key={a.id} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
+                  <span
+                    className="grid size-14 place-items-center rounded-full"
+                    style={{ background: a.unlocked ? `linear-gradient(135deg, ${soft}, ${strong})` : 'rgb(255 255 255 / 0.18)' }}
+                    aria-label={`${name}: ${a.unlocked ? t('adv.ach.unlocked') : t('adv.home.locked')}`}
+                    role="img"
+                  >
+                    {a.unlocked ? <Award size={24} aria-hidden="true" /> : <Lock size={18} aria-hidden="true" className="opacity-70" />}
+                  </span>
+                  <span className={`text-caption leading-tight ${a.unlocked ? '' : 'opacity-70'}`}>{name}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      </GuideSection>
+
+      <GuideSection step={5} active={guide}>
+        <section className="adv-glass rounded-card p-4">
+          <h2 className="mb-3 font-bold">{t('adv.home.rewards')}</h2>
+          <ul className="flex flex-wrap gap-2">
+            {rewards.map((reward) => {
+              const Icon = reward.unlocked ? REWARD_ICONS[reward.type] : Lock
+              const used = inUse(reward)
+              return (
+                <li key={reward.id}>
+                  <button
+                    type="button"
+                    onClick={() => setDialog(reward)}
+                    aria-label={`${rewardName(reward.id, lang, form)} · ${t(`adv.reward.type.${reward.type}`)}${used ? ` · ${t('adv.home.inUse')}` : ''}${reward.unlocked ? '' : ` · ${t('adv.home.locked')}`}`}
+                    className={`flex min-h-10 items-center gap-1.5 rounded-full px-3 text-small font-bold transition active:scale-95 ${
+                      used ? 'bg-white text-[oklch(0.42_0.09_198)]' : reward.unlocked ? 'bg-white/20' : 'bg-white/10 opacity-60'
+                    }`}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    {rewardName(reward.id, lang, form)}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      </GuideSection>
+
+      {dialog && (
+        <RewardDialog
+          reward={dialog}
+          state={state}
+          used={inUse(dialog)}
+          busy={busy}
+          onApply={(apply) => void changeReward(dialog, apply)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {guide !== null && (
+        <GuideBubble
+          step={guide}
+          onNext={() => (guide >= GUIDE_STEPS ? finishGuide() : setGuide(guide + 1))}
+          onSkip={finishGuide}
+        />
+      )}
+    </AdventureShell>
+  )
+}
+
+function SectionTitle({ title, to, linkLabel }: { title: string; to: string; linkLabel: string }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <h2 className="font-bold">{title}</h2>
+      <Link to={to} className="flex items-center gap-0.5 text-small font-bold underline-offset-2 hover:underline">
+        {linkLabel}
+        <ChevronRight size={16} aria-hidden="true" />
+      </Link>
+    </div>
+  )
+}
+
+function RewardDialog({ reward, state, used, busy, onApply, onClose }: {
+  reward: Reward
+  state: AdventureState
+  used: boolean
+  busy: boolean
+  onApply: (apply: boolean) => void
+  onClose: () => void
+}) {
+  const { t, lang } = useApp()
+  const form = state.profile!.titleForm
+  const name = rewardName(reward.id, lang, form)
+  if (!reward.unlocked) {
+    const hint = reward.achievement
+      ? t('adv.reward.lockedHint', { name: achievementName(reward.achievement, lang, form) })
+      : t('adv.reward.levelHint', { level: reward.level ?? 0 })
+    return (
+      <AdventureDialog title={name} onClose={onClose} actions={<AdventureButton variant="plain" onClick={onClose}>{t('adv.reward.notNow')}</AdventureButton>}>
+        <p className="font-bold text-muted">{t(`adv.reward.type.${reward.type}`)} · {t('adv.home.locked')}</p>
+        <p>{hint}</p>
+      </AdventureDialog>
+    )
+  }
+  return (
+    <AdventureDialog
+      title={used ? t('adv.reward.remove.title') : t('adv.reward.apply.title')}
+      onClose={onClose}
+      actions={
+        <>
+          <AdventureButton variant="accent" disabled={busy} onClick={() => onApply(!used)}>{used ? t('adv.reward.remove') : t('adv.reward.apply')}</AdventureButton>
+          <AdventureButton variant="plain" onClick={onClose}>{t('adv.reward.notNow')}</AdventureButton>
+        </>
+      }
+    >
+      <p className="font-display text-heading">{name}</p>
+      <p className="font-bold text-muted">{t(`adv.reward.type.${reward.type}`)}</p>
+    </AdventureDialog>
+  )
+}
+
+function GuideSection({ step, active, children }: { step: number; active: number | null; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const on = active === step
+  useEffect(() => {
+    if (on) ref.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  }, [on])
+  return (
+    <div ref={ref} data-guide-step={step} className={on ? 'relative z-[1260] rounded-card ring-4 ring-white' : undefined}>
+      {children}
+    </div>
+  )
+}
+
+/** Bocadillos de la guía: solo la primera vez que se entra al modo. */
+function GuideBubble({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
+  const { t } = useApp()
+  return (
+    <>
+      <div aria-hidden="true" className="fixed inset-0 z-[1250] bg-black/50" />
+      <div role="dialog" aria-modal="true" aria-label={t('adv.guide.label')} className="fixed inset-x-4 bottom-6 z-[1270] rounded-card bg-surface p-5 text-ink shadow-float">
+        <p className="text-body">{t(`adv.guide.${step}` as Parameters<typeof t>[0])}</p>
+        <div className="mt-4 flex items-center gap-3">
+          <span className="text-caption font-bold text-muted">{t('adv.guide.step', { n: step, total: GUIDE_STEPS })}</span>
+          <button type="button" onClick={onSkip} className="ml-auto min-h-11 px-3 font-bold text-accent">{t('adv.guide.skip')}</button>
+          <AdventureButton variant="accent" onClick={onNext}>{step >= GUIDE_STEPS ? t('adv.guide.done') : t('adv.guide.next')}</AdventureButton>
+        </div>
+      </div>
+    </>
+  )
+}
