@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { CameraMode, PermissionStatus, CameraScreenProps, SavedPhoto } from './types';
+import type { CameraMode, PermissionStatus, CameraScreenProps } from './types';
 import { CameraPermissionPrompt } from './CameraPermissionPrompt';
 import { CameraPermissionDenied } from './CameraPermissionDenied';
 import { useApp } from '../../context/useApp';
 import { CameraActive } from './CameraActive';
+import { NatureMapsMark } from '../ui/NatureMapsMark';
 import { isPermissionEnabled } from '../../services/permissionPreferences';
 
 export const CameraScreen: React.FC<CameraScreenProps> = ({
@@ -14,6 +15,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   onIdentifyPhoto,
   onOpenSpecies,
   onSavePhotoToFicha,
+  resetCaptureToken = 0,
   identificationStatus = 'idle',
   identificationResults = null,
   identificationError = null,
@@ -31,6 +33,10 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
    */
   const [photo, setPhoto] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setPhoto(null);
+  }, [resetCaptureToken]);
 
   // Comprobar si el navegador ya concedió permisos previamente
   useEffect(() => {
@@ -103,18 +109,6 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     setPermission('denied');
   };
 
-  const handleSavePhoto = (photo: SavedPhoto): boolean => {
-    try {
-      if (typeof localStorage === 'undefined') return false;
-      const stored = localStorage.getItem('naturemaps.savedPhotos');
-      const current = stored ? JSON.parse(stored) as SavedPhoto[] : [];
-      localStorage.setItem('naturemaps.savedPhotos', JSON.stringify([photo, ...current]));
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
   // Abrir selector de galería
   const handleOpenGallery = () => {
     fileInputRef.current?.click();
@@ -127,11 +121,11 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       const reader = new FileReader();
       reader.onload = (event) => {
         const dataUrl = event.target?.result as string;
-        // La foto elegida entra en el mismo flujo que una captura: vista
-        // previa y botón de identificar, con sus alternativas después.
+        // La foto elegida entra directamente al flujo de identificación.
         setPhoto(dataUrl);
         setPermission('granted');
         onPhotoCaptured?.(dataUrl, mode);
+        if (mode === 'planta') onIdentifyPhoto?.(dataUrl, mode);
       };
       reader.readAsDataURL(file);
     }
@@ -152,8 +146,17 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       />
 
       {permission === 'checking' && (
-        <div className="flex h-full w-full items-center justify-center bg-night" role="status" aria-label={t('camera.checking')}>
-          <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+        <div
+          className="flex h-full w-full flex-col items-center justify-center gap-4 bg-catalog-night"
+          role="status"
+          aria-label={t('camera.checking')}
+        >
+          <div className="relative grid size-20 place-items-center rounded-[22px] bg-catalog-teal/15 ring-1 ring-catalog-line/25">
+            <NatureMapsMark size={48} className="text-catalog-line animate-pulse" />
+          </div>
+          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-catalog-teal/20">
+            <span className="block h-full w-1/2 animate-pulse rounded-full bg-catalog-teal" />
+          </span>
         </div>
       )}
 
@@ -178,18 +181,16 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         />
       )}
 
-      {/* Estado 3: Cámara activa con selector Planta / Monumento */}
+      {/* Estado 3: visor de cámara e identificación directa */}
       {permission === 'granted' && (
         <CameraActive
           mode={mode}
-          onModeChange={setMode}
           onClose={onClose}
           onSelectFromGallery={handleOpenGallery}
           onPhotoCaptured={onPhotoCaptured}
           onIdentifyPhoto={onIdentifyPhoto}
           onOpenSpecies={onOpenSpecies}
           onSavePhotoToFicha={onSavePhotoToFicha}
-          onSavePhoto={handleSavePhoto}
           identificationStatus={identificationStatus}
           identificationResults={identificationResults}
           identificationError={identificationError}

@@ -3,6 +3,8 @@ import {
   MAX_SPECIES_PHOTOS,
   SPECIES_PHOTO_STORAGE_KEY,
   getSpeciesPhoto,
+  getSpeciesPhotos,
+  deleteSpeciesPhoto,
   saveSpeciesPhoto,
   speciesPhotoKey,
 } from './speciesPhoto';
@@ -39,16 +41,17 @@ describe('foto propia de la especie (PA 2941)', () => {
     );
   });
 
-  it('descarta las fotos más antiguas al llegar al máximo', () => {
+  it('guarda varias fotos por especie con la última primero y limita la galería', () => {
     for (let i = 0; i <= MAX_SPECIES_PHOTOS; i += 1) {
       vi.setSystemTime(new Date(2026, 0, 1, 0, 0, i));
-      saveSpeciesPhoto({ scientificName: `Especie ${i}` }, `data:image/jpeg;base64,${i}`);
+      saveSpeciesPhoto(jacaranda, `data:image/jpeg;base64,${i}`);
     }
 
-    expect(getSpeciesPhoto({ scientificName: 'Especie 0' })).toBeNull();
-    expect(getSpeciesPhoto({ scientificName: `Especie ${MAX_SPECIES_PHOTOS}` })).toBe(
+    expect(getSpeciesPhotos(jacaranda)).toHaveLength(MAX_SPECIES_PHOTOS);
+    expect(getSpeciesPhoto(jacaranda)).toBe(
       `data:image/jpeg;base64,${MAX_SPECIES_PHOTOS}`,
     );
+    expect(getSpeciesPhotos(jacaranda).at(-1)?.photoUrl).toBe('data:image/jpeg;base64,1');
   });
 
   it('no promete persistencia cuando el dispositivo no puede guardar', () => {
@@ -58,6 +61,15 @@ describe('foto propia de la especie (PA 2941)', () => {
 
     expect(saveSpeciesPhoto(jacaranda, foto)).toBe(false);
     expect(getSpeciesPhoto(jacaranda)).toBeNull();
+  });
+
+  it('elimina solo la foto indicada y conserva las demás', () => {
+    const segundaFoto = 'data:image/jpeg;base64,c2VndW5kYQ==';
+    saveSpeciesPhoto(jacaranda, foto);
+    saveSpeciesPhoto(jacaranda, segundaFoto);
+
+    expect(deleteSpeciesPhoto(jacaranda, segundaFoto)).toBe(true);
+    expect(getSpeciesPhotos(jacaranda).map((photo) => photo.photoUrl)).toEqual([foto]);
   });
 
   it('sobrevive a un almacenamiento corrupto', () => {

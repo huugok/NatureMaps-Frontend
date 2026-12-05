@@ -41,7 +41,7 @@ import {
 import type { Language } from './types/language';
 import type { PlantIdentification, PlantMatch } from './types/identify';
 import type { PlantPin } from './types/plant';
-import { getSpeciesPhoto, saveSpeciesPhoto } from './services/speciesPhoto';
+import { deleteSpeciesPhoto, getSpeciesPhotos, saveSpeciesPhoto } from './services/speciesPhoto';
 
 type IdentificationStatus = 'idle' | 'identifying' | 'completed' | 'error';
 
@@ -50,6 +50,10 @@ type IdentificationStatus = 'idle' | 'identifying' | 'completed' | 'error';
 interface FichaAbierta {
   species: FichaEspecie;
   identification: IdentificacionFicha | null;
+  /** Foto capturada en este escaneo pendiente de guardar con el tick. */
+  pendingPhoto?: string | null;
+  /** Indica si la ficha se abrió desde una identificación. */
+  fromIdentification?: boolean;
   /** «mapa» cuando se abrió tocando un punto del mapa: ya se está en el mapa y
    * no tiene sentido ofrecer «Ver en el mapa». «ruta» cuando se abrió desde una
    * parada de una ruta: al volver se sigue en la ficha de la ruta. */
@@ -107,9 +111,12 @@ function dataUrlToBlob(dataUrl: string): Blob {
  * catálogo (y sobre sus créditos), para que la ficha muestre la muestra que
  * se observó. Sin foto propia, la ficha se queda como viene del backend.
  */
-function conFotoPropia(especie: FichaEspecie): FichaEspecie {
-  const foto = getSpeciesPhoto(especie);
-  return foto === null ? especie : { ...especie, photoUrl: foto, photoCredit: undefined };
+/** Pone delante la foto pendiente de esta apertura y las guardadas por el usuario. */
+function fotosDeFicha(especie: FichaEspecie, pendingPhoto?: string | null): string[] {
+  const guardadas = getSpeciesPhotos(especie).map((photo) => photo.photoUrl);
+  return pendingPhoto
+    ? [pendingPhoto, ...guardadas.filter((photo) => photo !== pendingPhoto)]
+    : guardadas;
 }
 
 export default function App() {
@@ -120,6 +127,8 @@ export default function App() {
   const [identificationStatus, setIdentificationStatus] = useState<IdentificationStatus>('idle');
   const [identificationResults, setIdentificationResults] = useState<PlantIdentification | null>(null);
   const [identificationError, setIdentificationError] = useState<string | null>(null);
+  const [cameraResetToken, setCameraResetToken] = useState(0);
+  const [, setSpeciesPhotosRevision] = useState(0);
 
   const [fichaList, setFichaList] = useState<FichaListState>({ status: 'loading' });
   const [fichaListAttempt, setFichaListAttempt] = useState(0);
@@ -154,7 +163,7 @@ export default function App() {
     getSpeciesDetail(fichaItem.id, lang)
       .then((detail) => fichaDesdeDetalleConFuentes(detail, lang))
       .then((especie) => {
-        if (!cancelled) setFichaDetail({ status: 'ready', especie: conFotoPropia(especie) });
+        if (!cancelled) setFichaDetail({ status: 'ready', especie });
       })
       .catch(() => {
         if (!cancelled) setFichaDetail({ status: 'error' });
@@ -214,31 +223,38 @@ export default function App() {
   const handleOpenSpecies = (
     match: PlantMatch,
     photo: string | null,
-    fotoEnCabecera: string | null = null,
+    pendingPhoto: string | null = null,
+    fromIdentification = false,
   ) => {
     const identificacion = { score: match.score };
-    const conFoto = (especie: FichaEspecie): FichaEspecie =>
-      fotoEnCabecera === null
-        ? conFotoPropia(especie)
-        : { ...especie, photoUrl: fotoEnCabecera, photoCredit: undefined };
     const items = fichaList.status === 'ready' ? fichaList.items : null;
     const identifiedIndex = items
       ? findSpeciesIndexByScientificName(items, match.scientificName)
       : null;
 
     if (items === null || identifiedIndex === null) {
-      setFicha({ species: conFoto(fichaDesdeIdentificacion(match, photo, lang)), identification: identificacion });
+      setFicha({
+        species: fichaDesdeIdentificacion(match, photo, lang),
+        identification: identificacion,
+        pendingPhoto,
+        fromIdentification,
+      });
       return;
     }
 
     const item = items[identifiedIndex];
-    setFicha({ species: conFoto(fichaDesdeItemLista(item, lang)), identification: identificacion });
+    setFicha({
+      species: fichaDesdeItemLista(item, lang),
+      identification: identificacion,
+      pendingPhoto,
+      fromIdentification,
+    });
     getSpeciesDetail(item.id, lang)
       .then((detail) => fichaDesdeDetalleConFuentes(detail, lang))
       .then((species) => {
         setFicha((actual) =>
           actual?.species.scientificName === species.scientificName
-            ? { species: conFoto(species), identification: actual.identification }
+            ? { ...actual, species }
             : actual,
         );
       })
@@ -248,17 +264,38 @@ export default function App() {
   };
 
   /**
-   * PA 2941: guarda la foto de la muestra en la ficha de la especie
-   * identificada y la abre, para que el usuario vea la cabecera con su foto.
-   * La foto se queda en este dispositivo (el backend no acepta fotos de
-   * usuario): al volver a abrir la ficha, manda sobre la del catálogo.
+   * Abre la ficha mostrando primero la foto capturada (sin guardarla todavía)
+   * para que el usuario pueda confirmarla con el botón del tick o descartarla
+   * al volver atrás.
    */
   const handleSavePhotoToFicha = (match: PlantMatch, photo: string | null) => {
-    if (photo === null) return;
-    const guardada = saveSpeciesPhoto(match, photo);
-    // Con la foto ya persistida, la ficha la aplica sola; si el almacenamiento
-    // la rechaza, se fuerza en esta apertura para no prometer de más.
-    handleOpenSpecies(match, photo, guardada ? null : photo);
+    handleOpenSpecies(match, photo, photo, photo !== null);
+  };
+
+  const handleConfirmSavePhoto = () => {
+    if (!ficha?.pendingPhoto) return;
+    saveSpeciesPhoto(ficha.species, ficha.pendingPhoto);
+    setFicha(null);
+    setIdentificationResults(null);
+    setIdentificationError(null);
+    setIdentificationStatus('idle');
+    setCameraResetToken((token) => token + 1);
+  };
+
+  const handleDeleteSpeciesPhoto = (species: FichaEspecie, photoUrl: string) => {
+    if (deleteSpeciesPhoto(species, photoUrl)) {
+      setSpeciesPhotosRevision((revision) => revision + 1);
+    }
+  };
+
+  const handleCloseFicha = () => {
+    const wasFromIdentification = ficha?.fromIdentification;
+    setFicha(null);
+    // CameraIdentificationResult usa la referencia del resultado para invalidar
+    // la alternativa marcada al regresar de la ficha.
+    if (wasFromIdentification) {
+      setIdentificationResults((actual) => actual ? { ...actual, results: [...actual.results] } : actual);
+    }
   };
 
   /** Abre la ficha de una planta como overlay: la pantalla de debajo sigue
@@ -281,7 +318,7 @@ export default function App() {
     const speciesId = item?.id ?? plant.speciesId ?? undefined;
     if (speciesId === undefined) return false;
     setFicha({
-      species: conFotoPropia(item ? fichaDesdeItemLista(item, lang) : fichaDesdePlanta(plant)),
+      species: item ? fichaDesdeItemLista(item, lang) : fichaDesdePlanta(plant),
       identification: null,
       origin,
     });
@@ -290,7 +327,7 @@ export default function App() {
       .then((species) => {
         setFicha((actual) =>
           actual !== null && actual.species.id === speciesId
-            ? { species: conFotoPropia(species), identification: actual.identification, origin: actual.origin }
+            ? { species, identification: actual.identification, origin: actual.origin }
             : actual,
         );
       })
@@ -363,6 +400,7 @@ export default function App() {
                     onIdentifyPhoto={handleIdentifyPhoto}
                     onOpenSpecies={handleOpenSpecies}
                     onSavePhotoToFicha={handleSavePhotoToFicha}
+                    resetCaptureToken={cameraResetToken}
                     identificationStatus={identificationStatus}
                     identificationResults={identificationResults}
                     identificationError={identificationError}
@@ -379,11 +417,11 @@ export default function App() {
               />
               <Route path="/rutas" element={<RoutesList />} />
               <Route path="/floracion" element={<FloweringPlants onSelectSpecies={(item) => {
-                setFicha({ species: conFotoPropia(fichaDesdeItemLista(item, lang)), identification: null });
+                setFicha({ species: fichaDesdeItemLista(item, lang), identification: null });
                 getSpeciesDetail(item.id, lang)
                   .then((detail) => fichaDesdeDetalleConFuentes(detail, lang))
                   .then((species) => setFicha((actual) => actual?.species.id === item.id
-                    ? { ...actual, species: conFotoPropia(species) }
+                    ? { ...actual, species }
                     : actual))
                   .catch(() => undefined);
               }} />} />
@@ -425,6 +463,11 @@ export default function App() {
                     list={fichaList}
                     index={index}
                     detail={fichaDetail}
+                    photos={fichaDetail.status === 'ready' ? fotosDeFicha(fichaDetail.especie) : []}
+                    userPhotos={fichaDetail.status === 'ready' ? getSpeciesPhotos(fichaDetail.especie).map((photo) => photo.photoUrl) : []}
+                    onDeletePhoto={(photoUrl) => {
+                      if (fichaDetail.status === 'ready') handleDeleteSpeciesPhoto(fichaDetail.especie, photoUrl);
+                    }}
                     onBack={() => navigate('/inicio')}
                     onRetryList={retryFichaList}
                     onRetryDetail={retryFichaDetail}
@@ -466,10 +509,15 @@ export default function App() {
             controles 1000): con un z-index menor el mapa tapa la ficha. */}
         {ficha !== null && fichaVisible && (
           <div className="absolute inset-0 z-[1200] overflow-y-auto overscroll-contain bg-surface-2">
-            <FichaPlantaPage
+      <FichaPlantaPage
               species={ficha.species}
+              photos={fotosDeFicha(ficha.species, ficha.pendingPhoto)}
+              userPhotos={getSpeciesPhotos(ficha.species).map((photo) => photo.photoUrl)}
+              pendingPhoto={ficha.pendingPhoto}
+              onDeletePhoto={(photoUrl) => handleDeleteSpeciesPhoto(ficha.species, photoUrl)}
               identification={ficha.identification}
-              onBack={() => setFicha(null)}
+              onBack={handleCloseFicha}
+              onSavePhoto={ficha.pendingPhoto ? handleConfirmSavePhoto : undefined}
               onViewOnMap={ficha.origin === 'mapa' ? undefined : handleViewOnMap}
               onViewNeighborhoodOnMap={handleViewOnMap}
               onOpenGreenArea={handleOpenGreenArea}

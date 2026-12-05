@@ -60,12 +60,40 @@ describe('FichaPlantaPage conectada a la API (RF3)', () => {
     expect(screen.getByText(/Foto: Kahuroa · Wikimedia Commons · dominio público/)).toBeInTheDocument();
   });
 
+  it('solo ofrece borrar fotos propias al ampliar y oculta el crédito de catálogo', () => {
+    const userPhoto = 'data:image/jpeg;base64,cGhvdG8=';
+    const onDeletePhoto = vi.fn();
+    renderFicha({ photos: [userPhoto], userPhotos: [userPhoto], onDeletePhoto });
+
+    expect(screen.queryByRole('button', { name: 'Eliminar foto propia' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Foto: Kahuroa/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar foto' }));
+    expect(screen.getByRole('button', { name: 'Eliminar foto propia' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar foto propia' }));
+    expect(onDeletePhoto).toHaveBeenCalledWith(userPhoto);
+  });
+
+  it('no ofrece borrar la captura pendiente del tick, aunque coincida con una foto guardada', () => {
+    const pendingPhoto = 'data:image/jpeg;base64,cGhvdG8=';
+    renderFicha({
+      photos: [pendingPhoto],
+      userPhotos: [pendingPhoto],
+      pendingPhoto,
+      onDeletePhoto: vi.fn(),
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar foto' }));
+    expect(screen.queryByRole('button', { name: 'Eliminar foto propia' })).not.toBeInTheDocument();
+  });
+
   it('muestra la descripción, la floración, el lugar y el recuento de ejemplares', () => {
     renderFicha();
 
     expect(screen.getByRole('heading', { name: 'Descripción' })).toBeInTheDocument();
     expect(screen.getByText(/Árbol subtropical oriundo de Sudamérica/)).toBeInTheDocument();
     expect(screen.getByText('Floración: primavera')).toBeInTheDocument();
+    expect(screen.queryByText('Vara de Quart')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubicaciones/i }));
     expect(screen.getByText('Vara de Quart')).toBeInTheDocument();
     expect(screen.getByText('3 ejemplares')).toBeInTheDocument();
   });
@@ -101,6 +129,7 @@ describe('FichaPlantaPage conectada a la API (RF3)', () => {
     // Sin descripción curada: mensaje genérico, sin mención al inventario.
     expect(screen.getByText('Descripción no disponible')).toBeInTheDocument();
     expect(screen.queryByText(/inventario municipal/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubicaciones/i }));
     expect(screen.getByText('Vara de Quart')).toBeInTheDocument();
     // Todas las secciones existen: lo que falta se dice, no se calla (RNF5).
     expect(screen.getByText('Floración no disponible')).toBeInTheDocument();
@@ -155,6 +184,31 @@ describe('FichaPlantaPage conectada a la API (RF3)', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(onViewOnMap).toHaveBeenCalledTimes(1);
     expect(onToggleFavorite).toHaveBeenCalledTimes(1);
+  });
+
+  it('amplía la foto al pulsarla con opción de descargar y cerrar', () => {
+    renderFicha();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar foto' }));
+
+    expect(screen.getByRole('dialog', { name: 'Fotografía de Jacaranda' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Descargar foto' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar foto ampliada' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('muestra primero la foto capturada y permite cambiar a la foto del catálogo', () => {
+    const captured = 'data:image/jpeg;base64,captured';
+    renderFicha({ photos: [captured] });
+
+    const img = screen.getByRole('img', { name: 'Fotografía de Jacaranda' });
+    expect(img).toHaveAttribute('src', captured);
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Foto siguiente' }));
+    expect(img).toHaveAttribute('src', especie.photoUrl);
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
   });
 });
 
@@ -230,6 +284,7 @@ describe('FichaPlantaPage con la especie de la demo', () => {
     renderDemo();
 
     expect(screen.getByText('Floración: primavera')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubicaciones/i }));
     expect(screen.getByText('Vara de Quart')).toBeInTheDocument();
   });
 
@@ -402,6 +457,8 @@ describe('FichaPlantaPage: enlace con flora y zonas verdes (NM-08, PA 3013)', ()
     const onOpenGreenArea = vi.fn();
     renderFicha({ species: conZonas, onOpenGreenArea });
     expect(screen.getByRole('heading', { name: 'Zonas verdes donde encontrarla' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Jardín del Turia.*312 ejemplares/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Zonas verdes donde encontrarla/i }));
     expect(screen.getByRole('button', { name: /Jardín del Turia.*312 ejemplares/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Jardín de las Hespérides.*1 ejemplar$/ }));
     expect(onOpenGreenArea).toHaveBeenCalledWith('jardin-de-las-hesperides');
