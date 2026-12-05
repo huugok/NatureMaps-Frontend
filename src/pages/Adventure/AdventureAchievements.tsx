@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import type { Achievement, AchievementCategory } from '../../services/adventure'
-import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from './AdventureShell'
+import { AdventureButton, AdventureDialog, AdventureError, AdventureShell, AdventureLoading } from './AdventureShell'
 import { useAdventureState } from './adventureState'
 import { ACHIEVEMENT_COLORS, ACTION_LINKS, achievementName, rewardName, FROM_ADVENTURE } from './names'
 
@@ -24,6 +24,7 @@ export function AdventureAchievements() {
   return (
     <AdventureShell title={t('adv.ach.title')} back="/aventura/juego" background={state?.profile?.applied.background}>
       {error !== null && <AdventureError onRetry={reload} />}
+      {!state && error === null && <AdventureLoading rows={3} />}
       {state && (
         <>
           <p className="auth-vignette font-bold">{t('adv.ach.count', { unlocked, total: state.achievements.length })}</p>

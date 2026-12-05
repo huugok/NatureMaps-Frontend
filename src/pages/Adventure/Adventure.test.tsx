@@ -9,6 +9,7 @@ import { AdventureHome } from './AdventureHome'
 import { AdventureMissions } from './AdventureMissions'
 import { AdventureCatalog } from './AdventureCatalog'
 import { CaptureResultPage } from './CaptureResultPage'
+import { clearAdventureStateCache } from './adventureState'
 
 function makeState(overrides: Partial<AdventureState> = {}): AdventureState {
   return {
@@ -70,7 +71,7 @@ function renderAt(route: string | { pathname: string; state: unknown }) {
 }
 
 describe('modo aventura', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => { localStorage.clear(); clearAdventureStateCache() })
   afterEach(() => vi.unstubAllGlobals())
 
   it('la pantalla principal muestra perfil, nivel, título, misión diaria y la registra al abrir', async () => {
@@ -191,6 +192,42 @@ describe('modo aventura', () => {
     fireEvent.click(within(party).getByRole('button', { name: 'Seguir jugando' }))
     expect(screen.queryByRole('dialog', { name: 'Lectora curiosa' })).not.toBeInTheDocument()
     expect(calls.find((c) => c.path === '/aventura/pruebas')?.body).toEqual({ action: 'ruta' })
+  })
+
+  it('la caza de prueba avisa cuando el backend dice que no queda energía', async () => {
+    const state = makeState({ testTools: true })
+    stubBackend({
+      'GET /aventura/estado': () => state,
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state }),
+    })
+    const fetchMock = vi.mocked(fetch)
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) => (new URL(String(input)).pathname === '/aventura/pruebas'
+      ? Response.json({ error: 'Sin energía: hoy ya has cazado 5 plantas' }, { status: 409 })
+      : base(input, init)))
+    renderAt('/aventura/juego')
+    fireEvent.click(await screen.findByRole('button', { name: 'Cazar una planta del catálogo (sin cámara)' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sin energía: hoy ya has cazado 5 plantas')
+  })
+
+  it('Logros se pinta al momento con el estado de la pantalla anterior', async () => {
+    stubBackend({
+      'GET /aventura/estado': () => makeState(),
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: makeState() }),
+    })
+    const first = renderAt('/aventura/juego')
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Cargando…' })).not.toBeInTheDocument())
+    first.unmount()
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    renderAt('/aventura/logros')
+    expect(screen.getByText(/de \d+ conseguidos/)).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Cargando…' })).not.toBeInTheDocument()
+  })
+
+  it('sin estado previo, Logros enseña el hueco de carga en vez de una pantalla vacía', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    renderAt('/aventura/logros')
+    expect(screen.getByRole('status', { name: 'Cargando…' })).toBeInTheDocument()
   })
 
   it('al entrar anima a recoger la misión completada y lleva a Misiones', async () => {

@@ -2,12 +2,13 @@ import { Award, ChevronRight, Circle, Image, Leaf, Lock, Music, Settings as Sett
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { AuthError } from '../../services/auth'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
 import { applyReward, claimMission, getAdventureCatalog, runAdventureTest, sendAdventureEvent, updateAdventureProfile } from '../../services/adventure'
 import type { AdventureCatalog, AdventureState, AdventureTestAction, Mission, Reward, RewardType } from '../../services/adventure'
 import { MissionRow } from './MissionRow'
-import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from './AdventureShell'
+import { AdventureButton, AdventureDialog, AdventureError, AdventureShell, AdventureLoading } from './AdventureShell'
 import { useAdventureState } from './adventureState'
 import { useAdventureFeedback } from './useAdventureFeedback'
 import { Avatar } from './Avatar'
@@ -43,7 +44,7 @@ export function AdventureHome() {
 
   if (error === 401) return <Navigate to="/bienvenida" replace />
   if (error !== null) return <AdventureShell title=" "><AdventureError onRetry={reload} /></AdventureShell>
-  if (!state) return <AdventureShell><p className="sr-only" role="status">…</p></AdventureShell>
+  if (!state) return <AdventureShell title=" "><AdventureLoading rows={4} /></AdventureShell>
   if (!state.profile) return <Navigate to="/aventura/datos" replace />
   return <><AdventureHomeView state={state} onChange={update} nearby={nearby} />{overlays}</>
 }
@@ -336,20 +337,28 @@ function GuideBubble({ step, onNext, onSkip }: { step: number; onNext: () => voi
   )
 }
 
-const TEST_ACTIONS: AdventureTestAction[] = ['ruta', 'ruta-rapida', 'ruta-madrugada', 'todo', 'reiniciar']
+const TEST_ACTIONS: AdventureTestAction[] = ['ruta', 'ruta-rapida', 'ruta-madrugada', 'caza', 'todo', 'reiniciar']
 
 /**
- * Panel de pruebas: solo aparece con el backend local (npm run dev:local). Simula lo que
- * la app aún no puede hacer (terminar rutas) para revisar logros, niveles y premios.
+ * Panel de pruebas: solo aparece con el backend local (npm run dev:local o dev:snapshot). Simula lo que
+ * la app aún no puede hacer (terminar rutas) y caza una planta sin cámara ni Pl@ntNet,
+ * para revisar logros, misiones, niveles y premios.
  */
 function TestPanel({ onChange }: { onChange: (s: AdventureState) => void }) {
   const { t } = useApp()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const run = async (action: AdventureTestAction) => {
     setBusy(true)
-    setError(false)
-    try { onChange((await runAdventureTest(action)).state) } catch { setError(true) } finally { setBusy(false) }
+    setError(null)
+    try {
+      onChange((await runAdventureTest(action)).state)
+    } catch (e) {
+      // 409: el backend explica por qué (sin energía, catálogo completo).
+      setError(e instanceof AuthError && e.status === 409 ? e.message : t('adv.test.error'))
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <section aria-label={t('adv.test.title')} className="adv-glass flex flex-col gap-2 rounded-card border-2 border-dashed border-[#29A5AA] p-4">
@@ -360,7 +369,7 @@ function TestPanel({ onChange }: { onChange: (s: AdventureState) => void }) {
           {t(`adv.test.${action}`)}
         </AdventureButton>
       ))}
-      {error && <p role="alert" className="font-bold text-danger">{t('adv.test.error')}</p>}
+      {error && <p role="alert" className="font-bold text-danger">{error}</p>}
     </section>
   )
 }

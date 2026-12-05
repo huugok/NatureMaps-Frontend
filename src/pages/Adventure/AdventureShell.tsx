@@ -72,6 +72,22 @@ export function AdventureShell({ title, background, back, actions, children }: A
   )
 }
 
+/** Hueco de carga mientras llega el estado por primera vez: tarjetas en gris que laten. */
+export function AdventureLoading({ rows = 3 }: { rows?: number }) {
+  const { t } = useApp()
+  return (
+    <div role="status" aria-label={t('common.loading')} className="flex flex-col gap-4">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} aria-hidden="true" className="adv-glass flex animate-pulse flex-col gap-3 rounded-card p-4">
+          <div className="h-4 w-2/5 rounded-full bg-[#0B4F52]/15" />
+          <div className="h-3 w-full rounded-full bg-[#0B4F52]/10" />
+          <div className="h-3 w-3/4 rounded-full bg-[#0B4F52]/10" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** Mensaje de error con reintento, sobre el fondo del modo. */
 export function AdventureError({ onRetry }: { onRetry: () => void }) {
   const { t } = useApp()

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AuthError } from '../../services/auth'
+import { AuthError, SESSION_STORAGE_KEY } from '../../services/auth'
 import { getAdventureState } from '../../services/adventure'
 import type { AdventureState } from '../../services/adventure'
 
@@ -14,14 +14,45 @@ export function introSeen(): boolean {
   try { return sessionStorage.getItem(INTRO_SEEN_KEY) === '1' } catch { return false }
 }
 
+// Último estado recibido, compartido entre pantallas del modo: al pasar de Inicio a Logros,
+// Misiones o Premios se pinta al momento y se refresca por detrás. Va ligado a la sesión
+// guardada para no enseñar el progreso de otra cuenta tras cambiar de usuario.
+let cached: { session: string | null; state: AdventureState } | null = null
+
+function sessionKey(): string | null {
+  try { return localStorage.getItem(SESSION_STORAGE_KEY) } catch { return null }
+}
+
+function cachedState(): AdventureState | null {
+  return cached && cached.session === sessionKey() ? cached.state : null
+}
+
+function remember(state: AdventureState | null) {
+  cached = state ? { session: sessionKey(), state } : null
+}
+
+/** Solo para los tests: olvida el estado compartido entre pantallas. */
+export function clearAdventureStateCache() {
+  cached = null
+}
+
 /** Estado del modo aventura del backend, con recarga y reemplazo tras cada acción. */
 export function useAdventureState() {
-  const [state, setState] = useState<AdventureState | null>(null)
+  const [state, setLocal] = useState<AdventureState | null>(cachedState)
   const [error, setError] = useState<number | null>(null)
+
+  const setState = useCallback((next: AdventureState | null) => {
+    remember(next)
+    setLocal(next)
+  }, [])
 
   const load = useCallback(() => getAdventureState()
     .then((data) => { setState(data); setError(null) })
-    .catch((e: unknown) => setError(e instanceof AuthError ? e.status : 500)), [])
+    .catch((e: unknown) => {
+      const status = e instanceof AuthError ? e.status : 500
+      if (status === 401) remember(null)
+      setError(status)
+    }), [setState])
 
   useEffect(() => { void load() }, [load])
 

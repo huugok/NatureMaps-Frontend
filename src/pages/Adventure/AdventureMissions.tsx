@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { claimMission } from '../../services/adventure'
 import type { Mission, MissionPeriod } from '../../services/adventure'
-import { AdventureError, AdventureShell } from './AdventureShell'
+import { AdventureError, AdventureShell, AdventureLoading } from './AdventureShell'
 import { useAdventureState } from './adventureState'
 import { useAdventureFeedback } from './useAdventureFeedback'
 import { MissionRow } from './MissionRow'
@@ -49,6 +49,7 @@ export function AdventureMissions() {
       {overlays}
       {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
       {error !== null && <AdventureError onRetry={reload} />}
+      {!state && error === null && <AdventureLoading rows={4} />}
       {state && (
         <ul role="tabpanel" className="flex flex-col gap-3">
           {state.missions.filter((m) => m.period === period).map((mission) => (
