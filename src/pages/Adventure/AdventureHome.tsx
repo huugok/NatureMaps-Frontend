@@ -1,17 +1,20 @@
-import { Award, ChevronRight, Circle, Image, Leaf, Lock, Music, Settings as SettingsIcon } from 'lucide-react'
+import { Award, ChevronRight, Circle, Image, Leaf, Lock, Music, Settings as SettingsIcon, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
-import { applyReward, claimMission, getAdventureCatalog, sendAdventureEvent, updateAdventureProfile } from '../../services/adventure'
-import type { AdventureCatalog, AdventureState, Mission, Reward, RewardType } from '../../services/adventure'
+import { applyReward, claimMission, getAdventureCatalog, runAdventureTest, sendAdventureEvent, updateAdventureProfile } from '../../services/adventure'
+import type { AdventureCatalog, AdventureState, AdventureTestAction, Mission, Reward, RewardType } from '../../services/adventure'
 import { MissionRow } from './MissionRow'
 import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from './AdventureShell'
 import { useAdventureState } from './adventureState'
+import { useAdventureFeedback } from './useAdventureFeedback'
 import { Avatar } from './Avatar'
 import { EnergyChip } from './EnergyChip'
 import { NearbyCard } from './NearbyCard'
+import { useNearbyTarget } from './useNearbyTarget'
+import type { NearbyNudge } from './nudges'
 import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
 import { playMelody } from './music'
 import { ACHIEVEMENT_COLORS, achievementName, rewardName } from './names'
@@ -24,34 +27,28 @@ const GUIDE_STEPS = 5
 export function AdventureHome() {
   const { state, setState, error, reload } = useAdventureState()
   const opened = useRef(false)
-  const [toast, setToast] = useState<string[]>([])
+  // Logros, nivel y premios ganados, y los pop-ups que animan a seguir jugando.
+  // NM-29: la planta del catálogo más cercana entra en los pop-ups, con distancia y dirección.
+  const { nearby, settled } = useNearbyTarget(Boolean(state?.capturesEnabled && state.profile?.guideSeen))
+  const { update, requestNudge, overlays } = useAdventureFeedback({
+    state, setState, nearby, ready: Boolean(state?.profile?.guideSeen) && settled,
+  })
 
   // Abrir el modo cuenta para la misión diaria (el backend lo apunta una vez al día).
   useEffect(() => {
     if (!state?.profile || opened.current) return
     opened.current = true
-    sendAdventureEvent({ kind: 'mode_opened' })
-      .then((result) => {
-        setState(result.state)
-        if (result.newAchievements.length > 0) setToast(result.newAchievements)
-      })
-      .catch(() => {})
-  }, [state, setState])
-
-  useEffect(() => {
-    if (toast.length === 0) return
-    const timer = window.setTimeout(() => setToast([]), 4000)
-    return () => window.clearTimeout(timer)
-  }, [toast])
+    sendAdventureEvent({ kind: 'mode_opened' }).then((result) => update(result.state)).catch(requestNudge)
+  }, [state, update, requestNudge])
 
   if (error === 401) return <Navigate to="/bienvenida" replace />
   if (error !== null) return <AdventureShell title=" "><AdventureError onRetry={reload} /></AdventureShell>
   if (!state) return <AdventureShell><p className="sr-only" role="status">…</p></AdventureShell>
   if (!state.profile) return <Navigate to="/aventura/datos" replace />
-  return <AdventureHomeView state={state} onChange={setState} toast={toast} />
+  return <><AdventureHomeView state={state} onChange={update} nearby={nearby} />{overlays}</>
 }
 
-function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; onChange: (s: AdventureState) => void; toast: string[] }) {
+function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState; onChange: (s: AdventureState) => void; nearby: NearbyNudge | null }) {
   const { t, lang } = useApp()
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -126,26 +123,27 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
               <Music size={20} aria-hidden="true" />
             </button>
           )}
+          <button type="button" onClick={() => navigate('/perfil')} aria-label={t('profile.title')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">
+            <UserRound size={20} aria-hidden="true" />
+          </button>
           <button type="button" onClick={() => navigate('/ajustes')} aria-label={t('settings.title')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">
             <SettingsIcon size={20} aria-hidden="true" />
           </button>
         </div>
       }
     >
-      {toast.length > 0 && (
-        <p role="status" className="rounded-full bg-white px-4 py-2 text-center font-bold text-[oklch(0.42_0.09_198)] shadow-raised">
-          {t('adv.ach.new', { name: toast.map((id) => achievementName(id, lang, form)).join(', ') })}
-        </p>
-      )}
       {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
 
-      {state.capturesEnabled && guide === null && <NearbyCard />}
+      {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
 
       <GuideSection step={1} active={guide}>
         <section aria-label={user?.name ?? ''} className="adv-glass flex items-center gap-4 rounded-card p-4">
           <Avatar name={user?.name ?? '?'} frame={profile.applied.frame} photo={photo} onPickPhoto={(file) => void pickPhoto(file)} pickLabel={t('adv.photo.change')} />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-heading">{user?.name}</p>
+            <Link to="/perfil" className="flex items-center gap-1 rounded-control font-display text-heading hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]">
+              <span className="truncate">{user?.name}</span>
+              <ChevronRight size={18} aria-hidden="true" className="shrink-0 opacity-70" />
+            </Link>
             <div className="mt-1 flex flex-wrap gap-1.5">
               <span className="rounded-full bg-[#29A5AA] px-2.5 py-0.5 text-caption font-bold text-white">{t('adv.level', { level: state.level })}</span>
               {title && <span className="rounded-full bg-[#E6F6F3] px-2.5 py-0.5 text-caption font-bold text-[#0B4F52]">{title}</span>}
@@ -231,6 +229,8 @@ function AdventureHomeView({ state, onChange, toast }: { state: AdventureState; 
           </ul>
         </section>
       </GuideSection>
+
+      {state.testTools && <TestPanel onChange={onChange} />}
 
       {dialog && (
         <RewardDialog
@@ -333,5 +333,34 @@ function GuideBubble({ step, onNext, onSkip }: { step: number; onNext: () => voi
         </div>
       </div>
     </>
+  )
+}
+
+const TEST_ACTIONS: AdventureTestAction[] = ['ruta', 'ruta-rapida', 'ruta-madrugada', 'todo', 'reiniciar']
+
+/**
+ * Panel de pruebas: solo aparece con el backend local (npm run dev:local). Simula lo que
+ * la app aún no puede hacer (terminar rutas) para revisar logros, niveles y premios.
+ */
+function TestPanel({ onChange }: { onChange: (s: AdventureState) => void }) {
+  const { t } = useApp()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const run = async (action: AdventureTestAction) => {
+    setBusy(true)
+    setError(false)
+    try { onChange((await runAdventureTest(action)).state) } catch { setError(true) } finally { setBusy(false) }
+  }
+  return (
+    <section aria-label={t('adv.test.title')} className="adv-glass flex flex-col gap-2 rounded-card border-2 border-dashed border-[#29A5AA] p-4">
+      <h2 className="font-bold">{t('adv.test.title')}</h2>
+      <p className="text-small">{t('adv.test.desc')}</p>
+      {TEST_ACTIONS.map((action) => (
+        <AdventureButton key={action} variant={action === 'reiniciar' ? 'plain' : 'glass'} disabled={busy} onClick={() => void run(action)}>
+          {t(`adv.test.${action}`)}
+        </AdventureButton>
+      ))}
+      {error && <p role="alert" className="font-bold text-danger">{t('adv.test.error')}</p>}
+    </section>
   )
 }

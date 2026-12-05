@@ -29,3 +29,19 @@ export function useAdventureState() {
 
   return { state, setState, error, reload }
 }
+
+export type Celebration =
+  | { kind: 'achievement'; id: string }
+  | { kind: 'level'; level: number }
+  | { kind: 'reward'; id: string }
+
+/** Lo que se ha ganado entre dos estados: logros nuevos, subida de nivel y premios desbloqueados. */
+export function celebrationsBetween(before: AdventureState | null, after: AdventureState): Celebration[] {
+  if (!before) return []
+  const had = new Set(before.achievements.filter((a) => a.unlocked).map((a) => a.id))
+  const hadRewards = new Set(before.rewards.filter((r) => r.unlocked).map((r) => r.id))
+  const list: Celebration[] = after.level > before.level ? [{ kind: 'level', level: after.level }] : []
+  for (const a of after.achievements) if (a.unlocked && !had.has(a.id)) list.push({ kind: 'achievement', id: a.id })
+  for (const r of after.rewards) if (r.unlocked && !hadRewards.has(r.id)) list.push({ kind: 'reward', id: r.id })
+  return list
+}

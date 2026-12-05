@@ -172,6 +172,58 @@ describe('modo aventura', () => {
     expect(screen.getByRole('link', { name: 'Ver rutas' })).toHaveAttribute('href', '/rutas')
   })
 
+  it('el panel de pruebas solo sale con el backend local y avisa del nivel, el logro y el premio', async () => {
+    const before = makeState({ testTools: true })
+    const after = makeState({ testTools: true, level: 3, xp: 150, xpInLevel: 0, xpForNext: 150 })
+    after.achievements[0] = { ...after.achievements[0], progress: 5, unlocked: true }
+    after.rewards[2] = { ...after.rewards[2], unlocked: true }
+    const calls = stubBackend({
+      'GET /aventura/estado': () => before,
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: before }),
+      'POST /aventura/pruebas': () => ({ recorded: true, xp: 76, newAchievements: [], state: after }),
+    })
+    renderAt('/aventura/juego')
+    fireEvent.click(await screen.findByRole('button', { name: 'Terminar una ruta de 3 km' }))
+    const party = await screen.findByRole('dialog', { name: 'Lectora curiosa' })
+    expect(within(party).getByText('¡Logro conseguido!')).toBeInTheDocument()
+    expect(within(party).getByText('¡Has subido al nivel 3!')).toBeInTheDocument()
+    expect(within(party).getByText(/Premio desbloqueado/)).toBeInTheDocument()
+    fireEvent.click(within(party).getByRole('button', { name: 'Seguir jugando' }))
+    expect(screen.queryByRole('dialog', { name: 'Lectora curiosa' })).not.toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/aventura/pruebas')?.body).toEqual({ action: 'ruta' })
+  })
+
+  it('al entrar anima a recoger la misión completada y lleva a Misiones', async () => {
+    stubBackend({
+      'GET /aventura/estado': () => makeState(),
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: makeState() }),
+    })
+    renderAt('/aventura/juego')
+    const popup = await screen.findByRole('dialog', { name: '¡Tienes una recompensa esperando!' })
+    expect(within(popup).getByText('+10 XP')).toBeInTheDocument()
+    fireEvent.click(within(popup).getByRole('button', { name: 'Recoger' }))
+    expect(await screen.findByRole('tab', { name: 'Diarias' })).toBeInTheDocument()
+  })
+
+  it('no repite el pop-up de ánimo hasta que pasa la pausa', async () => {
+    localStorage.setItem('naturemaps:adv-nudge', JSON.stringify({ at: Date.now(), id: 'recoger-abre-aventura' }))
+    stubBackend({
+      'GET /aventura/estado': () => makeState(),
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: makeState() }),
+    })
+    renderAt('/aventura/juego')
+    await screen.findByText('Nivel 2')
+    await new Promise((r) => setTimeout(r, 600))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('sin el backend local no hay panel de pruebas', async () => {
+    stubBackend({ 'GET /aventura/estado': () => makeState() })
+    renderAt('/aventura/juego')
+    await screen.findByText('Nivel 2')
+    expect(screen.queryByRole('region', { name: 'Pruebas (solo en local)' })).not.toBeInTheDocument()
+  })
+
   it('el detalle de Lectora curiosa lleva a Descubre València', async () => {
     stubBackend({ 'GET /aventura/estado': () => makeState() })
     renderAt('/aventura/logros')
@@ -180,6 +232,25 @@ describe('modo aventura', () => {
     expect(within(dialog).getByText(/Al conseguirlo:.*Sabia de València/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ir a Descubre València' }))
     expect(await screen.findByText('Descubre València')).toBeInTheDocument()
+  })
+
+  it('con la caza activa, el pop-up señala la planta del catálogo más cercana y su dirección', async () => {
+    const state = makeState({ capturesEnabled: true })
+    stubBackend({
+      'GET /aventura/estado': () => state,
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state }),
+      'GET /aventura/cerca': () => ({ target: { speciesId: 7, scientificName: 'Citrus × aurantium', locationId: 1, latitude: 39.4710, longitude: -0.3760, distanceMeters: 120 } }),
+      'GET /species': () => ({ species: [] }),
+    })
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      geolocation: { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: 39.4699, longitude: -0.3760 } } as GeolocationPosition) },
+    })
+    renderAt('/aventura/juego')
+    const popup = await screen.findByRole('dialog', { name: '¡Planta a la vista!' })
+    expect(within(popup).getByText(/está a 120 m al norte/)).toBeInTheDocument()
+    fireEvent.click(within(popup).getByRole('button', { name: 'Ir a cazarla' }))
+    expect(await screen.findByText('Cámara')).toBeInTheDocument()
   })
 
   it('el catálogo enseña lo cazado y deja el resto en gris con candado', async () => {

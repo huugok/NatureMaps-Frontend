@@ -51,6 +51,7 @@ import { routeStopToPlantPin } from './pages/Map/routeOverlay';
 import type { RouteStop } from './services/routes';
 import { Search } from './pages/Search';
 import { DownloadsSettings, LanguageSettings, PermissionsSettings, Settings } from './pages/Settings';
+import { ProfilePage } from './pages/Profile';
 import { identifyPlant } from './services/identify';
 import {
   commonNameFor,
@@ -452,6 +453,7 @@ export default function App() {
             <Route element={<TabLayout />}>
               <Route path="/inicio" element={<Home />} />
               <Route path="/ajustes" element={<Settings language={lang} onBack={() => navigate('/inicio')} />} />
+              <Route path="/perfil" element={<ProfilePage />} />
               <Route
                 path="/escanear"
                 element={

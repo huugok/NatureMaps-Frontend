@@ -157,7 +157,13 @@ export const BACKGROUND_STYLES: Record<string, string> = {
 export const FROM_ADVENTURE = { fromAdventure: true }
 
 /** Dónde se avanza cada logro o misión: el detalle ofrece ir directamente allí. */
-export const ACTION_LINKS: Record<string, { to: string; label: 'adv.go.descubre' | 'adv.go.rutas' }> = {
+export const ACTION_LINKS: Record<string, { to: string; label: 'adv.go.descubre' | 'adv.go.rutas' | 'adv.go.cazar' }> = {
+  'caza-5': { to: '/escanear', label: 'adv.go.cazar' },
+  'caza-20': { to: '/escanear', label: 'adv.go.cazar' },
+  'planta-nueva': { to: '/escanear', label: 'adv.go.cazar' },
+  cazador: { to: '/escanear', label: 'adv.go.cazar' },
+  botanico: { to: '/escanear', label: 'adv.go.cazar' },
+  leyenda: { to: '/escanear', label: 'adv.go.cazar' },
   'lectora-curiosa': { to: '/descubre', label: 'adv.go.descubre' },
   'articulos-2': { to: '/descubre', label: 'adv.go.descubre' },
   explorador: { to: '/descubre', label: 'adv.go.descubre' },
