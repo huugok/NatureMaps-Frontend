@@ -124,7 +124,7 @@ describe('rutas, pestañas y marco', () => {
   it('con modo elegido empieza en inicio, con la barra inferior y dentro del marco', () => {
     withMode()
     renderWithProviders(<App />, { route: '/inicio' })
-    expect(screen.getByRole('heading', { name: 'Hola, explorador' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Hola, miles de plantas te están esperando' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: /ir a inicio/i })).toHaveAttribute('aria-selected', 'true')
     expect(document.querySelector('.app-frame')).toBeInTheDocument()
   })
@@ -342,7 +342,7 @@ describe('selector de idioma en Ajustes', () => {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en')
     renderWithProviders(<App />, { route: '/inicio' })
 
-    expect(screen.getByRole('heading', { name: 'Hi, explorer' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Hi, thousands of plants are waiting for you' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Go to Home' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'View map of species and trees' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
@@ -383,7 +383,7 @@ describe('ficha de planta conectada a la API (RF3, UT F06)', () => {
     expect(screen.getByRole('button', { name: /ver en el mapa/i })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Volver' }))
-    expect(screen.getByRole('heading', { name: 'Hola, explorador' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Hola, miles de plantas te están esperando' })).toBeInTheDocument()
   })
 
   it('navega por el catálogo con las flechas Anterior y Siguiente', async () => {
