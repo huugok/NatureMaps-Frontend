@@ -1,4 +1,4 @@
-import { apiGet } from './api';
+import { apiGet, apiSend } from './api';
 import { isUnreachable } from './offlineError';
 import { routeStore } from './offlineRouteStorage';
 
@@ -57,12 +57,32 @@ export interface RouteSummary {
   start: RoutePoint;
   description: string;
   stopsCount: number;
+  /** Sin login: 0=Administración, 1=Predeterminado, 2=Usuario. */
+  userId: number;
+  /** Origen de la ruta: catálogo, administración o usuario (editable). */
+  origin: 'Predeterminado' | 'Administración' | 'Usuario';
 }
 
 /** Ficha completa: añade paradas en orden y la geometría del recorrido. */
 export interface RouteDetail extends RouteSummary {
   stops: RouteStop[];
   path: RoutePoint[];
+}
+
+/** Datos editables de una ruta propia (la forma no se toca). */
+export interface RouteEdit {
+  name: string;
+  theme: RouteTheme;
+  description: string;
+  stops: RouteStop[];
+}
+
+export async function saveRoute(id: number, changes: RouteEdit): Promise<RouteDetail> {
+  return apiSend<RouteDetail>('PUT', `/routes/${id}`, changes) as Promise<RouteDetail>
+}
+
+export async function removeRoute(id: number): Promise<void> {
+  await apiSend<null>('DELETE', `/routes/${id}`);
 }
 
 /** Una ficha sin descarga completa no está disponible cuando falla la red. */
@@ -75,8 +95,8 @@ export class RouteUnavailableOfflineError extends Error {
 
 /** Solo metadatos: recordar una tarjeta no descarga su recorrido ni sus fichas. */
 function summaryOf(route: RouteSummary): RouteSummary {
-  const { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount } = route;
-  return { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount };
+  const { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount, userId, origin } = route;
+  return { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount, userId, origin };
 }
 
 /** Listado del catálogo, ordenado por distancia (corta → larga). */

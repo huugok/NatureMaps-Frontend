@@ -5,7 +5,7 @@ export const routePacket: RoutePacket = {
   route: {
     id: 7, name: 'Ruta de los jardines', theme: 'mixta', shape: 'lineal', lengthCategory: 'corta',
     distanceMeters: 2000, durationSeconds: 1500, description: 'Un paseo botánico.',
-    start: { latitude: 39.47, longitude: -0.38 }, stopsCount: 2,
+    start: { latitude: 39.47, longitude: -0.38 }, stopsCount: 2, userId: 1, origin: 'Predeterminado',
     stops: [
       { kind: 'planta', id: 1, speciesId: 5, name: 'Naranjo', latitude: 39.47, longitude: -0.38 },
       { kind: 'poi', id: 2, speciesId: null, name: 'Torre', latitude: 39.471, longitude: -0.381 },

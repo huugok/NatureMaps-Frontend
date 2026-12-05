@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { savedRoute } from '../test/routeOfflineFixtures';
 import { createMemoryRouteStore, setOfflineRouteStore } from './offlineRouteStorage';
-import { fetchRouteDetail, fetchRouteList, RouteUnavailableOfflineError } from './routes';
+import { fetchRouteDetail, fetchRouteList, removeRoute, RouteUnavailableOfflineError, saveRoute } from './routes';
 import { getSpeciesDetail } from './ficha';
 
 afterEach(() => { vi.unstubAllGlobals(); setOfflineRouteStore(); });
@@ -75,3 +75,28 @@ describe('lectura de rutas y fichas guardadas', () => {
     expect((await store.get(8))!.images[0]!.blob.size).toBe(6);
   });
 });
+
+
+describe('escritura de rutas propias', () => {
+  afterEach(() => { vi.unstubAllGlobals(); })
+
+  it('PUT envía el cambio y devuelve la ruta; DELETE con 204 no intenta leer JSON', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 7, name: 'Mi ruta' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const saved = await saveRoute(7, { name: 'Mi ruta', theme: 'botanica', description: 'desc',
+      stops: [{ kind: 'poi', id: 1, name: 'Torre', latitude: 39.47, longitude: -0.37, speciesId: null }] })
+    expect(saved).toMatchObject({ id: 7, name: 'Mi ruta' })
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PUT' })
+
+    await expect(removeRoute(7)).resolves.toBeUndefined()
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'DELETE' })
+  })
+
+  it('un 403 borrando una ruta del catálogo se propaga al editor', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 403 })))
+    await expect(removeRoute(1)).rejects.toMatchObject({ status: 403 })
+  })
+})
