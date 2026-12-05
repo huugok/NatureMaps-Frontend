@@ -10,18 +10,17 @@ import { normalizarNombreCientifico } from '../utils/speciesName';
 
 export const SPECIES_PHOTO_STORAGE_KEY = 'naturemaps.speciesPhotos';
 
-/** Fotos que se conservan por dispositivo. Cada captura pesa unos cientos de
- * KB y localStorage ronda los 5 MB: las más antiguas se descartan. */
+/** Máximo de fotos que se conserva para cada especie en este dispositivo. */
 export const MAX_SPECIES_PHOTOS = 6;
 
-interface FotoGuardada {
+export interface SpeciesPhoto {
   /** Data URL de la captura. */
   photoUrl: string;
   /** ISO de cuando se guardó; decide qué foto se descarta al podar. */
   savedAt: string;
 }
 
-type Registro = Record<string, FotoGuardada>;
+type Registro = Record<string, SpeciesPhoto | SpeciesPhoto[]>;
 
 /**
  * Clave estable entre catálogo, mapa y Pl@ntNet: el nombre científico
@@ -55,20 +54,25 @@ function escribir(registro: Registro): boolean {
   }
 }
 
-/** Deja las `MAX_SPECIES_PHOTOS` más recientes. */
-function podar(registro: Registro): Registro {
-  const entradas = Object.entries(registro).sort(([, a], [, b]) =>
-    b.savedAt.localeCompare(a.savedAt),
+/** Convierte tanto el formato anterior de una foto como el formato de galería. */
+function fotosDe(valor: SpeciesPhoto | SpeciesPhoto[] | undefined): SpeciesPhoto[] {
+  const validas = (fotos: SpeciesPhoto[]) => fotos.filter((foto) =>
+    typeof foto?.photoUrl === 'string' && foto.photoUrl.length > 0 && typeof foto.savedAt === 'string',
   );
-  return Object.fromEntries(entradas.slice(0, MAX_SPECIES_PHOTOS));
+  if (Array.isArray(valor)) return validas(valor);
+  return valor && typeof valor.photoUrl === 'string' ? validas([valor]) : [];
 }
 
 /** Foto propia guardada para la especie, o `null` si no hay ninguna. */
 export function getSpeciesPhoto(species: { scientificName: string }): string | null {
+  return getSpeciesPhotos(species)[0]?.photoUrl ?? null;
+}
+
+/** Fotos propias de la especie, de más reciente a más antigua. */
+export function getSpeciesPhotos(species: { scientificName: string }): SpeciesPhoto[] {
   const clave = speciesPhotoKey(species);
-  if (clave === '') return null;
-  const foto = leer()[clave];
-  return typeof foto?.photoUrl === 'string' && foto.photoUrl.length > 0 ? foto.photoUrl : null;
+  if (clave === '') return [];
+  return fotosDe(leer()[clave]).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 }
 
 /**
@@ -84,9 +88,39 @@ export function saveSpeciesPhoto(
   if (clave === '' || photoUrl === '') return false;
 
   const registro = leer();
-  registro[clave] = { photoUrl, savedAt: new Date().toISOString() };
-  if (escribir(podar(registro))) return true;
+  const fotos = fotosDe(registro[clave]).filter((foto) => foto.photoUrl !== photoUrl);
+  fotos.unshift({ photoUrl, savedAt: new Date().toISOString() });
+  registro[clave] = fotos.slice(0, MAX_SPECIES_PHOTOS);
+  return escribir(registro);
+}
 
-  // Justo en el límite: se reintenta dejando solo la foto recién guardada.
-  return escribir({ [clave]: registro[clave] });
+/** Restaura la galería previa si el usuario cancela la ficha provisional. */
+export function restoreSpeciesPhotos(
+  species: { scientificName: string },
+  photos: SpeciesPhoto[],
+): boolean {
+  const clave = speciesPhotoKey(species);
+  if (clave === '') return false;
+
+  const registro = leer();
+  if (photos.length === 0) delete registro[clave];
+  else registro[clave] = photos.slice(0, MAX_SPECIES_PHOTOS);
+  return escribir(registro);
+}
+
+/** Borra una foto propia sin modificar el resto de la galería. */
+export function deleteSpeciesPhoto(
+  species: { scientificName: string },
+  photoUrl: string,
+): boolean {
+  const clave = speciesPhotoKey(species);
+  if (clave === '' || photoUrl === '') return false;
+
+  const registro = leer();
+  const anteriores = fotosDe(registro[clave]);
+  const restantes = anteriores.filter((photo) => photo.photoUrl !== photoUrl);
+  if (restantes.length === anteriores.length) return false;
+  if (restantes.length === 0) delete registro[clave];
+  else registro[clave] = restantes;
+  return escribir(registro);
 }

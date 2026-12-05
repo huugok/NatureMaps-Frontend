@@ -76,7 +76,7 @@ export function EspeciesAlternativas({
                 checked={seleccionada}
                 onChange={() => onSelect(match.scientificName)}
               />
-              <span className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-card bg-surface py-2.5 shadow-raised pl-3.5 pr-3 transition-colors peer-checked:bg-accent-soft peer-checked:ring-2 peer-checked:ring-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2">
+              <span className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-card bg-surface py-2.5 pl-1 pr-1 transition-colors peer-checked:bg-catalog-soft peer-checked:ring-2 peer-checked:ring-catalog-teal peer-focus-visible:ring-2 peer-focus-visible:ring-catalog-teal peer-focus-visible:ring-offset-2">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body font-semibold text-ink">
                     {match.commonNames[0] !== undefined && (
@@ -86,10 +86,10 @@ export function EspeciesAlternativas({
                   </span>
                   <span
                     aria-hidden="true"
-                    className="mt-1.5 block h-1 w-20 overflow-hidden rounded-full bg-line-strong"
+                    className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-catalog-line"
                   >
                     <span
-                      className="block h-full rounded-full bg-accent"
+                      className="block h-full rounded-full bg-catalog-dark"
                       style={{ width: `${pct}%` }}
                     />
                   </span>
@@ -98,7 +98,7 @@ export function EspeciesAlternativas({
                 {seleccionada ? (
                   <Check
                     size={16}
-                    className="shrink-0 text-accent"
+                    className="shrink-0 text-catalog-dark"
                     aria-hidden="true"
                   />
                 ) : (

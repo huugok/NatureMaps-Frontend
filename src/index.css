@@ -23,6 +23,7 @@
   /* Acentos turquesa del rediseño del catálogo y su navegación. */
   --color-catalog-teal: oklch(0.66 0.11 200);
   --color-catalog-dark: oklch(0.48 0.095 205);
+  --color-catalog-night: oklch(0.22 0.045 200);
   --color-catalog-soft: oklch(0.96 0.035 185);
   --color-catalog-line: oklch(0.84 0.075 185);
 
@@ -87,6 +88,9 @@
     0 0 0 1px rgb(0 0 0 / 0.06),
     0 1px 2px rgb(0 0 0 / 0.05),
     0 6px 16px -6px rgb(0 0 0 / 0.08);
+  --shadow-catalog-card:
+    0 6px 20px -4px rgb(142 192 194 / 0.28),
+    0 2px 6px -1px rgb(0 0 0 / 0.04);
 }
 
 @layer base {
@@ -649,10 +653,10 @@
   height: 20px;
   margin-top: -8px;
   appearance: none;
-  border: 3px solid var(--color-bloom-strong);
+  border: 3px solid var(--color-catalog-dark);
   border-radius: 50%;
   background: var(--color-surface);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
+  box-shadow: 0 2px 6px rgb(72 135 142 / 0.28);
   pointer-events: auto;
   cursor: grab;
 }
@@ -660,10 +664,10 @@
 .month-range input[type='range']::-moz-range-thumb {
   width: 14px;
   height: 14px;
-  border: 3px solid var(--color-bloom-strong);
+  border: 3px solid var(--color-catalog-dark);
   border-radius: 50%;
   background: var(--color-surface);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
+  box-shadow: 0 2px 6px rgb(72 135 142 / 0.28);
   pointer-events: auto;
   cursor: grab;
 }
@@ -673,12 +677,12 @@
 }
 
 .month-range input[type='range']:focus-visible::-webkit-slider-thumb {
-  outline: 3px solid var(--color-accent);
+  outline: 3px solid var(--color-catalog-teal);
   outline-offset: 3px;
 }
 
 .month-range input[type='range']:focus-visible::-moz-range-thumb {
-  outline: 3px solid var(--color-accent);
+  outline: 3px solid var(--color-catalog-teal);
   outline-offset: 3px;
 }
 
