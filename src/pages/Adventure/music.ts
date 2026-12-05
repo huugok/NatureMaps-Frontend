@@ -45,6 +45,11 @@ export function playMelody(id: string, { loop = false, volume = 0.12 } = {}): Pl
   const melody = MELODIES[id]
   if (!Context || !melody) return { stop: () => {} }
   const ctx = new Context()
+  // Si el navegador lo crea en pausa (aún no ha habido un toque), arranca con el primero.
+  if (ctx.state === 'suspended') {
+    const resume = () => { void ctx.resume() }
+    window.addEventListener('pointerdown', resume, { once: true })
+  }
   const master = ctx.createGain()
   master.gain.value = volume
   master.connect(ctx.destination)
@@ -85,4 +90,55 @@ export function playMelody(id: string, { loop = false, volume = 0.12 } = {}): Pl
       void ctx.close()
     },
   }
+}
+
+// Música de fondo del modo aventura: la melodía aplicada como premio suena en bucle mientras
+// se está en el modo (Inicio, Misiones, Logros, Colección…) y se para al salir. Es un único
+// reproductor compartido, así que pasar de una pantalla a otra no la corta ni la duplica.
+
+/** Clave de localStorage: «off» si la jugadora ha pausado la música de fondo. */
+export const MUSIC_PREF_KEY = 'naturemaps:adv-music'
+
+let background: { id: string; player: Player } | null = null
+const listeners = new Set<() => void>()
+
+function notify() {
+  listeners.forEach((listener) => listener())
+}
+
+export function musicEnabled(): boolean {
+  try { return localStorage.getItem(MUSIC_PREF_KEY) !== 'off' } catch { return true }
+}
+
+export function setMusicEnabled(on: boolean) {
+  try {
+    if (on) localStorage.removeItem(MUSIC_PREF_KEY)
+    else localStorage.setItem(MUSIC_PREF_KEY, 'off')
+  } catch { /* modo privado */ }
+}
+
+/** Empieza (o cambia) la melodía de fondo en bucle; no hace nada si ya suena la misma. */
+export function startBackgroundMusic(id: string) {
+  if (background?.id === id) return
+  background?.player.stop()
+  background = hasMelody(id) ? { id, player: playMelody(id, { loop: true }) } : null
+  notify()
+}
+
+export function stopBackgroundMusic() {
+  if (!background) return
+  background.player.stop()
+  background = null
+  notify()
+}
+
+/** Id de la melodía que suena de fondo, o null. */
+export function backgroundMusic(): string | null {
+  return background?.id ?? null
+}
+
+/** Para useSyncExternalStore: avisa cuando la música de fondo empieza o se para. */
+export function subscribeBackgroundMusic(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
 }

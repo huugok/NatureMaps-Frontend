@@ -10,6 +10,7 @@ import { AdventureMissions } from './AdventureMissions'
 import { AdventureCatalog } from './AdventureCatalog'
 import { CaptureResultPage } from './CaptureResultPage'
 import { clearAdventureStateCache } from './adventureState'
+import { backgroundMusic, stopBackgroundMusic } from './music'
 
 function makeState(overrides: Partial<AdventureState> = {}): AdventureState {
   return {
@@ -71,7 +72,7 @@ function renderAt(route: string | { pathname: string; state: unknown }) {
 }
 
 describe('modo aventura', () => {
-  beforeEach(() => { localStorage.clear(); clearAdventureStateCache() })
+  beforeEach(() => { localStorage.clear(); clearAdventureStateCache(); stopBackgroundMusic() })
   afterEach(() => vi.unstubAllGlobals())
 
   it('la pantalla principal muestra perfil, nivel, título, misión diaria y la registra al abrir', async () => {
@@ -208,6 +209,23 @@ describe('modo aventura', () => {
     renderAt('/aventura/juego')
     fireEvent.click(await screen.findByRole('button', { name: 'Cazar una planta del catálogo (sin cámara)' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin energía: hoy ya has cazado 5 plantas')
+  })
+
+  it('la melodía aplicada suena en bucle de fondo y se puede silenciar', async () => {
+    const state = makeState()
+    state.profile = { ...state.profile!, guideSeen: true, applied: { ...state.profile!.applied, melody: 'paseo-por-el-turia' } }
+    stubBackend({
+      'GET /aventura/estado': () => state,
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state }),
+    })
+    renderAt('/aventura/juego')
+    const mute = await screen.findByRole('button', { name: 'Silenciar la música' })
+    expect(mute).toHaveAttribute('aria-pressed', 'true')
+    expect(backgroundMusic()).toBe('paseo-por-el-turia')
+    fireEvent.click(mute)
+    expect(screen.getByRole('button', { name: 'Poner la música' })).toHaveAttribute('aria-pressed', 'false')
+    expect(backgroundMusic()).toBeNull()
+    expect(localStorage.getItem('naturemaps:adv-music')).toBe('off')
   })
 
   it('Logros se pinta al momento con el estado de la pantalla anterior', async () => {

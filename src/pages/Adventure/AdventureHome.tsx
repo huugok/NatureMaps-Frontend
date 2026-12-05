@@ -1,5 +1,5 @@
-import { Award, ChevronRight, Circle, Image, Leaf, Lock, Music, Settings as SettingsIcon, UserRound } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Award, ChevronRight, Circle, Image, Leaf, Lock, Music, Settings as SettingsIcon, UserRound, VolumeX } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { AuthError } from '../../services/auth'
@@ -17,7 +17,7 @@ import { NearbyCard } from './NearbyCard'
 import { useNearbyTarget } from './useNearbyTarget'
 import type { NearbyNudge } from './nudges'
 import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
-import { playMelody } from './music'
+import { backgroundMusic, musicEnabled, setMusicEnabled, startBackgroundMusic, stopBackgroundMusic, subscribeBackgroundMusic } from './music'
 import { ACHIEVEMENT_COLORS, achievementName, rewardName } from './names'
 
 const REWARD_ICONS: Record<RewardType, typeof Award> = { title: Award, frame: Circle, background: Image, melody: Music }
@@ -101,13 +101,29 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
     setMessage(null)
     try {
       onChange(await applyReward(reward.type, apply ? reward.id : null))
-      if (apply && reward.type === 'melody') playMelody(reward.id)
+      if (reward.type === 'melody') {
+        if (apply) { setMusicEnabled(true); startBackgroundMusic(reward.id) } else stopBackgroundMusic()
+      }
       setDialog(null)
     } catch {
       setMessage(t('adv.reward.error'))
     } finally {
       setBusy(false)
     }
+  }
+
+  const melody = profile.applied.melody
+  const playing = useSyncExternalStore(subscribeBackgroundMusic, backgroundMusic) === melody && melody !== null
+  // La melodía aplicada suena en bucle mientras se está en el modo (salvo que la hayan pausado).
+  useEffect(() => {
+    if (melody && musicEnabled()) startBackgroundMusic(melody)
+    else if (!melody) stopBackgroundMusic()
+  }, [melody])
+  const toggleMusic = () => {
+    if (!melody) return
+    setMusicEnabled(!playing)
+    if (playing) stopBackgroundMusic()
+    else startBackgroundMusic(melody)
   }
 
   const inUse = (reward: Reward) => profile.applied[reward.type] === reward.id
@@ -120,8 +136,14 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       actions={
         <div className="flex gap-2">
           {profile.applied.melody && (
-            <button type="button" onClick={() => playMelody(profile.applied.melody!)} aria-label={t('adv.reward.play')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">
-              <Music size={20} aria-hidden="true" />
+            <button
+              type="button"
+              onClick={toggleMusic}
+              aria-label={playing ? t('adv.reward.pause') : t('adv.reward.play')}
+              aria-pressed={playing}
+              className={`grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95 ${playing ? 'ring-2 ring-[#29A5AA]' : ''}`}
+            >
+              {playing ? <Music size={20} aria-hidden="true" className="animate-pulse" /> : <VolumeX size={20} aria-hidden="true" />}
             </button>
           )}
           <button type="button" onClick={() => navigate('/perfil')} aria-label={t('profile.title')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">

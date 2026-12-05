@@ -66,6 +66,7 @@ import type { Language } from './types/language';
 import type { PlantIdentification, PlantMatch } from './types/identify';
 import type { PlantPin } from './types/plant';
 import { deleteSpeciesPhoto, getSpeciesPhotos, saveSpeciesPhoto } from './services/speciesPhoto';
+import { stopBackgroundMusic } from './pages/Adventure/music';
 
 type IdentificationStatus = 'idle' | 'identifying' | 'completed' | 'error';
 
@@ -160,6 +161,13 @@ export default function App() {
   const [fichaDetail, setFichaDetail] = useState<FichaDetailState>({ status: 'loading' });
   const [fichaDetailAttempt, setFichaDetailAttempt] = useState(0);
   const [ficha, setFicha] = useState<FichaAbierta | null>(null);
+
+  // La música de fondo del modo aventura solo suena dentro del modo (y en la cámara de caza);
+  // la intro tiene su propio tema, así que allí también se para.
+  useEffect(() => {
+    const path = location.pathname;
+    if (!path.startsWith('/aventura/') && path !== '/escanear') stopBackgroundMusic();
+  }, [location.pathname]);
 
   // Catálogo que alimenta la ficha y su navegación. Se recarga al cambiar idioma.
   useEffect(() => {
