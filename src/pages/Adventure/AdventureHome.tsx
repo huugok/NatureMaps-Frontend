@@ -1,5 +1,5 @@
-import { Award, ChevronRight, Circle, Image, Leaf, Lock, Music, Settings as SettingsIcon } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Award, ChevronRight, Circle, Image, Leaf, Lock, Music, Settings as SettingsIcon, UserRound } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
@@ -8,9 +8,8 @@ import { applyReward, claimMission, getAdventureCatalog, runAdventureTest, sendA
 import type { AdventureCatalog, AdventureState, AdventureTestAction, Mission, Reward, RewardType } from '../../services/adventure'
 import { MissionRow } from './MissionRow'
 import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from './AdventureShell'
-import { celebrationsBetween, useAdventureState } from './adventureState'
-import type { Celebration } from './adventureState'
-import { CelebrationToast } from './Celebrations'
+import { useAdventureState } from './adventureState'
+import { useAdventureFeedback } from './useAdventureFeedback'
 import { Avatar } from './Avatar'
 import { EnergyChip } from './EnergyChip'
 import { NearbyCard } from './NearbyCard'
@@ -26,39 +25,24 @@ const GUIDE_STEPS = 5
 export function AdventureHome() {
   const { state, setState, error, reload } = useAdventureState()
   const opened = useRef(false)
-  const current = useRef<AdventureState | null>(null)
-  useEffect(() => { current.current = state }, [state])
-  const [toast, setToast] = useState<Celebration[]>([])
-  const clearToast = useCallback(() => setToast([]), [])
-
-  // Cada cambio de estado avisa de lo ganado: logros, subida de nivel y premios.
-  const update = useCallback((next: AdventureState) => {
-    const won = celebrationsBetween(current.current, next)
-    if (won.length > 0) setToast(won)
-    current.current = next
-    setState(next)
-  }, [setState])
+  // Logros, nivel y premios ganados, y los pop-ups que animan a seguir jugando.
+  const { update, requestNudge, overlays } = useAdventureFeedback({ state, setState, ready: Boolean(state?.profile?.guideSeen) })
 
   // Abrir el modo cuenta para la misión diaria (el backend lo apunta una vez al día).
   useEffect(() => {
     if (!state?.profile || opened.current) return
     opened.current = true
-    sendAdventureEvent({ kind: 'mode_opened' }).then((result) => update(result.state)).catch(() => {})
-  }, [state, update])
+    sendAdventureEvent({ kind: 'mode_opened' }).then((result) => update(result.state)).catch(requestNudge)
+  }, [state, update, requestNudge])
 
   if (error === 401) return <Navigate to="/bienvenida" replace />
   if (error !== null) return <AdventureShell title=" "><AdventureError onRetry={reload} /></AdventureShell>
   if (!state) return <AdventureShell><p className="sr-only" role="status">…</p></AdventureShell>
   if (!state.profile) return <Navigate to="/aventura/datos" replace />
-  return <AdventureHomeView state={state} onChange={update} toast={toast} onToastDone={clearToast} />
+  return <><AdventureHomeView state={state} onChange={update} />{overlays}</>
 }
 
-function AdventureHomeView({ state, onChange, toast, onToastDone }: {
-  state: AdventureState
-  onChange: (s: AdventureState) => void
-  toast: Celebration[]
-  onToastDone: () => void
-}) {
+function AdventureHomeView({ state, onChange }: { state: AdventureState; onChange: (s: AdventureState) => void }) {
   const { t, lang } = useApp()
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -133,15 +117,15 @@ function AdventureHomeView({ state, onChange, toast, onToastDone }: {
               <Music size={20} aria-hidden="true" />
             </button>
           )}
+          <button type="button" onClick={() => navigate('/perfil')} aria-label={t('profile.title')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">
+            <UserRound size={20} aria-hidden="true" />
+          </button>
           <button type="button" onClick={() => navigate('/ajustes')} aria-label={t('settings.title')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">
             <SettingsIcon size={20} aria-hidden="true" />
           </button>
         </div>
       }
     >
-      <div className="pointer-events-none fixed inset-x-4 top-4 z-[1280]">
-        <CelebrationToast items={toast} form={form} onDone={onToastDone} />
-      </div>
       {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
 
       {state.capturesEnabled && guide === null && <NearbyCard />}
@@ -150,7 +134,10 @@ function AdventureHomeView({ state, onChange, toast, onToastDone }: {
         <section aria-label={user?.name ?? ''} className="adv-glass flex items-center gap-4 rounded-card p-4">
           <Avatar name={user?.name ?? '?'} frame={profile.applied.frame} photo={photo} onPickPhoto={(file) => void pickPhoto(file)} pickLabel={t('adv.photo.change')} />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-heading">{user?.name}</p>
+            <Link to="/perfil" className="flex items-center gap-1 rounded-control font-display text-heading hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]">
+              <span className="truncate">{user?.name}</span>
+              <ChevronRight size={18} aria-hidden="true" className="shrink-0 opacity-70" />
+            </Link>
             <div className="mt-1 flex flex-wrap gap-1.5">
               <span className="rounded-full bg-[#29A5AA] px-2.5 py-0.5 text-caption font-bold text-white">{t('adv.level', { level: state.level })}</span>
               {title && <span className="rounded-full bg-[#E6F6F3] px-2.5 py-0.5 text-caption font-bold text-[#0B4F52]">{title}</span>}

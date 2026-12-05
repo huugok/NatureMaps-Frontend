@@ -184,10 +184,37 @@ describe('modo aventura', () => {
     })
     renderAt('/aventura/juego')
     fireEvent.click(await screen.findByRole('button', { name: 'Terminar una ruta de 3 km' }))
-    expect(await screen.findByText('¡Has subido al nivel 3!')).toBeInTheDocument()
-    expect(screen.getByText(/Nuevo logro/)).toBeInTheDocument()
-    expect(screen.getByText(/Premio desbloqueado/)).toBeInTheDocument()
+    const party = await screen.findByRole('dialog', { name: 'Lectora curiosa' })
+    expect(within(party).getByText('¡Logro conseguido!')).toBeInTheDocument()
+    expect(within(party).getByText('¡Has subido al nivel 3!')).toBeInTheDocument()
+    expect(within(party).getByText(/Premio desbloqueado/)).toBeInTheDocument()
+    fireEvent.click(within(party).getByRole('button', { name: 'Seguir jugando' }))
+    expect(screen.queryByRole('dialog', { name: 'Lectora curiosa' })).not.toBeInTheDocument()
     expect(calls.find((c) => c.path === '/aventura/pruebas')?.body).toEqual({ action: 'ruta' })
+  })
+
+  it('al entrar anima a recoger la misión completada y lleva a Misiones', async () => {
+    stubBackend({
+      'GET /aventura/estado': () => makeState(),
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: makeState() }),
+    })
+    renderAt('/aventura/juego')
+    const popup = await screen.findByRole('dialog', { name: '¡Tienes una recompensa esperando!' })
+    expect(within(popup).getByText('+10 XP')).toBeInTheDocument()
+    fireEvent.click(within(popup).getByRole('button', { name: 'Recoger' }))
+    expect(await screen.findByRole('tab', { name: 'Diarias' })).toBeInTheDocument()
+  })
+
+  it('no repite el pop-up de ánimo hasta que pasa la pausa', async () => {
+    localStorage.setItem('naturemaps:adv-nudge', JSON.stringify({ at: Date.now(), id: 'recoger-abre-aventura' }))
+    stubBackend({
+      'GET /aventura/estado': () => makeState(),
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: makeState() }),
+    })
+    renderAt('/aventura/juego')
+    await screen.findByText('Nivel 2')
+    await new Promise((r) => setTimeout(r, 600))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('sin el backend local no hay panel de pruebas', async () => {

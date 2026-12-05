@@ -1,7 +1,8 @@
-import { ArrowLeft, Settings as SettingsIcon } from 'lucide-react'
+import { ArrowLeft, Settings as SettingsIcon, UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
+import { useAuth } from '../../context/useAuth'
 import { cn } from '../../utils/cn'
 import { IconButton } from '../ui/IconButton'
 
@@ -33,6 +34,7 @@ export interface PageProps {
  */
 export function Page({ title, subtitle, back, onBack, backClassName, actions, settings = true, flush, children }: PageProps) {
   const { t } = useApp()
+  const { user } = useAuth()
   const navigate = useNavigate()
   return (
     <div className={cn('flex min-h-full flex-col pt-[env(safe-area-inset-top)]', flush && 'h-full')}>
@@ -43,6 +45,9 @@ export function Page({ title, subtitle, back, onBack, backClassName, actions, se
           {subtitle && <p className="mt-0.5 text-small text-muted text-pretty">{subtitle}</p>}
         </div>
         {actions}
+        {settings && user && (
+          <IconButton icon={UserRound} label={t('profile.title')} onClick={() => navigate('/perfil')} />
+        )}
         {settings && (
           <IconButton
             icon={SettingsIcon}

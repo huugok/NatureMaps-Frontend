@@ -1,12 +1,11 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { claimMission } from '../../services/adventure'
 import type { Mission, MissionPeriod } from '../../services/adventure'
 import { AdventureError, AdventureShell } from './AdventureShell'
-import { celebrationsBetween, useAdventureState } from './adventureState'
-import type { Celebration } from './adventureState'
-import { CelebrationToast } from './Celebrations'
+import { useAdventureState } from './adventureState'
+import { useAdventureFeedback } from './useAdventureFeedback'
 import { MissionRow } from './MissionRow'
 
 const PERIODS: MissionPeriod[] = ['diaria', 'semanal', 'aventurero']
@@ -17,8 +16,7 @@ export function AdventureMissions() {
   const { state, setState, error, reload } = useAdventureState()
   const [period, setPeriod] = useState<MissionPeriod>('diaria')
   const [message, setMessage] = useState<string | null>(null)
-  const [toast, setToast] = useState<Celebration[]>([])
-  const clearToast = useCallback(() => setToast([]), [])
+  const { update, overlays } = useAdventureFeedback({ state, setState, ready: Boolean(state?.profile?.guideSeen) })
 
   if (error === 401) return <Navigate to="/bienvenida" replace />
   if (state && !state.profile) return <Navigate to="/aventura/datos" replace />
@@ -26,9 +24,7 @@ export function AdventureMissions() {
   const claim = async (mission: Mission) => {
     setMessage(null)
     try {
-      const next = await claimMission(mission.id)
-      setToast(celebrationsBetween(state, next))
-      setState(next)
+      update(await claimMission(mission.id))
     } catch {
       setMessage(t('adv.missions.error'))
     }
@@ -50,9 +46,7 @@ export function AdventureMissions() {
           </button>
         ))}
       </div>
-      <div className="pointer-events-none fixed inset-x-4 top-4 z-[1280]">
-        <CelebrationToast items={toast} form={state?.profile?.titleForm ?? 'neutro'} onDone={clearToast} />
-      </div>
+      {overlays}
       {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
       {error !== null && <AdventureError onRetry={reload} />}
       {state && (
