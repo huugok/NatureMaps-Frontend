@@ -14,9 +14,8 @@ function SeedIcon({ size = 26 }: { size?: number }) {
   )
 }
 
-/** En el inicio: desplazamiento a la izquierda de los botones de perfil y ajustes (y el de música si hay melodía aplicada). */
-const BASE_RIGHT = 120
-const MELODY_EXTRA = 52
+/** En el inicio: desplazamiento a la izquierda de los botones de música, perfil y ajustes (el de música siempre está). */
+const HOME_RIGHT = 172
 
 /**
  * Contador de semillas fijo en la esquina superior, a la izquierda del panel de usuario, en todas las pantallas del
@@ -57,7 +56,7 @@ export function SeedCounter() {
   if (!seeds?.unlocked) return null
   const low = total < seeds.perHunt
   // En el inicio queda a la izquierda del panel de usuario; en el resto de pantallas, donde no hay panel, va a la esquina.
-  const right = home ? BASE_RIGHT + (state?.profile?.applied.melody ? MELODY_EXTRA : 0) : 16
+  const right = home ? HOME_RIGHT : 16
   return (
     <button
       type="button"

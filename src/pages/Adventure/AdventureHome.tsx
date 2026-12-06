@@ -158,7 +158,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       background={profile.applied.background}
       actions={
         <div className="flex gap-2">
-          {(profile.applied.melody || playing || !musicEnabled()) && (
+          {(
             <button
               type="button"
               onClick={toggleMusic}
