@@ -145,13 +145,28 @@ async function fetchJson<T>(url: string, mensaje: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** Lista del catálogo para la navegación de la ficha. */
-export async function getSpeciesList(language: Language): Promise<FichaListItem[]> {
-  const body = await fetchJson<{ species: FichaListItem[] }>(
+const speciesListCache = new Map<Language, Promise<FichaListItem[]>>();
+
+/** Solo para los tests: olvida las listas ya descargadas. */
+export function clearSpeciesListCache(): void {
+  speciesListCache.clear();
+}
+
+/**
+ * Lista del catálogo para la navegación de la ficha. Pesa unos 500 KB y cada pantalla del modo
+ * aventura la pide, así que se descarga una sola vez por idioma y se reutiliza; si falla, se
+ * descarta para poder reintentarlo.
+ */
+export function getSpeciesList(language: Language): Promise<FichaListItem[]> {
+  const cached = speciesListCache.get(language);
+  if (cached) return cached;
+  const request = fetchJson<{ species: FichaListItem[] }>(
     `${API_URL}/species?lang=${encodeURIComponent(language)}`,
     'No se ha podido cargar el catálogo de especies',
-  );
-  return body.species ?? [];
+  ).then((body) => body.species ?? []);
+  speciesListCache.set(language, request);
+  request.catch(() => speciesListCache.delete(language));
+  return request;
 }
 
 /** Especies con periodos observados en un mes y región concretos. */
