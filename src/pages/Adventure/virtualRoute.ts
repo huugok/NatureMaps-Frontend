@@ -67,6 +67,7 @@ export const VIRTUAL_PHOTOS = [
   { file: 'planta4.jpg', scientificName: 'Adonis annua' },
   { file: 'planta5.jpg', scientificName: 'Ficus elastica' },
   { file: 'planta6.jpg', scientificName: 'Ficus elastica' },
+  { file: 'planta7.jpg', scientificName: 'Punica granatum' },
 ]
 
 const norm = (name: string) => name.toLowerCase().split(' ').slice(0, 2).join(' ')
