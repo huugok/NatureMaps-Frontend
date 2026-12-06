@@ -89,6 +89,28 @@ function audioContextClass(): AudioContextClass | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null
 }
 
+// Un único AudioContext para los efectos de sonido (recompensa, lanzar semilla, pasos). En el móvil un contexto
+// creado fuera de un toque (por ejemplo al llegar la respuesta del servidor) nace en pausa y no suena: este se
+// crea y se reanuda con el primer toque o tecla de la jugadora y se reutiliza después.
+let sharedCtx: AudioContext | null = null
+let unlockHooked = false
+
+function effectsContext(): AudioContext | null {
+  const Context = audioContextClass()
+  if (!Context) return null
+  if (!sharedCtx || sharedCtx.state === 'closed') sharedCtx = new Context()
+  if (sharedCtx.state === 'suspended') void sharedCtx.resume().catch(() => {})
+  return sharedCtx
+}
+
+function hookAudioUnlock() {
+  if (unlockHooked || typeof window === 'undefined') return
+  unlockHooked = true
+  const unlock = () => { effectsContext() }
+  for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(type, unlock, { passive: true })
+}
+hookAudioUnlock()
+
 export interface Player {
   stop: () => void
 }
@@ -207,9 +229,8 @@ export function subscribeBackgroundMusic(listener: () => void): () => void {
  * un destello agudo al final. Corto y sin bucle; suena aunque la música de fondo esté en pausa.
  */
 export function playRewardSound(volume = 0.16) {
-  const Context = audioContextClass()
-  if (!Context) return
-  const ctx = new Context()
+  const ctx = effectsContext()
+  if (!ctx) return
   const master = ctx.createGain()
   master.gain.value = volume
   master.connect(ctx.destination)
@@ -230,7 +251,6 @@ export function playRewardSound(volume = 0.16) {
     osc.start(start + at)
     osc.stop(start + at + length + 0.05)
   }
-  window.setTimeout(() => void ctx.close(), 1200)
 }
 
 /**
@@ -238,9 +258,8 @@ export function playRewardSound(volume = 0.16) {
  * Corto; suena aunque la música de fondo esté en pausa.
  */
 export function playThrowSound(volume = 0.18) {
-  const Context = audioContextClass()
-  if (!Context) return
-  const ctx = new Context()
+  const ctx = effectsContext()
+  if (!ctx) return
   const master = ctx.createGain()
   master.gain.value = volume
   master.connect(ctx.destination)
@@ -274,7 +293,6 @@ export function playThrowSound(volume = 0.18) {
     osc.start(start + at)
     osc.stop(start + at + 0.3)
   }
-  window.setTimeout(() => void ctx.close(), 900)
 }
 
 let leftFoot = true
@@ -283,9 +301,8 @@ let leftFoot = true
  * Se usa en los pasos de la ruta virtual y servirá igual para los pasos reales.
  */
 export function playStepSound(volume = 0.22) {
-  const Context = audioContextClass()
-  if (!Context) return
-  const ctx = new Context()
+  const ctx = effectsContext()
+  if (!ctx) return
   const master = ctx.createGain()
   master.gain.value = volume
   master.connect(ctx.destination)
@@ -315,5 +332,4 @@ export function playStepSound(volume = 0.22) {
   scuffGain.gain.exponentialRampToValueAtTime(0.001, start + length)
   scuff.connect(filter).connect(scuffGain).connect(master)
   scuff.start(start)
-  window.setTimeout(() => void ctx.close(), 400)
 }

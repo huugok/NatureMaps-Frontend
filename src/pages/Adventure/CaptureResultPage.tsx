@@ -1,9 +1,11 @@
 import { CheckCircle2, Info, Leaf, Sprout, ZapOff } from 'lucide-react'
+import { useEffect } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import type { CaptureResult } from '../../services/adventure'
 import { AdventureButton, AdventureShell } from './AdventureShell'
 import { EnergyChip } from './EnergyChip'
+import { playRewardSound } from './music'
 import { achievementName } from './names'
 
 export interface CaptureResultState {
@@ -23,6 +25,9 @@ export function CaptureResultPage() {
   const { t, lang } = useApp()
   const navigate = useNavigate()
   const data = useLocation().state as CaptureResultState | null
+  const registered = data?.result?.status === 'registrada'
+  // Planta nueva en la colección (con la cámara o con la caza de semillas): suena el premio al llegar aquí.
+  useEffect(() => { if (registered) playRewardSound() }, [registered])
   if (!data?.result) return <Navigate to="/aventura/juego" replace />
   const { result, name, photo } = data
   const Icon = ICONS[result.status]

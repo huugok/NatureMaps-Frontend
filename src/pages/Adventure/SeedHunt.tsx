@@ -15,7 +15,7 @@ import { RouteOverlay, nearestRoute, projectStops } from './RouteOverlay'
 import { STRIDE_METERS, VIRTUAL_ZONE_METERS, buildVirtualRoute, moveAlong, virtualPhotos } from './virtualRoute'
 import { useSteps } from './useSteps'
 import { FIELD_OF_VIEW, angleDelta, bearingBetween, offsetForDelta, useHeading } from './useHeading'
-import { playRewardSound, playStepSound, playThrowSound } from './music'
+import { playStepSound, playThrowSound } from './music'
 import type { CaptureResultState } from './CaptureResultPage'
 
 /** A partir de esta distancia a la planta aparece la zona brillante. */
@@ -212,7 +212,6 @@ export function SeedHunt() {
   const finish = (result: CaptureResult) => {
     const name = target ? displayName(info.get(target.speciesId), target.scientificName, lang) : ''
     const resultState: CaptureResultState = { result, name, photo: null, virtual: virtual ? '/aventura/caza?virtual=1' : undefined }
-    if (result.status === 'registrada') playRewardSound()
     navigate('/aventura/captura', { state: resultState, replace: true })
   }
 
