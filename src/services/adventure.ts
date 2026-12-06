@@ -68,6 +68,8 @@ export interface Seeds {
   /** Ya ha ganado algún sobre: la caza con semillas está disponible. */
   unlocked: boolean
   packs: number
+  /** De los sobres sin abrir, cuántos son bolsitas de 3 semillas (el resto, sobres de 5). */
+  bags?: number
   seeds: number
   perHunt: number
 }

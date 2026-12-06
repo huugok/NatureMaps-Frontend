@@ -11,7 +11,7 @@ import { AdventureCatalog } from './AdventureCatalog'
 import { AdventureRoutes } from './AdventureRoutes'
 import { CaptureResultPage } from './CaptureResultPage'
 import { clearAdventureStateCache } from './adventureState'
-import { backgroundMusic, stopBackgroundMusic } from './music'
+import { backgroundMusic, startBackgroundMusic, stopBackgroundMusic } from './music'
 
 function makeState(overrides: Partial<AdventureState> = {}): AdventureState {
   return {
@@ -256,6 +256,22 @@ describe('modo aventura', () => {
     expect(screen.getByRole('button', { name: 'Poner la música' })).toHaveAttribute('aria-pressed', 'false')
     expect(backgroundMusic()).toBeNull()
     expect(localStorage.getItem('naturemaps:adv-music')).toBe('off')
+  })
+
+  it('la música de la entrada sigue sonando en el inicio, avisa y se puede parar', async () => {
+    const state = makeState()
+    state.profile = { ...state.profile!, guideSeen: true }
+    stubBackend({
+      'GET /aventura/estado': () => state,
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state }),
+    })
+    startBackgroundMusic('intro')
+    renderAt('/aventura/juego')
+    expect(await screen.findByText(/La música sigue sonando/)).toBeInTheDocument()
+    expect(backgroundMusic()).toBe('intro')
+    fireEvent.click(screen.getByRole('button', { name: 'Silenciar la música' }))
+    expect(backgroundMusic()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Poner la música' })).toBeInTheDocument()
   })
 
   it('Logros se pinta al momento con el estado de la pantalla anterior', async () => {

@@ -1,12 +1,11 @@
 import { Sparkles, Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { AuthLogo } from '../Auth/AuthLayout'
 import { AdventureButton, AdventureShell } from './AdventureShell'
 import { markIntroSeen, useAdventureState } from './adventureState'
-import { playMelody } from './music'
-import type { Player } from './music'
+import { backgroundMusic, setMusicEnabled, startBackgroundMusic, stopBackgroundMusic } from './music'
 
 /**
  * Entrada al modo aventura (pantalla 1 del diseño): halo rápido, música opcional y el
@@ -16,23 +15,22 @@ export function AdventureIntro() {
   const { t } = useApp()
   const navigate = useNavigate()
   const { state } = useAdventureState()
-  const [music, setMusic] = useState(false)
-  const player = useRef<Player | null>(null)
+  const [music, setMusic] = useState(() => backgroundMusic() === 'intro')
 
-  useEffect(() => () => player.current?.stop(), [])
-
+  // La música es la de fondo del modo (un único reproductor compartido): al entrar al juego no se corta,
+  // sigue sonando y se puede parar desde el botón de música del inicio.
   const toggleMusic = () => {
     if (music) {
-      player.current?.stop()
-      player.current = null
+      setMusicEnabled(false)
+      stopBackgroundMusic()
     } else {
-      player.current = playMelody('intro', { loop: true })
+      setMusicEnabled(true)
+      startBackgroundMusic('intro')
     }
     setMusic(!music)
   }
 
   const start = () => {
-    player.current?.stop()
     markIntroSeen()
     navigate(state?.profile ? '/aventura/juego' : '/aventura/datos')
   }

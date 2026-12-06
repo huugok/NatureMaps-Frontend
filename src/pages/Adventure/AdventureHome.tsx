@@ -132,17 +132,21 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
   }
 
   const melody = profile.applied.melody
-  const playing = useSyncExternalStore(subscribeBackgroundMusic, backgroundMusic) === melody && melody !== null
-  // La melodía aplicada suena en bucle mientras se está en el modo (salvo que la hayan pausado).
+  const track = useSyncExternalStore(subscribeBackgroundMusic, backgroundMusic)
+  const playing = track !== null
+  // Si venía sonando la música de la entrada, sigue sonando en el inicio y se avisa de cómo pararla.
+  const [introHint, setIntroHint] = useState(() => backgroundMusic() === 'intro')
+  // La melodía aplicada suena en bucle mientras se está en el modo (salvo que la hayan pausado); sin melodía
+  // aplicada sigue la música de la entrada si estaba sonando.
   useEffect(() => {
     if (melody && musicEnabled()) startBackgroundMusic(melody)
-    else if (!melody) stopBackgroundMusic()
+    else if (!melody && backgroundMusic() !== 'intro') stopBackgroundMusic()
   }, [melody])
   const toggleMusic = () => {
-    if (!melody) return
+    setIntroHint(false)
     setMusicEnabled(!playing)
     if (playing) stopBackgroundMusic()
-    else startBackgroundMusic(melody)
+    else startBackgroundMusic(melody ?? 'intro')
   }
 
   const inUse = (reward: Reward) => profile.applied[reward.type] === reward.id
@@ -154,7 +158,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       background={profile.applied.background}
       actions={
         <div className="flex gap-2">
-          {profile.applied.melody && (
+          {(profile.applied.melody || playing || !musicEnabled()) && (
             <button
               type="button"
               onClick={toggleMusic}
@@ -175,6 +179,13 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       }
     >
       {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
+      {introHint && playing && (
+        <p role="status" className="adv-glass flex items-center gap-2 rounded-control px-4 py-2 text-small font-bold">
+          <Music size={18} aria-hidden="true" className="shrink-0" />
+          <span className="flex-1">{t('adv.intro.musicKeeps')}</span>
+          <button type="button" onClick={() => setIntroHint(false)} className="rounded-full px-2 underline">{t('adv.intro.musicHintOk')}</button>
+        </p>
+      )}
 
       {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
       {state.capturesEnabled && state.seeds && guide === null && <SeedPacks seeds={state.seeds} onChange={onChange} />}

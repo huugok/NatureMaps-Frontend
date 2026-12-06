@@ -36,7 +36,7 @@ export function SeedPacks({ seeds, onChange }: { seeds: Seeds; onChange: (s: Adv
           <p className="font-bold">{t('adv.seeds.count', { n: seeds.seeds })}</p>
           <p className="text-small opacity-90">
             {seeds.packs > 0
-              ? (seeds.packs === 1 ? t('adv.seeds.packs.one') : t('adv.seeds.packs', { n: seeds.packs }))
+              ? packsText(seeds, t)
               : seeds.seeds >= seeds.perHunt ? t('adv.seeds.hunt', { n: seeds.perHunt }) : t('adv.seeds.empty')}
           </p>
         </div>
@@ -71,6 +71,15 @@ export function SeedPacks({ seeds, onChange }: { seeds: Seeds; onChange: (s: Adv
       {opening && <PackOpening onDone={(state) => { if (state) onChange(state); setOpening(false) }} />}
     </>
   )
+}
+
+/** «2 bolsitas de 3 y 1 sobre de 5 sin abrir»; sin bolsitas, el texto de siempre. */
+function packsText(seeds: Seeds, t: ReturnType<typeof useApp>['t']): string {
+  const bags = Math.min(seeds.bags ?? 0, seeds.packs)
+  if (bags === 0) return seeds.packs === 1 ? t('adv.seeds.packs.one') : t('adv.seeds.packs', { n: seeds.packs })
+  const packs = seeds.packs - bags
+  const bagsText = bags === 1 ? t('adv.seeds.bags.one') : t('adv.seeds.bags', { n: bags })
+  return packs === 0 ? bagsText : `${bagsText} · ${packs === 1 ? t('adv.seeds.packs5.one') : t('adv.seeds.packs5', { n: packs })}`
 }
 
 const SEED_ANGLES = [-70, -35, 0, 35, 70, -52, 52, 18]
