@@ -356,6 +356,29 @@ describe('modo aventura', () => {
     expect(screen.getByRole('listitem', { name: '2 · Sin cazar' })).toBeInTheDocument()
   })
 
+  it('con semillas se compra una pista de una planta sin cazar y se cobra', async () => {
+    const withSeeds = makeState({ seeds: { unlocked: true, packs: 0, seeds: 6, perHunt: 5 } })
+    const calls = stubBackend({
+      'GET /aventura/estado': () => withSeeds,
+      'GET /aventura/catalogo': () => ({
+        species: [{ speciesId: 2, scientificName: 'Melia azedarach', locations: 800, captured: false, capturedAt: null }],
+        captured: 0, total: 120, energy: { left: 5, max: 5 },
+      }),
+      'GET /species': () => ({ species: [] }),
+      'POST /aventura/pistas': () => ({
+        hint: { level: 'zona', speciesId: 2, cost: 2, zone: { latitude: 39.47, longitude: -0.376, radiusMeters: 250 } },
+        state: { ...withSeeds, seeds: { unlocked: true, packs: 0, seeds: 4, perHunt: 5 } },
+      }),
+    })
+    renderAt('/aventura/coleccion')
+    fireEvent.click(await screen.findByRole('button', { name: 'Planta 1: pulsa para una pista' }))
+    expect(screen.getByRole('button', { name: 'Ubicación exacta (4)' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Zona aproximada (2)' }))
+    expect(await screen.findByText(/Búscala en esta zona \(unos 250 m/)).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/aventura/pistas')?.body).toEqual({ speciesId: 2, level: 'zona' })
+    expect(screen.getByRole('link', { name: 'Ver en el mapa' })).toHaveAttribute('href', expect.stringContaining('openstreetmap.org'))
+  })
+
   it('una planta fuera del catálogo no suma y ofrece hacer otra foto', async () => {
     stubBackend({})
     const result = { status: 'fuera-del-catalogo', speciesId: null, xp: 0, newAchievements: [], energy: { left: 5, max: 5 }, state: makeState() }

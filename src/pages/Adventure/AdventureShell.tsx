@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { BACKGROUND_STYLES } from './names'
+import { SeedCounter } from './SeedCounter'
 
 export interface AdventureShellProps {
   title?: string
@@ -52,6 +53,7 @@ export function AdventureShell({ title, background, back, actions, children }: A
   const withNav = pathname !== '/aventura' && pathname !== '/aventura/datos'
   return (
     <AdventureBackground background={background}>
+      <SeedCounter />
       <div className="relative flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
         {(title || back || actions) && (
           <header className="flex items-center gap-3 px-4 pt-[calc(20px+var(--app-top-inset))] pb-3">
@@ -65,7 +67,7 @@ export function AdventureShell({ title, background, back, actions, children }: A
                 <ArrowLeft size={20} aria-hidden="true" />
               </button>
             )}
-            {title && <h1 className="min-w-0 flex-1 font-display text-title font-light text-balance text-[#0B4F52]">{title}</h1>}
+            {title && <h1 className="min-w-0 flex-1 pr-20 font-display text-title font-light text-balance text-[#0B4F52]">{title}</h1>}
             {actions}
           </header>
         )}

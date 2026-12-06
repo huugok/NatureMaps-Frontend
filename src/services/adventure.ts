@@ -233,3 +233,21 @@ export type AdventureTestAction = 'ruta' | 'ruta-rapida' | 'ruta-madrugada' | 'c
 export function runAdventureTest(action: AdventureTestAction): Promise<EventResult> {
   return call<EventResult>('POST', '/pruebas', { action })
 }
+
+export type HintLevel = 'direccion' | 'zona' | 'exacta'
+/** Semillas que cuesta cada pista (las mismas que cobra el backend). */
+export const HINT_COST: Record<HintLevel, number> = { direccion: 1, zona: 2, exacta: 4 }
+
+export interface Hint {
+  level: HintLevel
+  speciesId: number
+  cost: number
+  bearing?: number
+  distanceMeters?: number
+  zone?: { latitude: number; longitude: number; radiusMeters: number }
+  exact?: { latitude: number; longitude: number }
+}
+
+/** Gasta semillas en una pista sobre una planta sin cazar del catálogo. La dirección necesita dónde estás. */
+export const buyHint = (speciesId: number, level: HintLevel, here?: { latitude: number; longitude: number }) =>
+  call<{ hint: Hint; state: AdventureState }>('POST', '/pistas', { speciesId, level, ...here })

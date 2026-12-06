@@ -27,8 +27,27 @@ function cachedState(): AdventureState | null {
   return cached && cached.session === sessionKey() ? cached.state : null
 }
 
+const listeners = new Set<() => void>()
+
 function remember(state: AdventureState | null) {
   cached = state ? { session: sessionKey(), state } : null
+  listeners.forEach((listener) => listener())
+}
+
+/** Para useSyncExternalStore: avisa cuando cambia el estado compartido (p. ej. al abrir un sobre). */
+export function subscribeAdventureState(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** Último estado compartido, o null si aún no ha llegado (el contador de semillas lo lee desde cualquier pantalla). */
+export function currentAdventureState(): AdventureState | null {
+  return cachedState()
+}
+
+/** Reemplaza el estado compartido tras una acción que no pasa por una pantalla con el hook (p. ej. comprar una pista). */
+export function replaceAdventureState(state: AdventureState) {
+  remember(state)
 }
 
 /** Solo para los tests: olvida el estado compartido entre pantallas. */
@@ -55,6 +74,8 @@ export function useAdventureState() {
     }), [setState])
 
   useEffect(() => { void load() }, [load])
+  // Si otra pantalla (o el contador de semillas) cambia el estado compartido, esta se pone al día.
+  useEffect(() => subscribeAdventureState(() => setLocal(cachedState())), [])
 
   const reload = useCallback(() => { setError(null); void load() }, [load])
 
