@@ -91,6 +91,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     res = await fetch(`${API_URL}/aventura${path}`, {
       method,
       credentials: 'include',
+      signal: AbortSignal.timeout(30_000),
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })

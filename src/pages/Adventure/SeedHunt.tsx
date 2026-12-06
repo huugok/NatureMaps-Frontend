@@ -10,6 +10,7 @@ import { identifyPlant } from '../../services/identify'
 import { useAdventureState } from './adventureState'
 import { displayName, useSpeciesInfo } from './catalogNames'
 import { directionBetween } from './nudges'
+import { FIELD_OF_VIEW, angleDelta, bearingBetween, offsetForDelta, useHeading } from './useHeading'
 import { playRewardSound } from './music'
 import type { CaptureResultState } from './CaptureResultPage'
 
@@ -84,6 +85,7 @@ export function SeedHunt() {
   const info = useSpeciesInfo(lang)
   const position = usePosition()
   const camera = useCamera()
+  const compass = useHeading()
   const [target, setTarget] = useState<NearbyTarget | null>(null)
   const [searched, setSearched] = useState(false)
   const lastQuery = useRef<Position | null>(null)
@@ -123,7 +125,7 @@ export function SeedHunt() {
   }, [phase, thrown, perHunt])
 
   const throwSeed = () => {
-    if (phase !== 'zone' || thrown >= perHunt) return
+    if (phase !== 'zone' || thrown >= perHunt || !inView) return
     setFlying((n) => n + 1)
     setThrown((n) => n + 1)
   }
@@ -180,6 +182,12 @@ export function SeedHunt() {
   if (error === 401) return <Navigate to="/bienvenida" replace />
   if (state && !state.profile) return <Navigate to="/aventura/datos" replace />
 
+  // Con brújula la zona se queda anclada donde está la planta: se mueve al girar el móvil y,
+  // si queda fuera de la vista, una flecha indica hacia qué lado girar. Sin sensor (ordenador) queda fija.
+  const delta = compass.heading !== null && position && target ? angleDelta(bearingBetween(position, target), compass.heading) : null
+  const inView = delta === null || Math.abs(delta) <= FIELD_OF_VIEW / 2
+  const offsetX = delta === null ? 0 : offsetForDelta(delta, typeof window === 'undefined' ? 390 : window.innerWidth)
+
   const name = target ? displayName(info.get(target.speciesId), target.scientificName, lang) : ''
   const direction = position && target ? directionBetween({ lat: position.latitude, lon: position.longitude }, { lat: target.latitude, lon: target.longitude }) : null
 
@@ -203,12 +211,15 @@ export function SeedHunt() {
           role="group"
           aria-label={t('adv.hunt.zone')}
         >
-          <Zone thrown={thrown} perHunt={perHunt} flying={flying} />
+          <Zone thrown={thrown} perHunt={perHunt} flying={flying} offsetX={offsetX} hidden={!inView} />
+          {!inView && delta !== null && (
+            <p role="status" className="absolute inset-x-0 top-[45%] px-6 text-center font-bold text-pretty">{delta > 0 ? '→ ' : '← '}{t('adv.hunt.turn')}</p>
+          )}
         </div>
       )}
       {phase === 'photo' && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <Zone thrown={perHunt} perHunt={perHunt} flying={0} faded={faded} />
+          <Zone thrown={perHunt} perHunt={perHunt} flying={0} faded={faded} offsetX={offsetX} hidden={!inView} />
         </div>
       )}
 
@@ -232,6 +243,9 @@ export function SeedHunt() {
           <>
             <p className="font-bold text-pretty" aria-live="polite">{thrown < perHunt ? t('adv.hunt.zone') : t('adv.hunt.growing')}</p>
             <p className="text-small opacity-90">{t('adv.hunt.seedsLeft', { n: thrown, max: perHunt })}</p>
+            {compass.needsPermission && (
+              <button type="button" onClick={() => void compass.request()} className="rounded-full border-2 border-white/80 px-4 py-1.5 text-caption font-bold active:scale-95">{t('adv.hunt.compass')}</button>
+            )}
             <button type="button" onClick={throwSeed} disabled={thrown >= perHunt} className="rounded-full bg-[#29A5AA] px-6 py-3 font-bold disabled:opacity-50 active:scale-95">
               <Sprout size={18} aria-hidden="true" className="mr-1.5 inline" />{t('adv.hunt.throw')}
             </button>
@@ -277,10 +291,10 @@ export function SeedHunt() {
 const STAGE_NAMES = ['', 'semilla', 'brote', 'tallo', 'hojas', 'flor']
 
 /** Zona brillante en el suelo con la planta pintada que va creciendo con cada semilla lanzada. */
-function Zone({ thrown, perHunt, flying, faded = false }: { thrown: number; perHunt: number; flying: number; faded?: boolean }) {
+function Zone({ thrown, perHunt, flying, faded = false, offsetX = 0, hidden = false }: { thrown: number; perHunt: number; flying: number; faded?: boolean; offsetX?: number; hidden?: boolean }) {
   const stage = Math.min(5, Math.round((thrown / perHunt) * 5))
   return (
-    <div className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2" style={{ opacity: faded ? 0 : 1, transition: 'opacity 1.6s ease-out' }}>
+    <div className="absolute left-1/2 top-[52%]" style={{ opacity: faded || hidden ? 0 : 1, transform: `translate(calc(-50% + ${offsetX}px), -50%)`, transition: 'opacity 1.6s ease-out, transform 0.15s linear' }}>
       <div className="relative grid size-64 place-items-center">
         <span aria-hidden="true" className="adv-zone absolute inset-0 rounded-full" />
         <svg viewBox="0 0 120 140" width="170" height="200" role="img" aria-label={STAGE_NAMES[stage]} className="relative overflow-visible">
