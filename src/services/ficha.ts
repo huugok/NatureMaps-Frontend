@@ -6,6 +6,7 @@ import type { PlantPin } from '../types/plant';
 import type { FichaEspecie, FichaFuente } from '../pages/FichaPlanta/types';
 import { normalizarNombreCientifico } from '../utils/speciesName';
 import { savedSpecies } from './offlineRouteRead';
+import { API_URL } from './api';
 
 // Servicio de la ficha de planta (RF3, UT F06): conecta la pantalla con la API
 // del backend (NatureMaps-Backend) en lugar de leer datos de ejemplo de
@@ -15,7 +16,6 @@ import { savedSpecies } from './offlineRouteRead';
 
 // URL del backend. Se puede ajustar con VITE_API_URL en .env; por defecto
 // apunta a localhost, como la API en desarrollo.
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
 /** Fuente declarada de un texto o de la ficha (RNF6: trazabilidad), tal y
  * como llega de la API: sin icono, que es decisión de presentación. */
