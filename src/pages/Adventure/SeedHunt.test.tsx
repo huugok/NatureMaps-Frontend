@@ -61,7 +61,7 @@ async function throwAllSeeds() {
 }
 
 describe('caza con semillas', () => {
-  beforeEach(() => { localStorage.clear(); clearAdventureStateCache(); stopBackgroundMusic(); stubGeolocation() })
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); clearAdventureStateCache(); stopBackgroundMusic(); stubGeolocation() })
   afterEach(() => { vi.unstubAllGlobals() })
 
   it('sin semillas suficientes avisa y no deja cazar', async () => {
@@ -202,6 +202,18 @@ describe('caza con semillas', () => {
       }
       expect(await screen.findByRole('button', { name: 'Lanzar semilla' })).toBeInTheDocument()
       vi.restoreAllMocks()
+    })
+
+    it('tras una captura se sigue la ruta con las paradas que quedan', async () => {
+      sessionStorage.setItem('naturemaps:virtual-route', JSON.stringify({ idx: 0, heading: 0 }))
+      const first = routes.routes[0]
+      const progressed = { routes: [{ ...first, stops: first.stops.map((st, i) => ({ ...st, captured: i === 0 })) }, routes.routes[1]] }
+      stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => progressed, 'GET /species': () => catalog })
+      renderVirtual()
+      // Sin elegir ruta: arranca sola con la siguiente planta sin cazar (la 542).
+      expect(await screen.findByRole('button', { name: 'Dar un paso' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ruta virtual 1' })).not.toBeInTheDocument()
+      sessionStorage.clear()
     })
   })
 })

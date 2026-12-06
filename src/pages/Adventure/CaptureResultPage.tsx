@@ -12,6 +12,8 @@ export interface CaptureResultState {
   name: string
   /** Foto que hizo el jugador. */
   photo: string | null
+  /** Viene de la ruta virtual: el botón principal sigue con la misma ruta. */
+  virtual?: boolean
 }
 
 const ICONS = { registrada: CheckCircle2, 'ya-registrada': Leaf, 'fuera-del-catalogo': Info, 'sin-energia': ZapOff, 'sin-semillas': Sprout, 'no-coincide': Info }
@@ -52,7 +54,7 @@ export function CaptureResultPage() {
           </>
         ) : (
           <>
-            <AdventureButton onClick={() => navigate('/escanear')}>{result.status === 'fuera-del-catalogo' ? t('adv.capture.again') : t('adv.capture.keep')}</AdventureButton>
+            <AdventureButton onClick={() => navigate(data.virtual ? '/aventura/caza?virtual=1' : '/escanear')}>{data.virtual ? t('adv.virtual.continue') : result.status === 'fuera-del-catalogo' ? t('adv.capture.again') : t('adv.capture.keep')}</AdventureButton>
             <AdventureButton variant="glass" onClick={() => navigate('/aventura/coleccion')}>{t('adv.capture.catalog')}</AdventureButton>
           </>
         )}

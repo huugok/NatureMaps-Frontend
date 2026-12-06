@@ -173,3 +173,47 @@ export function playRewardSound(volume = 0.16) {
   }
   window.setTimeout(() => void ctx.close(), 1200)
 }
+
+/**
+ * Sonido al lanzar una semilla: un «fiu» (ruido filtrado que sube de tono) y, al caer, un «plin» brillante.
+ * Corto; suena aunque la música de fondo esté en pausa.
+ */
+export function playThrowSound(volume = 0.18) {
+  const Context = audioContextClass()
+  if (!Context) return
+  const ctx = new Context()
+  const master = ctx.createGain()
+  master.gain.value = volume
+  master.connect(ctx.destination)
+  const start = ctx.currentTime + 0.01
+  const length = 0.32
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * length), ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const noise = ctx.createBufferSource()
+  noise.buffer = buffer
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'bandpass'
+  filter.Q.value = 3
+  filter.frequency.setValueAtTime(500, start)
+  filter.frequency.exponentialRampToValueAtTime(2800, start + length)
+  const whoosh = ctx.createGain()
+  whoosh.gain.setValueAtTime(0.001, start)
+  whoosh.gain.linearRampToValueAtTime(0.9, start + 0.12)
+  whoosh.gain.exponentialRampToValueAtTime(0.001, start + length)
+  noise.connect(filter).connect(whoosh).connect(master)
+  noise.start(start)
+  for (const [semitone, at] of [[19, 0.3], [26, 0.36]] as const) {
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.value = 440 * 2 ** (semitone / 12)
+    gain.gain.setValueAtTime(0, start + at)
+    gain.gain.linearRampToValueAtTime(0.6, start + at + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.001, start + at + 0.25)
+    osc.connect(gain).connect(master)
+    osc.start(start + at)
+    osc.stop(start + at + 0.3)
+  }
+  window.setTimeout(() => void ctx.close(), 900)
+}

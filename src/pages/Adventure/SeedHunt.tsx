@@ -15,7 +15,7 @@ import { RouteOverlay, nearestRoute, projectStops } from './RouteOverlay'
 import { STRIDE_METERS, VIRTUAL_ZONE_METERS, buildVirtualRoute, moveAlong, virtualPhotos } from './virtualRoute'
 import { useSteps } from './useSteps'
 import { FIELD_OF_VIEW, angleDelta, bearingBetween, offsetForDelta, useHeading } from './useHeading'
-import { playRewardSound } from './music'
+import { playRewardSound, playThrowSound } from './music'
 import type { CaptureResultState } from './CaptureResultPage'
 
 /** A partir de esta distancia a la planta aparece la zona brillante. */
@@ -23,6 +23,7 @@ const ZONE_METERS = 20
 /** Se vuelve a buscar la planta cercana cuando la persona se ha movido más de esto. */
 const REFRESH_METERS = 25
 /** Punto de partida de la ruta virtual (da igual dónde: solo cuentan los pasos). */
+const VIRTUAL_PROGRESS_KEY = 'naturemaps:virtual-route'
 const VIRTUAL_ORIGIN = { latitude: 39.4699, longitude: -0.3763 }
 
 function meters(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
@@ -126,13 +127,26 @@ export function SeedHunt() {
     getSpeciesList(lang).then((list) => { if (!cancelled) setPhotos(virtualPhotos(list)) }).catch(() => {})
     return () => { cancelled = true }
   }, [virtual, lang])
-  const startVirtual = (idx: number) => {
-    const remaining = (routes[idx]?.stops ?? []).filter((stop) => !stop.captured).slice(0, 3)
-    startHeading.current = compass.heading ?? 0
+  const startVirtual = (idx: number, savedHeading?: number) => {
+    const remaining = (routes[idx]?.stops ?? []).filter((stop) => !stop.captured)
+    startHeading.current = savedHeading ?? compass.heading ?? 0
+    try {
+      if (remaining.length) sessionStorage.setItem(VIRTUAL_PROGRESS_KEY, JSON.stringify({ idx, heading: startHeading.current }))
+      else sessionStorage.removeItem(VIRTUAL_PROGRESS_KEY)
+    } catch { /* sin almacenamiento: hay que elegir la ruta otra vez */ }
     setVirtualPos(VIRTUAL_ORIGIN)
     setVirtualRoute(remaining.length ? buildVirtualRoute(`virtual-${idx + 1}`, VIRTUAL_ORIGIN, startHeading.current, remaining, idx === 0 ? 1 : -1) : null)
     setVirtualIdx(idx)
   }
+  // Al volver de una captura se sigue con la misma ruta: la siguiente parada sin cazar.
+  useEffect(() => {
+    if (!virtual || virtualIdx !== null || routes.length === 0) return
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(VIRTUAL_PROGRESS_KEY) ?? 'null') as { idx: number; heading: number } | null
+      if (saved && routes[saved.idx]) startVirtual(saved.idx, saved.heading)
+    } catch { /* nada guardado */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [virtual, virtualIdx, routes])
   const virtualStop = virtualRoute?.stops[0] ?? null
   const target: NearbyTarget | null = virtual
     ? (virtualStop && virtualStop.latitude !== null && virtualStop.longitude !== null && position
@@ -175,6 +189,7 @@ export function SeedHunt() {
 
   const throwSeed = () => {
     if (phase !== 'zone' || thrown >= perHunt || !inView) return
+    playThrowSound()
     setFlying((n) => n + 1)
     setThrown((n) => n + 1)
   }
@@ -188,7 +203,7 @@ export function SeedHunt() {
 
   const finish = (result: CaptureResult) => {
     const name = target ? displayName(info.get(target.speciesId), target.scientificName, lang) : ''
-    const resultState: CaptureResultState = { result, name, photo: null }
+    const resultState: CaptureResultState = { result, name, photo: null, virtual }
     if (result.status === 'registrada') playRewardSound()
     navigate('/aventura/captura', { state: resultState, replace: true })
   }
@@ -277,7 +292,8 @@ export function SeedHunt() {
       )}
       {phase === 'photo' && virtual && target && (
         <div className="pointer-events-none absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2" style={{ transform: `translate(calc(-50% + ${offsetX}px), -50%)` }}>
-          <img src={photos.get(target.speciesId) ?? '/ar-plantas/planta5.jpg'} alt={name} className="size-64 rounded-full border-4 border-[#CFFF9E] object-cover shadow-[0_0_40px_10px_rgba(156,255,107,0.6)]" />
+          <span aria-hidden="true" className="adv-ground absolute left-1/2 top-[88%] ml-[-8rem] h-24 w-64 rounded-[50%]" />
+          <img src={photos.get(target.speciesId) ?? '/ar-plantas/planta5.jpg'} alt={name} className="relative size-64 rounded-full border-4 border-[#CFFF9E] object-cover shadow-[0_0_40px_10px_rgba(156,255,107,0.6)]" />
         </div>
       )}
       {phase === 'photo' && (
@@ -401,6 +417,7 @@ function Zone({ thrown, perHunt, flying, faded = false, offsetX = 0, hidden = fa
     <div className="absolute left-1/2 top-[52%]" style={{ opacity: faded || hidden ? 0 : 1, transform: `translate(calc(-50% + ${offsetX}px), -50%)`, transition: 'opacity 1.6s ease-out, transform 0.15s linear' }}>
       <div className="relative grid size-64 place-items-center">
         <span aria-hidden="true" className="adv-zone absolute inset-0 rounded-full" />
+        <span aria-hidden="true" className="adv-ground absolute left-1/2 top-[68%] ml-[-7.5rem] h-24 w-60 rounded-[50%]" />
         <svg viewBox="0 0 120 140" width="170" height="200" role="img" aria-label={STAGE_NAMES[stage]} className="relative overflow-visible">
           <ellipse cx="60" cy="124" rx="34" ry="9" fill="#6B4423" opacity="0.85" />
           {stage >= 1 && <ellipse cx="60" cy="121" rx="5" ry="3" fill="#8B5A2B" />}
@@ -422,7 +439,8 @@ function Zone({ thrown, perHunt, flying, faded = false, offsetX = 0, hidden = fa
             </g>
           )}
         </svg>
-        {flying > 0 && <span key={flying} aria-hidden="true" className="adv-throw absolute left-1/2 size-3 rounded-full bg-[#8B5A2B] shadow" />}
+        {flying > 0 && <span key={flying} aria-hidden="true" className="adv-throw adv-seed-glow absolute left-1/2 size-4 rounded-full" />}
+        {flying > 0 && <span key={`land-${flying}`} aria-hidden="true" className="adv-landing absolute left-1/2 top-[66%] size-16 rounded-full" />}
       </div>
     </div>
   )
