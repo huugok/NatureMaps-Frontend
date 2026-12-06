@@ -20,6 +20,63 @@ const MELODIES: Record<string, { tempo: number; wave: OscillatorType; notes: Not
   },
 }
 
+/** Melodías que en realidad son un ambiente de pájaros cantando, no una tonada. */
+const BIRDSONG = new Set(['amanecer-con-pajaros'])
+const BIRDSONG_SECONDS = 10
+
+/** Un trino: tono que sube o baja de f0 a f1 Hz (con un poco de variación para que no suene a máquina). */
+function chirp(ctx: AudioContext, out: AudioNode, time: number, f0: number, f1: number, duration: number, level = 0.9, vibrato = 0) {
+  const jitter = 1 + (Math.random() - 0.5) * 0.06
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(f0 * jitter, time)
+  osc.frequency.exponentialRampToValueAtTime(f1 * jitter, time + duration)
+  if (vibrato > 0) {
+    const lfo = ctx.createOscillator()
+    const depth = ctx.createGain()
+    lfo.frequency.value = 26
+    depth.gain.value = vibrato
+    lfo.connect(depth).connect(osc.frequency)
+    lfo.start(time)
+    lfo.stop(time + duration + 0.02)
+  }
+  gain.gain.setValueAtTime(0, time)
+  gain.gain.linearRampToValueAtTime(level, time + Math.min(0.012, duration / 3))
+  gain.gain.exponentialRampToValueAtTime(0.001, time + duration)
+  osc.connect(gain).connect(out)
+  osc.start(time)
+  osc.stop(time + duration + 0.03)
+}
+
+/** Amanecer: un trino rápido, un silbido, un gorjeo y un cuco lejano, cada uno de un pájaro distinto. */
+function scheduleBirdsong(ctx: AudioContext, out: AudioNode, start: number) {
+  const trill = (t: number, n: number, base: number) => {
+    for (let i = 0; i < n; i += 1) chirp(ctx, out, start + t + i * 0.095, base, base * 1.5, 0.07, 0.8)
+  }
+  const whistle = (t: number) => {
+    chirp(ctx, out, start + t, 2700, 3600, 0.24, 0.9, 40)
+    chirp(ctx, out, start + t + 0.34, 3700, 2400, 0.3, 0.9, 40)
+  }
+  const twitter = (t: number) => {
+    for (let i = 0; i < 5; i += 1) {
+      chirp(ctx, out, start + t + i * 0.13, 4200, 5300, 0.055, 0.7)
+      chirp(ctx, out, start + t + i * 0.13 + 0.06, 5300, 3800, 0.055, 0.7)
+    }
+  }
+  const cuckoo = (t: number) => {
+    chirp(ctx, out, start + t, 760, 640, 0.2, 0.7)
+    chirp(ctx, out, start + t + 0.32, 640, 520, 0.28, 0.7)
+  }
+  trill(0.3, 6, 3200)
+  whistle(1.7)
+  twitter(3.5)
+  trill(5.2, 8, 3600)
+  cuckoo(6.7)
+  whistle(8.1)
+  twitter(8.9)
+}
+
 export function hasMelody(id: string): boolean {
   return id in MELODIES
 }
@@ -51,16 +108,18 @@ export function playMelody(id: string, { loop = false, volume = 0.12 } = {}): Pl
     window.addEventListener('pointerdown', resume, { once: true })
   }
   const master = ctx.createGain()
-  master.gain.value = volume
+  master.gain.value = BIRDSONG.has(id) ? volume * 1.6 : volume
   master.connect(ctx.destination)
   const beat = 60 / melody.tempo
-  const length = melody.notes.reduce((sum, [, beats]) => sum + beats, 0) * beat
+  const birds = BIRDSONG.has(id)
+  const length = birds ? BIRDSONG_SECONDS : melody.notes.reduce((sum, [, beats]) => sum + beats, 0) * beat
   let stopped = false
   let timer: number | undefined
 
   const schedule = (start: number) => {
+    if (birds) scheduleBirdsong(ctx, master, start)
     let time = start
-    for (const [semitone, beats] of melody.notes) {
+    for (const [semitone, beats] of birds ? [] : melody.notes) {
       const duration = beats * beat
       if (semitone !== null) {
         const osc = ctx.createOscillator()
