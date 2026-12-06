@@ -15,7 +15,7 @@ import { RouteOverlay, nearestRoute, projectStops } from './RouteOverlay'
 import { STRIDE_METERS, VIRTUAL_ZONE_METERS, buildVirtualRoute, moveAlong, virtualPhotos } from './virtualRoute'
 import { useSteps } from './useSteps'
 import { FIELD_OF_VIEW, angleDelta, bearingBetween, offsetForDelta, useHeading } from './useHeading'
-import { playRewardSound, playThrowSound } from './music'
+import { playRewardSound, playStepSound, playThrowSound } from './music'
 import type { CaptureResultState } from './CaptureResultPage'
 
 /** A partir de esta distancia a la planta aparece la zona brillante. */
@@ -119,6 +119,7 @@ export function SeedHunt() {
   // Ruta virtual: cada paso (acelerómetro o botón) avanza media zancada hacia donde mira el móvil.
   useEffect(() => { headingRef.current = compass.heading }, [compass.heading])
   const stepForward = useCallback(() => {
+    playStepSound()
     setVirtualPos((p) => moveAlong({ latitude: p.latitude, longitude: p.longitude }, headingRef.current ?? startHeading.current, STRIDE_METERS))
   }, [])
   const steps = useSteps(virtual && virtualIdx !== null && phase === 'search', stepForward)

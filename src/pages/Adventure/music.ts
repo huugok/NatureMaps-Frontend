@@ -217,3 +217,44 @@ export function playThrowSound(volume = 0.18) {
   }
   window.setTimeout(() => void ctx.close(), 900)
 }
+
+let leftFoot = true
+/**
+ * Pisada suave: un golpe grave seco y un roce corto de ruido; alterna un poco el tono entre pie izquierdo y derecho.
+ * Se usa en los pasos de la ruta virtual y servirá igual para los pasos reales.
+ */
+export function playStepSound(volume = 0.22) {
+  const Context = audioContextClass()
+  if (!Context) return
+  const ctx = new Context()
+  const master = ctx.createGain()
+  master.gain.value = volume
+  master.connect(ctx.destination)
+  const start = ctx.currentTime + 0.005
+  leftFoot = !leftFoot
+  const thump = ctx.createOscillator()
+  const thumpGain = ctx.createGain()
+  thump.type = 'sine'
+  thump.frequency.setValueAtTime(leftFoot ? 120 : 105, start)
+  thump.frequency.exponentialRampToValueAtTime(50, start + 0.1)
+  thumpGain.gain.setValueAtTime(0.9, start)
+  thumpGain.gain.exponentialRampToValueAtTime(0.001, start + 0.14)
+  thump.connect(thumpGain).connect(master)
+  thump.start(start)
+  thump.stop(start + 0.16)
+  const length = 0.09
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * length), ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const scuff = ctx.createBufferSource()
+  scuff.buffer = buffer
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = leftFoot ? 900 : 750
+  const scuffGain = ctx.createGain()
+  scuffGain.gain.setValueAtTime(0.5, start)
+  scuffGain.gain.exponentialRampToValueAtTime(0.001, start + length)
+  scuff.connect(filter).connect(scuffGain).connect(master)
+  scuff.start(start)
+  window.setTimeout(() => void ctx.close(), 400)
+}
