@@ -93,7 +93,10 @@ export function SeedHunt() {
   const gps = usePosition()
   const camera = useCamera()
   const compass = useHeading()
-  const virtual = useSearchParams()[0].get('virtual') === '1'
+  const [params] = useSearchParams()
+  const virtual = params.get('virtual') === '1'
+  // Caza de especies (sin semillas): al llegar a la planta se pasa directamente a hacer la foto.
+  const noSeeds = virtual && params.get('semillas') === '0'
   const [virtualIdx, setVirtualIdx] = useState<number | null>(null)
   const [virtualPos, setVirtualPos] = useState<Position>(VIRTUAL_ORIGIN)
   const startHeading = useRef(0)
@@ -162,7 +165,7 @@ export function SeedHunt() {
   }, [])
 
   const perHunt = state?.seeds?.perHunt ?? 5
-  const enoughSeeds = (state?.seeds?.seeds ?? 0) >= perHunt
+  const enoughSeeds = noSeeds || (state?.seeds?.seeds ?? 0) >= perHunt
 
   // Buscar la planta del catálogo sin cazar más cercana; se repite si la persona se mueve mucho.
   // Una vez dentro de la zona la planta queda fijada.
@@ -177,8 +180,13 @@ export function SeedHunt() {
 
   const distance = position && target ? Math.round(meters(position, target)) : null
   useEffect(() => {
-    if (phase === 'search' && distance !== null && distance <= zoneMeters && enoughSeeds) setPhase('zone')
-  }, [phase, distance, enoughSeeds, zoneMeters])
+    if (phase === 'search' && distance !== null && distance <= zoneMeters && enoughSeeds) setPhase(noSeeds ? 'photo' : 'zone')
+  }, [phase, distance, enoughSeeds, zoneMeters, noSeeds])
+
+  // En pruebas, si no hay ninguna planta real cerca se pasa solo a las plantas virtuales a unos pasos.
+  useEffect(() => {
+    if (!virtual && state?.testTools && searched && !nearby && phase === 'search') navigate('/aventura/caza?virtual=1', { replace: true })
+  }, [virtual, state?.testTools, searched, nearby, phase, navigate])
 
   // Con la planta ya crecida la ilustración se desvanece y queda la cámara libre.
   useEffect(() => {
@@ -203,7 +211,7 @@ export function SeedHunt() {
 
   const finish = (result: CaptureResult) => {
     const name = target ? displayName(info.get(target.speciesId), target.scientificName, lang) : ''
-    const resultState: CaptureResultState = { result, name, photo: null, virtual }
+    const resultState: CaptureResultState = { result, name, photo: null, virtual: virtual ? `/aventura/caza?virtual=1${noSeeds ? '&semillas=0' : ''}` : undefined }
     if (result.status === 'registrada') playRewardSound()
     navigate('/aventura/captura', { state: resultState, replace: true })
   }
@@ -274,7 +282,7 @@ export function SeedHunt() {
       </button>
 
       {phase === 'search' && projected.length > 0 && (
-        <RouteOverlay stops={projected} nameOf={(id, scientific) => displayName(info.get(id), scientific, lang)} width={screen.width} height={screen.height} glowMeters={virtual ? VIRTUAL_ZONE_METERS + 3 : undefined} range={virtual ? 20 : undefined} />
+        <RouteOverlay stops={projected} nameOf={(id, scientific) => displayName(info.get(id), scientific, lang)} width={screen.width} height={screen.height} glowMeters={virtual ? VIRTUAL_ZONE_METERS + 1.5 : undefined} range={virtual ? 20 : undefined} />
       )}
       {phase === 'zone' && (
         <div

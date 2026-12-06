@@ -169,13 +169,13 @@ describe('caza con semillas', () => {
       )
     }
 
-    it('empieza con dos rutas, cuenta pasos y a unos 10 pasos aparece el brillo con el sobre de semillas', async () => {
+    it('empieza con dos rutas, cuenta pasos y a unos 5 pasos aparece el brillo con el sobre de semillas', async () => {
       const calls = stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes, 'GET /species': () => catalog, 'POST /aventura/caza': () => captured })
       renderVirtual()
       fireEvent.click(await screen.findByRole('button', { name: 'Ruta virtual 1' }))
       expect(screen.queryByRole('button', { name: 'Lanzar semilla' })).not.toBeInTheDocument()
       const step = screen.getByRole('button', { name: 'Dar un paso' })
-      for (let i = 0; i < 9; i++) fireEvent.click(step)
+      for (let i = 0; i < 3; i++) fireEvent.click(step)
       expect(screen.queryByRole('button', { name: 'Lanzar semilla' })).not.toBeInTheDocument()
       for (let i = 0; i < 3; i++) fireEvent.click(step)
       const packet = await screen.findByRole('button', { name: 'Lanzar semilla' })
@@ -191,7 +191,7 @@ describe('caza con semillas', () => {
       stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes, 'GET /species': () => catalog })
       renderVirtual()
       fireEvent.click(await screen.findByRole('button', { name: 'Ruta virtual 2' }))
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 8; i++) {
         act(() => {
           const quiet = Object.assign(new Event('devicemotion'), { accelerationIncludingGravity: { x: 0, y: 0, z: 9.8 } })
           const bump = Object.assign(new Event('devicemotion'), { accelerationIncludingGravity: { x: 0, y: 0, z: 13.5 } })
@@ -214,6 +214,30 @@ describe('caza con semillas', () => {
       expect(await screen.findByRole('button', { name: 'Dar un paso' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Ruta virtual 1' })).not.toBeInTheDocument()
       sessionStorage.clear()
+    })
+
+    it('caza de especies virtual (sin semillas): al llegar a la planta pide la foto directamente', async () => {
+      const calls = stubBackend({ 'GET /aventura/estado': () => makeState(0), 'GET /aventura/rutas': () => routes, 'GET /species': () => catalog, 'POST /aventura/caza': () => captured })
+      renderWithProviders(
+        <Routes>
+          <Route path="/aventura/caza" element={<SeedHunt />} />
+          <Route path="/aventura/captura" element={<p>Pantalla de captura</p>} />
+        </Routes>,
+        { route: '/aventura/caza?virtual=1&semillas=0' },
+      )
+      fireEvent.click(await screen.findByRole('button', { name: 'Ruta virtual 1' }))
+      const step = screen.getByRole('button', { name: 'Dar un paso' })
+      for (let i = 0; i < 6; i++) fireEvent.click(step)
+      expect(screen.queryByRole('button', { name: 'Lanzar semilla' })).not.toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('button', { name: 'Hacer foto' }))
+      expect(await screen.findByText('Pantalla de captura')).toBeInTheDocument()
+      expect(calls.find((c) => c.method === 'POST' && c.path === '/aventura/caza')?.body).toEqual({ targetSpeciesId: 1, speciesId: 1 })
+    })
+
+    it('en pruebas, sin ninguna planta real cerca pasa solo a las plantas virtuales', async () => {
+      stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/cerca': () => ({ target: null }), 'GET /aventura/rutas': () => routes, 'GET /species': () => catalog })
+      renderHunt()
+      expect(await screen.findByRole('button', { name: 'Ruta virtual 1' })).toBeInTheDocument()
     })
   })
 })

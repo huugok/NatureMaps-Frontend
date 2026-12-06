@@ -18,14 +18,14 @@ describe('ruta virtual', () => {
     expect(bearingBetween(ORIGIN, moveAlong(ORIGIN, 90, 10))).toBeCloseTo(90, 0)
   })
 
-  it('la primera parada queda delante, a unos 20 pasos, y la zona salta a unos 10', () => {
+  it('la primera parada queda delante, a unos 10 pasos, y la zona salta a unos 5', () => {
     const route = buildVirtualRoute('virtual-1', ORIGIN, 90, STOPS, 1)
     const first = route.stops[0]
     const to = { latitude: first.latitude as number, longitude: first.longitude as number }
     expect(bearingBetween(ORIGIN, to)).toBeCloseTo(90, 0)
     const steps = (distanceMeters(ORIGIN, to) - VIRTUAL_ZONE_METERS) / STRIDE_METERS
-    expect(steps).toBeGreaterThan(8)
-    expect(steps).toBeLessThan(12)
+    expect(steps).toBeGreaterThan(3)
+    expect(steps).toBeLessThan(7)
     expect(route.stops).toHaveLength(3)
     expect(route.stops.every((s) => !s.captured)).toBe(true)
   })

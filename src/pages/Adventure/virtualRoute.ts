@@ -4,10 +4,10 @@ type Point = { latitude: number; longitude: number }
 
 /** Largo medio de un paso al caminar. */
 export const STRIDE_METERS = 0.7
-/** Distancia a la que aparece el brillo en la ruta virtual: unos 10 pasos. */
-export const VIRTUAL_ZONE_METERS = 7
-/** La primera parada está a unos 20 pasos; las siguientes, a 20 más girando un poco. */
-const LEG_METERS = 14
+/** Distancia a la que aparece el brillo en la ruta virtual: unos 5 pasos. */
+export const VIRTUAL_ZONE_METERS = 3.5
+/** La primera parada está a unos 10 pasos; las siguientes, a 10 más girando un poco (para probar en casa). */
+const LEG_METERS = 7
 const BEND_DEGREES = 40
 
 /** Mueve un punto `meters` hacia el rumbo `bearing` (grados, 0 = norte). */
