@@ -1,5 +1,6 @@
 import { Sprout } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
 import { openSeedPack } from '../../services/adventure'
@@ -45,6 +46,13 @@ export function SeedPacks({ seeds, onChange }: { seeds: Seeds; onChange: (s: Adv
           </span>
         )}
       </section>
+
+      {seeds.seeds >= seeds.perHunt && (
+        <Link to="/aventura/caza" className="adv-glass flex items-center justify-center gap-2 rounded-card p-4 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]">
+          <Sprout size={22} aria-hidden="true" />
+          {t('adv.hunt.start')}
+        </Link>
+      )}
 
       {intro && (
         <AdventureDialog

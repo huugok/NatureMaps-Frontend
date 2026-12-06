@@ -11,6 +11,10 @@ import '@fontsource/atkinson-hyperlegible/400.css'
 import '@fontsource/atkinson-hyperlegible/700.css'
 import './index.css'
 import { prepareOfflineApp } from './services/offlineApp'
+import { installSimulatedGeolocation } from './services/simulatedLocation'
+
+// Solo con la posición simulada del panel de pruebas del modo aventura (backend local).
+installSimulatedGeolocation()
 
 void prepareOfflineApp().catch(() => undefined)
 

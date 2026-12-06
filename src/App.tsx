@@ -24,6 +24,7 @@ import {
   AdventureAchievements,
   AdventureCatalog,
   AdventureRoutes,
+  SeedHunt,
   AdventureData,
   AdventureHome,
   AdventureIntro,
@@ -513,6 +514,7 @@ export default function App() {
               <Route path="/aventura/coleccion" element={<AdventureCatalog />} />
               <Route path="/aventura/rutas" element={<AdventureRoutes />} />
               <Route path="/aventura/captura" element={<CaptureResultPage />} />
+              <Route path="/aventura/caza" element={<SeedHunt />} />
             </Route>
 
             <Route element={<FullLayout />}>

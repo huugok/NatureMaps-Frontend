@@ -16,6 +16,7 @@ import { Avatar } from './Avatar'
 import { EnergyChip } from './EnergyChip'
 import { NearbyCard } from './NearbyCard'
 import { SeedPacks } from './SeedPacks'
+import { SimulatedPositionPanel } from './SimulatedPositionPanel'
 import { useNearbyTarget } from './useNearbyTarget'
 import type { NearbyNudge } from './nudges'
 import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
@@ -283,6 +284,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
         </section>
       </GuideSection>
 
+      {state.testTools && <SimulatedPositionPanel />}
       {state.testTools && <TestPanel onChange={onChange} />}
 
       {dialog && (
