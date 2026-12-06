@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
+import { BackgroundScene } from './BackgroundScenes'
 import { BACKGROUND_STYLES } from './names'
 import { SeedCounter } from './SeedCounter'
 
@@ -39,6 +40,7 @@ function AdventureBackground({ background, children }: { background?: string | n
           <path d="M12 3 7 21" stroke="#FFFFFF" strokeOpacity="0.5" strokeWidth="0.6" fill="none" />
         </svg>
       ))}
+      <BackgroundScene background={background} />
       <div className="relative flex flex-1 flex-col">{children}</div>
     </div>
   )
