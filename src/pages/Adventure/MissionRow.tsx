@@ -5,6 +5,9 @@ import type { Mission } from '../../services/adventure'
 import { AdventureButton } from './AdventureShell'
 import { ACTION_LINKS, FROM_ADVENTURE } from './names'
 
+/** Misiones fáciles que, al recogerlas, dan además un sobre de semillas (igual que en el backend). */
+const PACK_MISSIONS = ['articulos-2', 'zonas-2', 'rutas-3', 'ruta-botanica']
+
 const MISSION_ICONS = { leaf: Leaf, star: Star, route: Route, book: BookOpen }
 
 /** Fila de misión: icono, nombre, progreso y botón de recoger si está completada. */
@@ -43,6 +46,7 @@ export function MissionRow({ mission, onClaim, onSimulate, justClaimed = false, 
         </div>
         <p className="mt-0.5 text-caption opacity-90">
           {mission.pending ? t('adv.missions.soon') : mission.claimed ? t('adv.missions.claimed') : mission.progress === 0 ? t('adv.missions.notStarted') : `+${mission.xp} XP`}
+          {!mission.claimed && !mission.pending && PACK_MISSIONS.includes(mission.id) && <> · {t('adv.pack.badge')}</>}
         </p>
       </div>
       {!mission.completed && !mission.pending && ACTION_LINKS[mission.id] && (

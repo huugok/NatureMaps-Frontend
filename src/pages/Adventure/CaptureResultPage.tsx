@@ -1,4 +1,4 @@
-import { CheckCircle2, Info, Leaf, ZapOff } from 'lucide-react'
+import { CheckCircle2, Info, Leaf, Sprout, ZapOff } from 'lucide-react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import type { CaptureResult } from '../../services/adventure'
@@ -14,7 +14,7 @@ export interface CaptureResultState {
   photo: string | null
 }
 
-const ICONS = { registrada: CheckCircle2, 'ya-registrada': Leaf, 'fuera-del-catalogo': Info, 'sin-energia': ZapOff }
+const ICONS = { registrada: CheckCircle2, 'ya-registrada': Leaf, 'fuera-del-catalogo': Info, 'sin-energia': ZapOff, 'sin-semillas': Sprout, 'no-coincide': Info }
 
 /** Resultado de una caza (pantallas 4b, 4c, 5 y «Sin energía» del diseño). */
 export function CaptureResultPage() {

@@ -372,4 +372,45 @@ describe('modo aventura', () => {
     expect(screen.getByText('+15 XP')).toBeInTheDocument()
     expect(screen.getByText('¡Nuevo logro: Cazadora!')).toBeInTheDocument()
   })
+
+  it('sobres de semillas: aviso del primero, contador, abrir con animación y +semillas', async () => {
+    const before = makeState({ capturesEnabled: true, seeds: { unlocked: true, packs: 1, seeds: 0, perHunt: 5 } })
+    const after = makeState({ capturesEnabled: true, seeds: { unlocked: true, packs: 0, seeds: 8, perHunt: 5 } })
+    const calls = stubBackend({
+      'GET /aventura/estado': () => before,
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: before }),
+      'GET /aventura/catalogo': () => ({ species: [], captured: 0, total: 120, energy: { left: 5, max: 5 } }),
+      'GET /aventura/cerca': () => ({ target: null }),
+      'POST /aventura/sobres/abrir': () => ({ seeds: 8, bonus: true, state: after }),
+    })
+    renderAt('/aventura/juego')
+    const intro = await screen.findByRole('dialog', { name: '¡Has ganado tu primer sobre de semillas!' })
+    fireEvent.click(within(intro).getByRole('button', { name: 'Entendido' }))
+    expect(screen.queryByRole('dialog', { name: '¡Has ganado tu primer sobre de semillas!' })).not.toBeInTheDocument()
+    expect(screen.getByText('1 sobre sin abrir')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir sobre' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Sobre de semillas' })
+    const pack = within(dialog).getByRole('button', { name: 'Girar el sobre' })
+    fireEvent.click(pack)
+    expect(within(dialog).getByText('Con estas semillas harás crecer la planta de la zona brillante y podrás cazarla con una foto.')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abrir el sobre' }))
+    expect(await within(dialog).findByText('¡8 semillas!', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(within(dialog).getByText('¡Extra de suerte! Incluye 3 de regalo.')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: '¡Genial!' }))
+    expect(await screen.findByText('8 semillas')).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/aventura/sobres/abrir')).toBe(true)
+  })
+
+  it('sin ningún sobre ganado no aparece la tarjeta de semillas', async () => {
+    stubBackend({
+      'GET /aventura/estado': () => makeState({ capturesEnabled: true, seeds: { unlocked: false, packs: 0, seeds: 0, perHunt: 5 } }),
+      'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state: makeState() }),
+      'GET /aventura/catalogo': () => ({ species: [], captured: 0, total: 120, energy: { left: 5, max: 5 } }),
+      'GET /aventura/cerca': () => ({ target: null }),
+    })
+    renderAt('/aventura/juego')
+    await screen.findByText('Mi colección')
+    expect(screen.queryByRole('region', { name: 'Semillas' })).not.toBeInTheDocument()
+  })
 })

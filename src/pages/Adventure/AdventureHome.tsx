@@ -15,6 +15,7 @@ import { useAdventureFeedback } from './useAdventureFeedback'
 import { Avatar } from './Avatar'
 import { EnergyChip } from './EnergyChip'
 import { NearbyCard } from './NearbyCard'
+import { SeedPacks } from './SeedPacks'
 import { useNearbyTarget } from './useNearbyTarget'
 import type { NearbyNudge } from './nudges'
 import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
@@ -176,6 +177,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
 
       {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
+      {state.capturesEnabled && state.seeds && guide === null && <SeedPacks seeds={state.seeds} onChange={onChange} />}
 
       <GuideSection step={1} active={guide}>
         <section aria-label={user?.name ?? ''} className="adv-glass flex items-center gap-4 rounded-card p-4">
@@ -377,7 +379,7 @@ function GuideBubble({ step, onNext, onSkip }: { step: number; onNext: () => voi
   )
 }
 
-const TEST_ACTIONS: AdventureTestAction[] = ['ruta', 'ruta-rapida', 'ruta-madrugada', 'caza', 'todo', 'reiniciar']
+const TEST_ACTIONS: AdventureTestAction[] = ['ruta', 'ruta-rapida', 'ruta-madrugada', 'caza', 'sobre', 'todo', 'reiniciar']
 
 /**
  * Panel de pruebas: solo aparece con el backend local (npm run dev:local o dev:snapshot). Simula lo que

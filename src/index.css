@@ -911,3 +911,34 @@
 @media (prefers-reduced-motion: reduce) {
   .adv-fx, .adv-fx *, .adv-shine::after { animation: none !important; }
 }
+
+/* Sobre de semillas: reposo, sacudida al abrir y semillas que saltan. */
+@keyframes adv-pack-idle {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+@keyframes adv-pack-shake {
+  0%, 100% { transform: rotate(0) scale(1); }
+  20% { transform: rotate(-9deg) scale(1.05); }
+  40% { transform: rotate(9deg) scale(1.08); }
+  60% { transform: rotate(-7deg) scale(1.1); }
+  80% { transform: rotate(7deg) scale(1.12); }
+}
+@keyframes adv-seed {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(0.5); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-90px) scale(1); }
+}
+.adv-pack-idle { animation: adv-pack-idle 2.2s ease-in-out infinite; }
+.adv-pack-shake { animation: adv-pack-shake 0.9s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .adv-pack-idle, .adv-pack-shake { animation: none; }
+}
+
+/* Giro del sobre: cara pintada delante, para qué sirve detrás. */
+.adv-flip { perspective: 600px; }
+.adv-flip-inner { position: absolute; inset: 0; transition: transform 0.5s; transform-style: preserve-3d; }
+.adv-flip-inner.adv-flipped { transform: rotateY(180deg); }
+.adv-flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.adv-flip-back { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) { .adv-flip-inner { transition: none; } }

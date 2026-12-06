@@ -58,8 +58,18 @@ export interface AdventureState {
   missions: Mission[]
   rewards: Reward[]
   capturesEnabled: boolean
+  /** Sobres y semillas de la caza con zona brillante (NM-29). */
+  seeds?: Seeds
   /** El backend local tiene herramientas de prueba (solo con npm run dev:local). */
   testTools?: boolean
+}
+
+export interface Seeds {
+  /** Ya ha ganado algún sobre: la caza con semillas está disponible. */
+  unlocked: boolean
+  packs: number
+  seeds: number
+  perHunt: number
 }
 
 export interface EventResult {
@@ -147,7 +157,7 @@ export interface AdventureCatalog {
   energy: Energy
 }
 
-export type CaptureStatus = 'registrada' | 'ya-registrada' | 'fuera-del-catalogo' | 'sin-energia'
+export type CaptureStatus = 'registrada' | 'ya-registrada' | 'fuera-del-catalogo' | 'sin-energia' | 'sin-semillas' | 'no-coincide'
 
 export interface CaptureResult {
   status: CaptureStatus
@@ -177,8 +187,24 @@ export const captureSpecies = (species: { speciesId: number } | { scientificName
 export const getNearbyTarget = (latitude: number, longitude: number) =>
   call<{ target: NearbyTarget | null }>('GET', `/cerca?lat=${latitude.toFixed(5)}&lon=${longitude.toFixed(5)}`)
 
+export interface PackOpened {
+  seeds: number
+  bonus: boolean
+  state: AdventureState
+}
+
+/** Abre un sobre de semillas y suma sus semillas. */
+export const openSeedPack = () => call<PackOpened>('POST', '/sobres/abrir')
+
+/**
+ * Caza con semillas: `targetSpeciesId` es la especie de la zona brillante y la foto, ya identificada
+ * por Pl@ntNet, se manda por nombre científico. Solo si coincide se gastan las semillas.
+ */
+export const seedHunt = (targetSpeciesId: number, found: { speciesId: number } | { scientificName: string }) =>
+  call<CaptureResult>('POST', '/caza', { targetSpeciesId, ...found })
+
 /** Acciones del panel de pruebas (solo backend local): simular rutas, desbloquear todo o empezar de cero. */
-export type AdventureTestAction = 'ruta' | 'ruta-rapida' | 'ruta-madrugada' | 'caza' | 'todo' | 'reiniciar'
+export type AdventureTestAction = 'ruta' | 'ruta-rapida' | 'ruta-madrugada' | 'caza' | 'sobre' | 'todo' | 'reiniciar'
 
 export function runAdventureTest(action: AdventureTestAction): Promise<EventResult> {
   return call<EventResult>('POST', '/pruebas', { action })
