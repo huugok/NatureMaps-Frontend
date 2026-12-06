@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { BACKGROUND_STYLES } from './names'
 
@@ -47,6 +47,9 @@ function AdventureBackground({ background, children }: { background?: string | n
 export function AdventureShell({ title, background, back, actions, children }: AdventureShellProps) {
   const { t } = useApp()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // Dentro de las pestañas el hueco bajo la barra inferior es parte del fondo verde (si no, queda una franja blanca).
+  const withNav = pathname !== '/aventura' && pathname !== '/aventura/datos'
   return (
     <AdventureBackground background={background}>
       <div className="relative flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
@@ -66,7 +69,7 @@ export function AdventureShell({ title, background, back, actions, children }: A
             {actions}
           </header>
         )}
-        <div className="flex flex-1 flex-col gap-4 px-4 pb-6">{children}</div>
+        <div className={`flex flex-1 flex-col gap-4 px-4 ${withNav ? 'pb-48' : 'pb-6'}`}>{children}</div>
       </div>
     </AdventureBackground>
   )

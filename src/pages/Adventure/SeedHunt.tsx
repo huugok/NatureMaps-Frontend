@@ -3,21 +3,25 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
-import { getNearbyTarget, seedHunt } from '../../services/adventure'
-import type { CaptureResult, NearbyTarget } from '../../services/adventure'
+import { getDiscoveryRoutes, getNearbyTarget, seedHunt } from '../../services/adventure'
+import type { CaptureResult, DiscoveryRoute, NearbyTarget } from '../../services/adventure'
 import { AuthError } from '../../services/auth'
 import { identifyPlant } from '../../services/identify'
 import { useAdventureState } from './adventureState'
 import { displayName, useSpeciesInfo } from './catalogNames'
 import { directionBetween } from './nudges'
+import { RouteOverlay, nearestRoute, projectStops } from './RouteOverlay'
+import { simulatedPosition, walkSimulated } from '../../services/simulatedLocation'
 import { FIELD_OF_VIEW, angleDelta, bearingBetween, offsetForDelta, useHeading } from './useHeading'
 import { playRewardSound } from './music'
 import type { CaptureResultState } from './CaptureResultPage'
 
 /** A partir de esta distancia a la planta aparece la zona brillante. */
-const ZONE_METERS = 40
+const ZONE_METERS = 20
 /** Se vuelve a buscar la planta cercana cuando la persona se ha movido más de esto. */
 const REFRESH_METERS = 25
+/** Cada toque de «Avanzar» (solo con posición simulada) mueve esta distancia. */
+const STEP_METERS = 2
 
 function meters(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
   const dLat = (b.latitude - a.latitude) * 111_320
@@ -86,6 +90,7 @@ export function SeedHunt() {
   const position = usePosition()
   const camera = useCamera()
   const compass = useHeading()
+  const [routes, setRoutes] = useState<DiscoveryRoute[]>([])
   const [target, setTarget] = useState<NearbyTarget | null>(null)
   const [searched, setSearched] = useState(false)
   const lastQuery = useRef<Position | null>(null)
@@ -97,6 +102,12 @@ export function SeedHunt() {
   const [message, setMessage] = useState<string | null>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const swipeStart = useRef<number | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    getDiscoveryRoutes().then((data) => { if (!cancelled) setRoutes(data.routes) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
 
   const perHunt = state?.seeds?.perHunt ?? 5
   const enoughSeeds = (state?.seeds?.seeds ?? 0) >= perHunt
@@ -188,6 +199,18 @@ export function SeedHunt() {
   const inView = delta === null || Math.abs(delta) <= FIELD_OF_VIEW / 2
   const offsetX = delta === null ? 0 : offsetForDelta(delta, typeof window === 'undefined' ? 390 : window.innerWidth)
 
+  const route = position ? nearestRoute(routes, position) : null
+  const screen = { width: typeof window === 'undefined' ? 390 : window.innerWidth, height: typeof window === 'undefined' ? 844 : window.innerHeight }
+  const projected = route && position ? projectStops(route, position, compass.heading, screen) : []
+
+  // Solo con posición simulada (pruebas): «Avanzar» da un paso hacia donde mira el móvil, para andar por casa.
+  const simulating = simulatedPosition() !== null
+  const advance = () => {
+    const toward = compass.heading ?? (position && target ? bearingBetween(position, target) : 0)
+    const rad = (toward * Math.PI) / 180
+    walkSimulated(Math.cos(rad) * STEP_METERS, Math.sin(rad) * STEP_METERS)
+  }
+
   const name = target ? displayName(info.get(target.speciesId), target.scientificName, lang) : ''
   const direction = position && target ? directionBetween({ lat: position.latitude, lon: position.longitude }, { lat: target.latitude, lon: target.longitude }) : null
 
@@ -203,6 +226,9 @@ export function SeedHunt() {
         <ArrowLeft size={22} aria-hidden="true" />
       </button>
 
+      {phase === 'search' && projected.length > 0 && (
+        <RouteOverlay stops={projected} nameOf={(id, scientific) => displayName(info.get(id), scientific, lang)} />
+      )}
       {phase === 'zone' && (
         <div
           className="absolute inset-0 touch-none"
@@ -238,6 +264,9 @@ export function SeedHunt() {
                 : !target ? t('adv.hunt.nothing')
                   : t('adv.hunt.approach', { distance: distance ?? 0, direction: t(`adv.dir.${direction ?? 'n'}` as Parameters<typeof t>[0]), zone: ZONE_METERS })}
           </p>
+        )}
+        {state && enoughSeeds && phase === 'search' && simulating && (
+          <button type="button" onClick={advance} className="rounded-full bg-white px-6 py-3 font-bold text-[#0B4F52] active:scale-95">{t('adv.hunt.advance', { n: STEP_METERS })}</button>
         )}
         {phase === 'zone' && (
           <>

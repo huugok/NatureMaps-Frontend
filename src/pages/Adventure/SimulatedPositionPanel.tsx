@@ -6,12 +6,12 @@ import type { DiscoveryRoute } from '../../services/adventure'
 import { setSimulatedPosition, simulatedPosition, subscribeSimulatedPosition, walkSimulated } from '../../services/simulatedLocation'
 import { AdventureButton } from './AdventureShell'
 
-const STEP_METERS = 10
+const STEP_METERS = 5
 
 /**
  * Solo para pruebas (backend local): permite «estar» en València desde cualquier sitio. Teletransporta
  * al inicio de cada ruta o junto a la planta sin cazar más cercana, y mueve la posición con flechas
- * (pasos de 10 m) como si se caminase. La app entera (mapa, planta cercana, caza) usa esa posición.
+ * (pasos de 5 m) como si se caminase. La app entera (mapa, planta cercana, caza) usa esa posición.
  */
 export function SimulatedPositionPanel() {
   const { t } = useApp()
@@ -31,8 +31,8 @@ export function SimulatedPositionPanel() {
     try {
       const { target } = await getNearbyTarget(position.latitude, position.longitude)
       if (!target) { setMessage(t('adv.sim.noPlant')); return }
-      // A unos 8 m al sur de la planta, dentro de la zona de caza.
-      setSimulatedPosition({ latitude: target.latitude - 0.00007, longitude: target.longitude })
+      // A unos 30 m al sur de la planta: hay que acercarse (caminar o «Avanzar») hasta los 20 m para que aparezca el brillo.
+      setSimulatedPosition({ latitude: target.latitude - 0.00027, longitude: target.longitude })
     } catch {
       setMessage(t('adv.test.error'))
     }

@@ -23,7 +23,7 @@ export function TabLayout() {
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="h-full">
           <Outlet />
         </div>
-        {pathname !== '/mapa' && pathname !== '/escanear' && (
+        {pathname !== '/mapa' && pathname !== '/escanear' && !pathname.startsWith('/aventura/') && (
           <div aria-hidden="true" className="h-48 shrink-0" />
         )}
       </main>
