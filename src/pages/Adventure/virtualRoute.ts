@@ -70,6 +70,14 @@ export const VIRTUAL_PHOTOS = [
   { file: 'planta7.jpg', scientificName: 'Punica granatum' },
 ]
 
+/** Fotos propias que sustituyen a la de la ficha también en el catálogo (la misma que sale en la ruta virtual). */
+const CATALOG_PHOTOS = new Map([['punica granatum', '/ar-plantas/planta7.jpg']])
+
+/** Foto del catálogo: la propia si hay una para esa especie y, si no, la de la ficha. */
+export function catalogPhoto(scientificName: string, fallback: string | undefined): string | undefined {
+  return CATALOG_PHOTOS.get(norm(scientificName)) ?? fallback
+}
+
 const norm = (name: string) => name.toLowerCase().split(' ').slice(0, 2).join(' ')
 
 /**

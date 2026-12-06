@@ -9,6 +9,7 @@ import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from
 import { replaceAdventureState, useAdventureState } from './adventureState'
 import { displayName, useSpeciesInfo } from './catalogNames'
 import { EnergyChip } from './EnergyChip'
+import { catalogPhoto } from './virtualRoute'
 
 /**
  * Catálogo de caza (pantalla 3, NM-29): las 120 especies. Las que faltan salen en gris
@@ -130,7 +131,7 @@ export function AdventureCatalog() {
                   )}
                   {entry.captured ? (
                     <>
-                      {item?.image?.url && <img src={item.image.url} alt="" className="absolute inset-0 size-full object-cover" />}
+                      {(() => { const photo = catalogPhoto(entry.scientificName, item?.image?.url); return photo && <img src={photo} alt="" className="absolute inset-0 size-full object-cover" /> })()}
                       <span className="relative w-full truncate rounded bg-black/45 px-1 text-caption font-bold">{name}</span>
                     </>
                   ) : (
