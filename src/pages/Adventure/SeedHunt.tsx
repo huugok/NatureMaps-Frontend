@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
+import { getSpeciesList } from '../../services/ficha'
 import { getDiscoveryRoutes, getNearbyTarget, seedHunt } from '../../services/adventure'
 import type { CaptureResult, DiscoveryRoute, NearbyTarget } from '../../services/adventure'
 import { AuthError } from '../../services/auth'
@@ -11,7 +12,7 @@ import { useAdventureState } from './adventureState'
 import { displayName, useSpeciesInfo } from './catalogNames'
 import { directionBetween } from './nudges'
 import { RouteOverlay, nearestRoute, projectStops } from './RouteOverlay'
-import { STRIDE_METERS, VIRTUAL_ZONE_METERS, buildVirtualRoute, moveAlong } from './virtualRoute'
+import { STRIDE_METERS, VIRTUAL_ZONE_METERS, buildVirtualRoute, moveAlong, virtualPhotos } from './virtualRoute'
 import { useSteps } from './useSteps'
 import { FIELD_OF_VIEW, angleDelta, bearingBetween, offsetForDelta, useHeading } from './useHeading'
 import { playRewardSound } from './music'
@@ -117,6 +118,14 @@ export function SeedHunt() {
     setVirtualPos((p) => moveAlong({ latitude: p.latitude, longitude: p.longitude }, headingRef.current ?? startHeading.current, STRIDE_METERS))
   }, [])
   const steps = useSteps(virtual && virtualIdx !== null && phase === 'search', stepForward)
+  // Foto de cada especie para la ruta virtual: cada parada se ve como su planta.
+  const [photos, setPhotos] = useState<Map<number, string>>(new Map())
+  useEffect(() => {
+    if (!virtual) return
+    let cancelled = false
+    getSpeciesList(lang).then((list) => { if (!cancelled) setPhotos(virtualPhotos(list)) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [virtual, lang])
   const startVirtual = (idx: number) => {
     const remaining = (routes[idx]?.stops ?? []).filter((stop) => !stop.captured).slice(0, 3)
     startHeading.current = compass.heading ?? 0
@@ -268,7 +277,7 @@ export function SeedHunt() {
       )}
       {phase === 'photo' && virtual && target && (
         <div className="pointer-events-none absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2" style={{ transform: `translate(calc(-50% + ${offsetX}px), -50%)` }}>
-          <img src={`/ar-plantas/planta${(target.speciesId % 6) + 1}.jpg`} alt={name} className="size-64 rounded-full border-4 border-[#CFFF9E] object-cover shadow-[0_0_40px_10px_rgba(156,255,107,0.6)]" />
+          <img src={photos.get(target.speciesId) ?? '/ar-plantas/planta5.jpg'} alt={name} className="size-64 rounded-full border-4 border-[#CFFF9E] object-cover shadow-[0_0_40px_10px_rgba(156,255,107,0.6)]" />
         </div>
       )}
       {phase === 'photo' && (

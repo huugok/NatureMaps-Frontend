@@ -58,3 +58,29 @@ export function detectStep(state: StepState, magnitude: number, now: number): { 
   const step = above && !state.above && now - state.lastStep >= MIN_INTERVAL_MS
   return { state: { low, above, lastStep: step ? now : state.lastStep }, step }
 }
+
+/** Fotos de plantas reales para la ruta virtual (solo pruebas) con su nombre científico real. */
+export const VIRTUAL_PHOTOS = [
+  { file: 'planta1.jpg', scientificName: 'Codiaeum variegatum' },
+  { file: 'planta2.jpg', scientificName: 'Inula helenium' },
+  { file: 'planta3.jpg', scientificName: 'Gazania rigens' },
+  { file: 'planta4.jpg', scientificName: 'Adonis annua' },
+  { file: 'planta5.jpg', scientificName: 'Ficus elastica' },
+  { file: 'planta6.jpg', scientificName: 'Ficus elastica' },
+]
+
+const norm = (name: string) => name.toLowerCase().split(' ').slice(0, 2).join(' ')
+
+/**
+ * Foto de cada especie para la ruta virtual: la tuya (public/ar-plantas) si el nombre científico coincide
+ * y, si no, la imagen de la propia ficha de la especie (Wikipedia/Commons). Así cada parada se ve como su planta.
+ */
+export function virtualPhotos(catalog: { id: number; scientificName: string; image?: { url: string } | null }[]): Map<number, string> {
+  const own = new Map(VIRTUAL_PHOTOS.map((p) => [norm(p.scientificName), `/ar-plantas/${p.file}`]))
+  const photos = new Map<number, string>()
+  for (const species of catalog) {
+    const url = own.get(norm(species.scientificName)) ?? species.image?.url
+    if (url) photos.set(species.id, url)
+  }
+  return photos
+}

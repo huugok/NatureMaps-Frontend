@@ -156,6 +156,7 @@ describe('caza con semillas', () => {
       id, start: HERE, captured: 0, total: names.length, completed: false,
       stops: names.map(([speciesId, scientificName]) => ({ speciesId, scientificName, captured: false, locationId: null, latitude: null, longitude: null })),
     })
+    const catalog = { species: [{ id: 1, scientificName: 'Citrus x aurantium', names: [], image: { url: '/naranjo.jpg' } }, { id: 2, scientificName: 'Gazania rigens', names: [] }, { id: 3, scientificName: 'Adonis annua', names: [] }, { id: 4, scientificName: 'Gazania x', names: [] }] }
     const routes = { routes: [route('r1', [[1, 'Citrus x aurantium'], [542, 'Platanus orientalis'], [3, 'Olea europaea']]), route('r2', [[4, 'Quercus ilex'], [5, 'Ficus carica'], [6, 'Pinus halepensis']])] }
 
     function renderVirtual() {
@@ -169,7 +170,7 @@ describe('caza con semillas', () => {
     }
 
     it('empieza con dos rutas, cuenta pasos y a unos 10 pasos aparece el brillo con el sobre de semillas', async () => {
-      const calls = stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes, 'POST /aventura/caza': () => captured })
+      const calls = stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes, 'GET /species': () => catalog, 'POST /aventura/caza': () => captured })
       renderVirtual()
       fireEvent.click(await screen.findByRole('button', { name: 'Ruta virtual 1' }))
       expect(screen.queryByRole('button', { name: 'Lanzar semilla' })).not.toBeInTheDocument()
@@ -180,13 +181,14 @@ describe('caza con semillas', () => {
       const packet = await screen.findByRole('button', { name: 'Lanzar semilla' })
       for (let i = 0; i < 5; i++) fireEvent.click(packet)
       fireEvent.click(await screen.findByRole('button', { name: 'Hacer foto' }, { timeout: 4000 }))
+      expect(document.querySelector('img[src="/naranjo.jpg"]')).not.toBeNull()
       expect(await screen.findByText('Pantalla de captura')).toBeInTheDocument()
       expect(calls.find((c) => c.method === 'POST' && c.path === '/aventura/caza')?.body).toEqual({ targetSpeciesId: 1, speciesId: 1 })
       expect(calls.some((c) => c.path === '/aventura/cerca')).toBe(false)
     })
 
     it('cada paso del acelerómetro avanza como un toque de «Dar un paso»', async () => {
-      stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes })
+      stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes, 'GET /species': () => catalog })
       renderVirtual()
       fireEvent.click(await screen.findByRole('button', { name: 'Ruta virtual 2' }))
       for (let i = 0; i < 12; i++) {
