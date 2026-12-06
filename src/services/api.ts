@@ -1,7 +1,16 @@
 // Cliente HTTP mínimo para el backend de Nature MAPS (huugok/NatureMaps-Backend).
 // La URL se configura en .env → VITE_API_URL (por defecto http://localhost:3000).
+// En desarrollo, si la web se abre desde otra dirección que no sea localhost (un túnel para
+// probar en el móvil), «localhost:3000» sería el propio móvil: se usa /api, que Vite reenvía
+// al backend (ver `server.proxy` en vite.config.ts).
 
-export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000'
+function defaultApiUrl(): string {
+  const host = typeof window === 'undefined' ? 'localhost' : window.location.hostname
+  const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+  return import.meta.env.DEV && !local ? '/api' : 'http://localhost:3000'
+}
+
+export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? defaultApiUrl()
 
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, { signal })

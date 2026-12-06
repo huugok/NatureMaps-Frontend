@@ -1,5 +1,7 @@
 import { BookOpen, Landmark, Leaf, MapPin, Sprout, Trees } from 'lucide-react';
 import { useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { reportAdventureEvent } from '../../services/adventure';
 import { OfflineZoneCard } from '../../components/OfflineZone';
 import { Page } from '../../components/Page';
 import { RemoteError, RemoteLoading } from '../../components/RemoteStatus';
@@ -25,6 +27,13 @@ export function GreenAreaPage() {
     `${lang}|${grupo}`,
     (signal) => fetchGreenAreaDetail(grupo, lang, signal),
   );
+
+  const { mode } = useApp();
+  const ready = state.status === 'ready';
+  // Modo aventura: cuenta para logros y misiones (el backend ignora los repetidos).
+  useEffect(() => {
+    if (ready && grupo) reportAdventureEvent(mode, { kind: 'green_area_visited', ref: grupo });
+  }, [ready, grupo, mode]);
 
   if (state.status !== 'ready') {
     return (

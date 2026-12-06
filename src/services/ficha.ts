@@ -6,6 +6,7 @@ import type { PlantPin } from '../types/plant';
 import type { FichaEspecie, FichaFuente } from '../pages/FichaPlanta/types';
 import { normalizarNombreCientifico } from '../utils/speciesName';
 import { savedSpecies } from './offlineRouteRead';
+import { API_URL } from './api';
 
 // Servicio de la ficha de planta (RF3, UT F06): conecta la pantalla con la API
 // del backend (NatureMaps-Backend) en lugar de leer datos de ejemplo de
@@ -15,7 +16,6 @@ import { savedSpecies } from './offlineRouteRead';
 
 // URL del backend. Se puede ajustar con VITE_API_URL en .env; por defecto
 // apunta a localhost, como la API en desarrollo.
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
 /** Fuente declarada de un texto o de la ficha (RNF6: trazabilidad), tal y
  * como llega de la API: sin icono, que es decisión de presentación. */
@@ -145,13 +145,28 @@ async function fetchJson<T>(url: string, mensaje: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** Lista del catálogo para la navegación de la ficha. */
-export async function getSpeciesList(language: Language): Promise<FichaListItem[]> {
-  const body = await fetchJson<{ species: FichaListItem[] }>(
+const speciesListCache = new Map<Language, Promise<FichaListItem[]>>();
+
+/** Solo para los tests: olvida las listas ya descargadas. */
+export function clearSpeciesListCache(): void {
+  speciesListCache.clear();
+}
+
+/**
+ * Lista del catálogo para la navegación de la ficha. Pesa unos 500 KB y cada pantalla del modo
+ * aventura la pide, así que se descarga una sola vez por idioma y se reutiliza; si falla, se
+ * descarta para poder reintentarlo.
+ */
+export function getSpeciesList(language: Language): Promise<FichaListItem[]> {
+  const cached = speciesListCache.get(language);
+  if (cached) return cached;
+  const request = fetchJson<{ species: FichaListItem[] }>(
     `${API_URL}/species?lang=${encodeURIComponent(language)}`,
     'No se ha podido cargar el catálogo de especies',
-  );
-  return body.species ?? [];
+  ).then((body) => body.species ?? []);
+  speciesListCache.set(language, request);
+  request.catch(() => speciesListCache.delete(language));
+  return request;
 }
 
 /** Especies con periodos observados en un mes y región concretos. */

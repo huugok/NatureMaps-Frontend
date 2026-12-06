@@ -7,3 +7,8 @@ globalThis.requestAnimationFrame = (callback: FrameRequestCallback) => {
   return 0;
 };
 globalThis.cancelAnimationFrame = () => {};
+
+// La lista de especies se guarda en memoria entre pantallas; cada test empieza sin ella.
+import { beforeEach } from 'vitest'
+import { clearSpeciesListCache } from '../services/ficha'
+beforeEach(() => clearSpeciesListCache())

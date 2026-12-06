@@ -317,3 +317,26 @@ describe('findSpeciesIndexByScientificName — match de Pl@ntNet contra el catá
     expect(findSpeciesIndexByScientificName([], 'Jacaranda mimosifolia')).toBeNull();
   });
 });
+
+describe('getSpeciesList — caché', () => {
+  test('descarga la lista una sola vez y la reutiliza', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ species: [{ id: 1 }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await getSpeciesList('es');
+    await getSpeciesList('es');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await getSpeciesList('va');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  test('si falla no se queda guardada y se puede reintentar', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'no' }, { status: 500 })));
+    await expect(getSpeciesList('es')).rejects.toThrow();
+    const ok = vi.fn(async () => Response.json({ species: [] }));
+    vi.stubGlobal('fetch', ok);
+    await expect(getSpeciesList('es')).resolves.toEqual([]);
+    expect(ok).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});

@@ -118,4 +118,27 @@ describe('RoutesList', () => {
     await user.click(await screen.findByRole('button', { name: 'Azahar y sombra del Carmen' }))
     expect(screen.getByText('Ficha de ruta')).toBeInTheDocument()
   })
+  it('solo tiene flecha de volver si se llega desde el modo aventura, y vuelve allí', async () => {
+    const user = userEvent.setup()
+    mockFetchRouteList.mockResolvedValue([route()])
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/rutas']}>
+        <RoutesList />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('button', { name: 'Azahar y sombra del Carmen' })
+    expect(screen.queryByRole('button', { name: 'Volver' })).not.toBeInTheDocument()
+    unmount()
+
+    render(
+      <MemoryRouter initialEntries={['/aventura/misiones', { pathname: '/rutas', state: { fromAdventure: true } }]} initialIndex={1}>
+        <Routes>
+          <Route path="/rutas" element={<RoutesList />} />
+          <Route path="/aventura/misiones" element={<p>Misiones</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await user.click(await screen.findByRole('button', { name: 'Volver' }))
+    expect(screen.getByText('Misiones')).toBeInTheDocument()
+  })
 })
