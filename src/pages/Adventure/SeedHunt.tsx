@@ -266,9 +266,14 @@ export function SeedHunt() {
           )}
         </div>
       )}
+      {phase === 'photo' && virtual && target && (
+        <div className="pointer-events-none absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2" style={{ transform: `translate(calc(-50% + ${offsetX}px), -50%)` }}>
+          <img src={`/ar-plantas/planta${(target.speciesId % 6) + 1}.jpg`} alt={name} className="size-64 rounded-full border-4 border-[#CFFF9E] object-cover shadow-[0_0_40px_10px_rgba(156,255,107,0.6)]" />
+        </div>
+      )}
       {phase === 'photo' && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <Zone thrown={perHunt} perHunt={perHunt} flying={0} faded={faded} offsetX={offsetX} hidden={!inView} />
+          <Zone thrown={perHunt} perHunt={perHunt} flying={0} faded={faded || virtual} offsetX={offsetX} hidden={!inView} />
         </div>
       )}
 
