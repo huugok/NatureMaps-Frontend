@@ -23,6 +23,7 @@ import { Home } from './pages/Home';
 import {
   AdventureAchievements,
   AdventureCatalog,
+  AdventureRoutes,
   AdventureData,
   AdventureHome,
   AdventureIntro,
@@ -510,6 +511,7 @@ export default function App() {
               <Route path="/aventura/misiones" element={<AdventureMissions />} />
               <Route path="/aventura/logros" element={<AdventureAchievements />} />
               <Route path="/aventura/coleccion" element={<AdventureCatalog />} />
+              <Route path="/aventura/rutas" element={<AdventureRoutes />} />
               <Route path="/aventura/captura" element={<CaptureResultPage />} />
             </Route>
 

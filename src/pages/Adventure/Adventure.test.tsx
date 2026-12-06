@@ -8,6 +8,7 @@ import { AdventureData } from './AdventureData'
 import { AdventureHome } from './AdventureHome'
 import { AdventureMissions } from './AdventureMissions'
 import { AdventureCatalog } from './AdventureCatalog'
+import { AdventureRoutes } from './AdventureRoutes'
 import { CaptureResultPage } from './CaptureResultPage'
 import { clearAdventureStateCache } from './adventureState'
 import { backgroundMusic, stopBackgroundMusic } from './music'
@@ -63,6 +64,7 @@ function renderAt(route: string | { pathname: string; state: unknown }) {
       <Route path="/aventura/misiones" element={<AdventureMissions />} />
       <Route path="/aventura/logros" element={<AdventureAchievements />} />
       <Route path="/aventura/coleccion" element={<AdventureCatalog />} />
+      <Route path="/aventura/rutas" element={<AdventureRoutes />} />
       <Route path="/aventura/captura" element={<CaptureResultPage />} />
       <Route path="/escanear" element={<p>Cámara</p>} />
       <Route path="/descubre" element={<p>Descubre València</p>} />
@@ -412,5 +414,27 @@ describe('modo aventura', () => {
     renderAt('/aventura/juego')
     await screen.findByText('Mi colección')
     expect(screen.queryByRole('region', { name: 'Semillas' })).not.toBeInTheDocument()
+  })
+
+  it('rutas de descubrimiento: cinco rutas con cinco plantas, progreso y ver en el mapa', async () => {
+    const stop = (speciesId: number, scientificName: string, captured: boolean) => ({ speciesId, scientificName, captured, locationId: 1, latitude: 39.47, longitude: -0.37 })
+    const names = ['Citrus aurantium', 'Phoenix dactylifera', 'Olea europaea', 'Punica granatum', 'Cercis siliquastrum']
+    const route = (id: string, done: number) => {
+      const stops = names.map((n, i) => stop(i + 1, n, i < done))
+      return { id, start: { latitude: 39.47, longitude: -0.37 }, stops, captured: done, total: 5, completed: done === 5 }
+    }
+    stubBackend({
+      'GET /aventura/rutas': () => ({ routes: [route('casco-antiguo', 2), route('jardin-del-turia', 5), route('ciudad-de-las-artes', 0), route('malvarrosa', 0), route('jardin-botanico', 0)] }),
+      'GET /species': () => [],
+    })
+    renderAt('/aventura/rutas')
+    const casco = await screen.findByRole('region', { name: 'Casco antiguo' })
+    expect(within(casco).getByText('2/5')).toBeInTheDocument()
+    expect(within(casco).getAllByLabelText('Cazada')).toHaveLength(2)
+    expect(within(casco).getByRole('link', { name: 'Ver Olea europaea en el mapa' })).toHaveAttribute('href', '/mapa?verEspecie=3')
+    expect(within(casco).getByRole('link', { name: 'Ir a cazar' })).toHaveAttribute('href', '/escanear')
+    const turia = screen.getByRole('region', { name: 'Jardín del Turia' })
+    expect(within(turia).getByText('¡Ruta completada! Has ganado un sobre de semillas.')).toBeInTheDocument()
+    expect(screen.getAllByRole('region')).toHaveLength(5)
   })
 })

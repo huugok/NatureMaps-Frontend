@@ -1,4 +1,4 @@
-import { Award, ChevronRight, Circle, Image, Leaf, Lock, Music, Settings as SettingsIcon, UserRound, VolumeX } from 'lucide-react'
+import { Award, ChevronRight, Circle, Image, Leaf, Lock, MapPinned, Music, Settings as SettingsIcon, UserRound, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
@@ -221,6 +221,16 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
         </Link>
       </GuideSection>
 
+      {state.capturesEnabled && guide === null && (
+        <Link to="/aventura/rutas" className="adv-glass flex items-center gap-3 rounded-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]">
+          <MapPinned size={28} aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">{t('adv.routes.card')}</p>
+            <p className="text-small opacity-90">{t('adv.routes.cardDesc')}</p>
+          </div>
+          <ChevronRight size={20} aria-hidden="true" />
+        </Link>
+      )}
       <GuideSection step={4} active={guide}>
         <section className="adv-glass rounded-card p-4">
           <SectionTitle title={t('adv.home.achievements')} to="/aventura/logros" linkLabel={t('adv.home.seeAll')} />

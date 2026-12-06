@@ -160,6 +160,8 @@ export interface AdventureCatalog {
 export type CaptureStatus = 'registrada' | 'ya-registrada' | 'fuera-del-catalogo' | 'sin-energia' | 'sin-semillas' | 'no-coincide'
 
 export interface CaptureResult {
+  /** Rutas de descubrimiento que esta captura acaba de completar (cada una da un sobre). */
+  completedRoutes?: string[]
   status: CaptureStatus
   /** null si la planta identificada no está en el inventario de Valencia. */
   speciesId: number | null
@@ -202,6 +204,27 @@ export const openSeedPack = () => call<PackOpened>('POST', '/sobres/abrir')
  */
 export const seedHunt = (targetSpeciesId: number, found: { speciesId: number } | { scientificName: string }) =>
   call<CaptureResult>('POST', '/caza', { targetSpeciesId, ...found })
+
+export interface DiscoveryStop {
+  speciesId: number
+  scientificName: string
+  captured: boolean
+  locationId: number | null
+  latitude: number | null
+  longitude: number | null
+}
+
+export interface DiscoveryRoute {
+  id: string
+  start: { latitude: number; longitude: number }
+  stops: DiscoveryStop[]
+  captured: number
+  total: number
+  completed: boolean
+}
+
+/** Las 5 rutas de descubrimiento (5 plantas del inventario de Valencia cada una) con tu progreso. */
+export const getDiscoveryRoutes = () => call<{ routes: DiscoveryRoute[] }>('GET', '/rutas')
 
 /** Acciones del panel de pruebas (solo backend local): simular rutas, desbloquear todo o empezar de cero. */
 export type AdventureTestAction = 'ruta' | 'ruta-rapida' | 'ruta-madrugada' | 'caza' | 'sobre' | 'todo' | 'reiniciar'
