@@ -96,7 +96,6 @@ export function SeedHunt() {
   const [params] = useSearchParams()
   const virtual = params.get('virtual') === '1'
   // Caza de especies (sin semillas): al llegar a la planta se pasa directamente a hacer la foto.
-  const noSeeds = virtual && params.get('semillas') === '0'
   const [virtualIdx, setVirtualIdx] = useState<number | null>(null)
   const [virtualPos, setVirtualPos] = useState<Position>(VIRTUAL_ORIGIN)
   const startHeading = useRef(0)
@@ -166,7 +165,7 @@ export function SeedHunt() {
   }, [])
 
   const perHunt = state?.seeds?.perHunt ?? 5
-  const enoughSeeds = noSeeds || (state?.seeds?.seeds ?? 0) >= perHunt
+  const enoughSeeds = (state?.seeds?.seeds ?? 0) >= perHunt
 
   // Buscar la planta del catálogo sin cazar más cercana; se repite si la persona se mueve mucho.
   // Una vez dentro de la zona la planta queda fijada.
@@ -181,8 +180,8 @@ export function SeedHunt() {
 
   const distance = position && target ? Math.round(meters(position, target)) : null
   useEffect(() => {
-    if (phase === 'search' && distance !== null && distance <= zoneMeters && enoughSeeds) setPhase(noSeeds ? 'photo' : 'zone')
-  }, [phase, distance, enoughSeeds, zoneMeters, noSeeds])
+    if (phase === 'search' && distance !== null && distance <= zoneMeters && enoughSeeds) setPhase('zone')
+  }, [phase, distance, enoughSeeds, zoneMeters])
 
   // En pruebas, si no hay ninguna planta real cerca se pasa solo a las plantas virtuales a unos pasos.
   useEffect(() => {
@@ -212,7 +211,7 @@ export function SeedHunt() {
 
   const finish = (result: CaptureResult) => {
     const name = target ? displayName(info.get(target.speciesId), target.scientificName, lang) : ''
-    const resultState: CaptureResultState = { result, name, photo: null, virtual: virtual ? `/aventura/caza?virtual=1${noSeeds ? '&semillas=0' : ''}` : undefined }
+    const resultState: CaptureResultState = { result, name, photo: null, virtual: virtual ? '/aventura/caza?virtual=1' : undefined }
     if (result.status === 'registrada') playRewardSound()
     navigate('/aventura/captura', { state: resultState, replace: true })
   }

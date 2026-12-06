@@ -405,7 +405,6 @@ function VirtualRouteCard() {
       <h2 className="font-bold">{t('adv.virtual.title')}</h2>
       <p className="text-small">{t('adv.virtual.desc')}</p>
       <Link to="/aventura/caza?virtual=1" className="rounded-full bg-[#29A5AA] px-5 py-3 text-center font-bold text-white active:scale-95">{t('adv.virtual.start')}</Link>
-      <Link to="/aventura/caza?virtual=1&semillas=0" className="rounded-full border-2 border-[#29A5AA] px-5 py-3 text-center font-bold active:scale-95">{t('adv.virtual.startSpecies')}</Link>
     </section>
   )
 }
