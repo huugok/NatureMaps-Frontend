@@ -150,4 +150,56 @@ describe('caza con semillas', () => {
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Activar la brújula' })).not.toBeInTheDocument())
     })
   })
+
+  describe('ruta virtual en la cámara', () => {
+    const route = (id: string, names: [number, string][]) => ({
+      id, start: HERE, captured: 0, total: names.length, completed: false,
+      stops: names.map(([speciesId, scientificName]) => ({ speciesId, scientificName, captured: false, locationId: null, latitude: null, longitude: null })),
+    })
+    const routes = { routes: [route('r1', [[1, 'Citrus x aurantium'], [542, 'Platanus orientalis'], [3, 'Olea europaea']]), route('r2', [[4, 'Quercus ilex'], [5, 'Ficus carica'], [6, 'Pinus halepensis']])] }
+
+    function renderVirtual() {
+      return renderWithProviders(
+        <Routes>
+          <Route path="/aventura/caza" element={<SeedHunt />} />
+          <Route path="/aventura/captura" element={<p>Pantalla de captura</p>} />
+        </Routes>,
+        { route: '/aventura/caza?virtual=1' },
+      )
+    }
+
+    it('empieza con dos rutas, cuenta pasos y a unos 10 pasos aparece el brillo con el sobre de semillas', async () => {
+      const calls = stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes, 'POST /aventura/caza': () => captured })
+      renderVirtual()
+      fireEvent.click(await screen.findByRole('button', { name: 'Ruta virtual 1' }))
+      expect(screen.queryByRole('button', { name: 'Lanzar semilla' })).not.toBeInTheDocument()
+      const step = screen.getByRole('button', { name: 'Dar un paso' })
+      for (let i = 0; i < 9; i++) fireEvent.click(step)
+      expect(screen.queryByRole('button', { name: 'Lanzar semilla' })).not.toBeInTheDocument()
+      for (let i = 0; i < 3; i++) fireEvent.click(step)
+      const packet = await screen.findByRole('button', { name: 'Lanzar semilla' })
+      for (let i = 0; i < 5; i++) fireEvent.click(packet)
+      fireEvent.click(await screen.findByRole('button', { name: 'Hacer foto' }, { timeout: 4000 }))
+      expect(await screen.findByText('Pantalla de captura')).toBeInTheDocument()
+      expect(calls.find((c) => c.method === 'POST' && c.path === '/aventura/caza')?.body).toEqual({ targetSpeciesId: 1, speciesId: 1 })
+      expect(calls.some((c) => c.path === '/aventura/cerca')).toBe(false)
+    })
+
+    it('cada paso del acelerómetro avanza como un toque de «Dar un paso»', async () => {
+      stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes })
+      renderVirtual()
+      fireEvent.click(await screen.findByRole('button', { name: 'Ruta virtual 2' }))
+      for (let i = 0; i < 12; i++) {
+        act(() => {
+          const quiet = Object.assign(new Event('devicemotion'), { accelerationIncludingGravity: { x: 0, y: 0, z: 9.8 } })
+          const bump = Object.assign(new Event('devicemotion'), { accelerationIncludingGravity: { x: 0, y: 0, z: 13.5 } })
+          window.dispatchEvent(quiet)
+          vi.spyOn(performance, 'now').mockReturnValue(1000 + i * 600)
+          window.dispatchEvent(bump)
+        })
+      }
+      expect(await screen.findByRole('button', { name: 'Lanzar semilla' })).toBeInTheDocument()
+      vi.restoreAllMocks()
+    })
+  })
 })

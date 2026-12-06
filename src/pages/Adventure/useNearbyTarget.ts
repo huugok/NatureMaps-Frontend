@@ -1,8 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../../context/useApp'
 import { getNearbyTarget } from '../../services/adventure'
 import type { NearbyTarget } from '../../services/adventure'
-import { simulatedPosition, subscribeSimulatedPosition } from '../../services/simulatedLocation'
 import { displayName, useSpeciesInfo } from './catalogNames'
 import { directionBetween } from './nudges'
 import type { NearbyNudge } from './nudges'
@@ -17,8 +16,6 @@ export function useNearbyTarget(enabled: boolean) {
   const [found, setFound] = useState<{ target: NearbyTarget; from: { lat: number; lon: number } } | null>(null)
   const [settled, setSettled] = useState(false)
 
-  // En las pruebas (posición simulada) se vuelve a buscar cada vez que «caminas».
-  const simulated = useSyncExternalStore(subscribeSimulatedPosition, simulatedPosition)
   const supported = typeof navigator !== 'undefined' && Boolean(navigator.geolocation)
 
   useEffect(() => {
@@ -37,7 +34,7 @@ export function useNearbyTarget(enabled: boolean) {
       { timeout: 8000, maximumAge: 60_000 },
     )
     return () => { cancelled = true }
-  }, [enabled, supported, simulated])
+  }, [enabled, supported])
 
   const nudge: NearbyNudge | null = found
     ? {

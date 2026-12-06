@@ -40,7 +40,7 @@ export interface ProjectedStop {
  * distancia (lo lejano cerca del horizonte, lo cercano más abajo, como si estuviera en el suelo).
  * Sin brújula se toma como «hacia delante» la parada más cercana, para que se vea algo en un ordenador.
  */
-export function projectStops(route: DiscoveryRoute, position: Point, heading: number | null, size: { width: number; height: number }): ProjectedStop[] {
+export function projectStops(route: DiscoveryRoute, position: Point, heading: number | null, size: { width: number; height: number }, range = OVERLAY_METERS): ProjectedStop[] {
   const located = route.stops.filter((s) => s.latitude !== null && s.longitude !== null)
   const nearest = located.reduce<{ bearing: number; distance: number } | null>((best, s) => {
     const to = { latitude: s.latitude as number, longitude: s.longitude as number }
@@ -52,7 +52,7 @@ export function projectStops(route: DiscoveryRoute, position: Point, heading: nu
     const to = { latitude: s.latitude as number, longitude: s.longitude as number }
     const distance = distanceMeters(position, to)
     const delta = angleDelta(bearingBetween(position, to), facing)
-    const near = 1 - Math.min(distance, OVERLAY_METERS) / OVERLAY_METERS
+    const near = 1 - Math.min(distance, range) / range
     return {
       speciesId: s.speciesId, scientificName: s.scientificName, captured: s.captured, distance, delta,
       x: size.width / 2 + offsetForDelta(delta, size.width),
@@ -62,19 +62,57 @@ export function projectStops(route: DiscoveryRoute, position: Point, heading: nu
   })
 }
 
+/** Camino marrón rojizo: dos trazos (borde oscuro y centro claro) que dan aspecto de sendero de tierra. */
+function Trail({ d, width, opacity = 1 }: { d: string; width: number; opacity?: number }) {
+  return (
+    <g fill="none" strokeLinecap="round" opacity={opacity}>
+      <path d={d} stroke="#5A2412" strokeWidth={width + 6} opacity="0.55" />
+      <path d={d} stroke="#A34A2A" strokeWidth={width} />
+      <path d={d} stroke="#D08A5E" strokeWidth={Math.max(2, width / 4)} opacity="0.7" strokeDasharray="1 14" />
+    </g>
+  )
+}
+
+/** Camino de tierra en perspectiva: ancho junto a los pies de la persona y estrecho en la parada. */
+function Path({ from, to }: { from: { x: number; y: number }; to: { x: number; y: number } }) {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const len = Math.hypot(dx, dy) || 1
+  const nx = -dy / len
+  const ny = dx / len
+  const [w0, w1] = [64, 12]
+  const pts = [
+    [from.x + (nx * w0) / 2, from.y + (ny * w0) / 2], [to.x + (nx * w1) / 2, to.y + (ny * w1) / 2],
+    [to.x - (nx * w1) / 2, to.y - (ny * w1) / 2], [from.x - (nx * w0) / 2, from.y - (ny * w0) / 2],
+  ].map(([x, y]) => `${x},${y}`).join(' ')
+  return (
+    <g>
+      <polygon points={pts} fill="#A34A2A" fillOpacity="0.85" stroke="#5A2412" strokeWidth="4" strokeLinejoin="round" />
+      <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#E0A67C" strokeWidth="4" strokeLinecap="round" strokeDasharray="2 18" opacity="0.9" />
+    </g>
+  )
+}
+
 /**
- * Ruta sobre la cámara: línea punteada que une las paradas por orden y un brillo en el suelo en cada una
- * (las ya cazadas, apagadas). Al acercarse a unos 20 m de una sin cazar empieza la caza.
+ * Ruta sobre la cámara: un camino marrón rojizo parte de los pies de la persona y lleva a la siguiente parada
+ * sin cazar; entre paradas va más fino. En cada parada hay un brillo en el suelo (apagado si ya se cazó).
+ * Al acercarse al brillo empieza la caza. Con `glowMeters` el brillo solo aparece a esa distancia; antes se ve un punto marrón.
  */
-export function RouteOverlay({ stops, nameOf }: { stops: ProjectedStop[]; nameOf: (speciesId: number, scientificName: string) => string }) {
-  const lines = stops.slice(1).map((stop, i) => [stops[i], stop] as const).filter(([a, b]) => Math.abs(a.delta) <= 90 && Math.abs(b.delta) <= 90)
+export function RouteOverlay({ stops, nameOf, width, height, glowMeters = Infinity, range = OVERLAY_METERS }: { stops: ProjectedStop[]; nameOf: (speciesId: number, scientificName: string) => string; width: number; height: number; glowMeters?: number; range?: number }) {
+  const next = stops.find((s) => !s.captured)
+  const feet = { x: width / 2, y: height * 0.96 }
+  // Si la parada queda fuera de la pantalla el camino se inclina hacia ese lado (hay que girar).
+  const end = next ? { x: Math.max(24, Math.min(width - 24, next.x)), y: next.y } : null
+  const between = stops.slice(1).map((stop, i) => [stops[i], stop] as const).filter(([a, b]) => Math.abs(a.delta) <= 90 && Math.abs(b.delta) <= 90)
   return (
     <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
-      {lines.map(([a, b]) => (
-        <line key={`${a.speciesId}-${b.speciesId}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="white" strokeOpacity="0.75" strokeWidth="3" strokeDasharray="2 10" strokeLinecap="round" />
+      {between.map(([a, b]) => <Trail key={`${a.speciesId}-${b.speciesId}`} d={`M ${a.x} ${a.y} L ${b.x} ${b.y}`} width={5} opacity={0.8} />)}
+      {end && <Path from={feet} to={end} />}
+      {stops.filter((s) => s.visible && s.distance > glowMeters).map((s) => (
+        <circle key={`dot-${s.speciesId}`} cx={s.x} cy={s.y} r="7" fill="#A34A2A" stroke="#5A2412" strokeWidth="3" />
       ))}
-      {stops.filter((s) => s.visible).map((s) => {
-        const radius = 10 + 26 * (1 - Math.min(s.distance, OVERLAY_METERS) / OVERLAY_METERS)
+      {stops.filter((s) => s.visible && s.distance <= glowMeters).map((s) => {
+        const radius = 10 + 26 * (1 - Math.min(s.distance, range) / range)
         return (
           <g key={s.speciesId} opacity={s.captured ? 0.45 : 1}>
             <circle cx={s.x} cy={s.y} r={radius * 1.8} fill={s.captured ? '#B7C9C0' : '#9CFF6B'} opacity="0.28" className={s.captured ? '' : 'adv-zone'} />

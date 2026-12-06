@@ -1,0 +1,60 @@
+import type { DiscoveryRoute, DiscoveryStop } from '../../services/adventure'
+
+type Point = { latitude: number; longitude: number }
+
+/** Largo medio de un paso al caminar. */
+export const STRIDE_METERS = 0.7
+/** Distancia a la que aparece el brillo en la ruta virtual: unos 10 pasos. */
+export const VIRTUAL_ZONE_METERS = 7
+/** La primera parada está a unos 20 pasos; las siguientes, a 20 más girando un poco. */
+const LEG_METERS = 14
+const BEND_DEGREES = 40
+
+/** Mueve un punto `meters` hacia el rumbo `bearing` (grados, 0 = norte). */
+export function moveAlong(from: Point, bearing: number, meters: number): Point {
+  const rad = (bearing * Math.PI) / 180
+  return {
+    latitude: from.latitude + (Math.cos(rad) * meters) / 111_320,
+    longitude: from.longitude + (Math.sin(rad) * meters) / 85_000,
+  }
+}
+
+/**
+ * Ruta de prueba para andar por casa: las paradas son plantas reales del catálogo (para que la captura
+ * cuente igual), pero su posición es inventada a partir de dónde empieza la persona y hacia dónde mira,
+ * así funciona en cualquier habitación. La ruta 1 gira a la derecha en la segunda parada; la 2, a la izquierda.
+ */
+export function buildVirtualRoute(
+  id: string,
+  origin: Point,
+  heading: number,
+  stops: Pick<DiscoveryStop, 'speciesId' | 'scientificName'>[],
+  bend: 1 | -1,
+): DiscoveryRoute {
+  let at = origin
+  let bearing = heading
+  const placed: DiscoveryStop[] = stops.map((stop, index) => {
+    if (index > 0) bearing += BEND_DEGREES * bend
+    at = moveAlong(at, bearing, LEG_METERS)
+    return { ...stop, captured: false, locationId: null, latitude: at.latitude, longitude: at.longitude }
+  })
+  return { id, start: origin, stops: placed, captured: 0, total: placed.length, completed: false }
+}
+
+/** Estado interno del detector de pasos. */
+export interface StepState { low: number; above: boolean; lastStep: number }
+export const initialStepState: StepState = { low: 9.8, above: false, lastStep: 0 }
+
+/**
+ * Detecta un paso a partir de la aceleración (m/s², con gravedad): se sigue la media lenta y se cuenta un
+ * paso cada vez que la aceleración sube por encima de ella más de `THRESHOLD` (y no hace menos de 350 ms
+ * del anterior). Devuelve el nuevo estado y si hubo paso.
+ */
+const THRESHOLD = 1.6
+const MIN_INTERVAL_MS = 350
+export function detectStep(state: StepState, magnitude: number, now: number): { state: StepState; step: boolean } {
+  const low = state.low + (magnitude - state.low) * 0.1
+  const above = magnitude - low > THRESHOLD
+  const step = above && !state.above && now - state.lastStep >= MIN_INTERVAL_MS
+  return { state: { low, above, lastStep: step ? now : state.lastStep }, step }
+}

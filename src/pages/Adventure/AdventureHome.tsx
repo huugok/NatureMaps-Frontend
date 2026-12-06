@@ -16,7 +16,6 @@ import { Avatar } from './Avatar'
 import { EnergyChip } from './EnergyChip'
 import { NearbyCard } from './NearbyCard'
 import { SeedPacks } from './SeedPacks'
-import { SimulatedPositionPanel } from './SimulatedPositionPanel'
 import { useNearbyTarget } from './useNearbyTarget'
 import type { NearbyNudge } from './nudges'
 import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
@@ -284,7 +283,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
         </section>
       </GuideSection>
 
-      {state.testTools && <SimulatedPositionPanel />}
+      {state.testTools && <VirtualRouteCard />}
       {state.testTools && <TestPanel onChange={onChange} />}
 
       {dialog && (
@@ -398,6 +397,18 @@ const TEST_ACTIONS: AdventureTestAction[] = ['ruta', 'ruta-rapida', 'ruta-madrug
  * la app aún no puede hacer (terminar rutas) y caza una planta sin cámara ni Pl@ntNet,
  * para revisar logros, misiones, niveles y premios.
  */
+/** Solo pruebas: ruta virtual en la cámara para probar la caza andando por casa. */
+function VirtualRouteCard() {
+  const { t } = useApp()
+  return (
+    <section aria-label={t('adv.virtual.title')} className="adv-glass flex flex-col gap-2 rounded-card border-2 border-dashed border-[#29A5AA] p-4">
+      <h2 className="font-bold">{t('adv.virtual.title')}</h2>
+      <p className="text-small">{t('adv.virtual.desc')}</p>
+      <Link to="/aventura/caza?virtual=1" className="rounded-full bg-[#29A5AA] px-5 py-3 text-center font-bold text-white active:scale-95">{t('adv.virtual.start')}</Link>
+    </section>
+  )
+}
+
 function TestPanel({ onChange }: { onChange: (s: AdventureState) => void }) {
   const { t } = useApp()
   const [busy, setBusy] = useState(false)

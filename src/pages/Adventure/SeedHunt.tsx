@@ -1,7 +1,7 @@
-import { ArrowLeft, Camera, Image as ImageIcon, Sprout } from 'lucide-react'
+import { ArrowLeft, Camera, Image as ImageIcon } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { getDiscoveryRoutes, getNearbyTarget, seedHunt } from '../../services/adventure'
 import type { CaptureResult, DiscoveryRoute, NearbyTarget } from '../../services/adventure'
@@ -11,7 +11,8 @@ import { useAdventureState } from './adventureState'
 import { displayName, useSpeciesInfo } from './catalogNames'
 import { directionBetween } from './nudges'
 import { RouteOverlay, nearestRoute, projectStops } from './RouteOverlay'
-import { simulatedPosition, walkSimulated } from '../../services/simulatedLocation'
+import { STRIDE_METERS, VIRTUAL_ZONE_METERS, buildVirtualRoute, moveAlong } from './virtualRoute'
+import { useSteps } from './useSteps'
 import { FIELD_OF_VIEW, angleDelta, bearingBetween, offsetForDelta, useHeading } from './useHeading'
 import { playRewardSound } from './music'
 import type { CaptureResultState } from './CaptureResultPage'
@@ -20,8 +21,8 @@ import type { CaptureResultState } from './CaptureResultPage'
 const ZONE_METERS = 20
 /** Se vuelve a buscar la planta cercana cuando la persona se ha movido más de esto. */
 const REFRESH_METERS = 25
-/** Cada toque de «Avanzar» (solo con posición simulada) mueve esta distancia. */
-const STEP_METERS = 2
+/** Punto de partida de la ruta virtual (da igual dónde: solo cuentan los pasos). */
+const VIRTUAL_ORIGIN = { latitude: 39.4699, longitude: -0.3763 }
 
 function meters(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
   const dLat = (b.latitude - a.latitude) * 111_320
@@ -87,11 +88,18 @@ export function SeedHunt() {
   const navigate = useNavigate()
   const { state, error } = useAdventureState()
   const info = useSpeciesInfo(lang)
-  const position = usePosition()
+  const gps = usePosition()
   const camera = useCamera()
   const compass = useHeading()
+  const virtual = useSearchParams()[0].get('virtual') === '1'
+  const [virtualIdx, setVirtualIdx] = useState<number | null>(null)
+  const [virtualPos, setVirtualPos] = useState<Position>(VIRTUAL_ORIGIN)
+  const startHeading = useRef(0)
+  const headingRef = useRef<number | null>(null)
+  const position = virtual ? (virtualIdx !== null ? virtualPos : null) : gps
   const [routes, setRoutes] = useState<DiscoveryRoute[]>([])
-  const [target, setTarget] = useState<NearbyTarget | null>(null)
+  const [nearby, setNearby] = useState<NearbyTarget | null>(null)
+  const [virtualRoute, setVirtualRoute] = useState<DiscoveryRoute | null>(null)
   const [searched, setSearched] = useState(false)
   const lastQuery = useRef<Position | null>(null)
   const [phase, setPhase] = useState<Phase>('search')
@@ -102,6 +110,27 @@ export function SeedHunt() {
   const [message, setMessage] = useState<string | null>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const swipeStart = useRef<number | null>(null)
+
+  // Ruta virtual: cada paso (acelerómetro o botón) avanza media zancada hacia donde mira el móvil.
+  useEffect(() => { headingRef.current = compass.heading }, [compass.heading])
+  const stepForward = useCallback(() => {
+    setVirtualPos((p) => moveAlong({ latitude: p.latitude, longitude: p.longitude }, headingRef.current ?? startHeading.current, STRIDE_METERS))
+  }, [])
+  const steps = useSteps(virtual && virtualIdx !== null && phase === 'search', stepForward)
+  const startVirtual = (idx: number) => {
+    const remaining = (routes[idx]?.stops ?? []).filter((stop) => !stop.captured).slice(0, 3)
+    startHeading.current = compass.heading ?? 0
+    setVirtualPos(VIRTUAL_ORIGIN)
+    setVirtualRoute(remaining.length ? buildVirtualRoute(`virtual-${idx + 1}`, VIRTUAL_ORIGIN, startHeading.current, remaining, idx === 0 ? 1 : -1) : null)
+    setVirtualIdx(idx)
+  }
+  const virtualStop = virtualRoute?.stops[0] ?? null
+  const target: NearbyTarget | null = virtual
+    ? (virtualStop && virtualStop.latitude !== null && virtualStop.longitude !== null && position
+      ? { speciesId: virtualStop.speciesId, scientificName: virtualStop.scientificName, locationId: 0, latitude: virtualStop.latitude, longitude: virtualStop.longitude, distanceMeters: meters(position, { latitude: virtualStop.latitude, longitude: virtualStop.longitude }) }
+      : null)
+    : nearby
+  const zoneMeters = virtual ? VIRTUAL_ZONE_METERS : ZONE_METERS
 
   useEffect(() => {
     let cancelled = false
@@ -115,25 +144,25 @@ export function SeedHunt() {
   // Buscar la planta del catálogo sin cazar más cercana; se repite si la persona se mueve mucho.
   // Una vez dentro de la zona la planta queda fijada.
   useEffect(() => {
-    if (!position || phase !== 'search') return
+    if (virtual || !position || phase !== 'search') return
     if (lastQuery.current && meters(lastQuery.current, position) < REFRESH_METERS) return
     lastQuery.current = position
     getNearbyTarget(position.latitude, position.longitude)
-      .then((res) => { setTarget(res.target); setSearched(true) })
+      .then((res) => { setNearby(res.target); setSearched(true) })
       .catch(() => setSearched(true))
-  }, [position, phase])
+  }, [position, phase, virtual])
 
   const distance = position && target ? Math.round(meters(position, target)) : null
   useEffect(() => {
-    if (phase === 'search' && distance !== null && distance <= ZONE_METERS && enoughSeeds) setPhase('zone')
-  }, [phase, distance, enoughSeeds])
+    if (phase === 'search' && distance !== null && distance <= zoneMeters && enoughSeeds) setPhase('zone')
+  }, [phase, distance, enoughSeeds, zoneMeters])
 
   // Con la planta ya crecida la ilustración se desvanece y queda la cámara libre.
   useEffect(() => {
     if (phase !== 'zone' || thrown < perHunt) return
-    const grown = setTimeout(() => { setPhase('photo'); requestAnimationFrame(() => setFaded(true)) }, 1400)
+    const grown = setTimeout(() => { setPhase('photo'); if (!virtual) requestAnimationFrame(() => setFaded(true)) }, 1400)
     return () => clearTimeout(grown)
-  }, [phase, thrown, perHunt])
+  }, [phase, thrown, perHunt, virtual])
 
   const throwSeed = () => {
     if (phase !== 'zone' || thrown >= perHunt || !inView) return
@@ -185,6 +214,8 @@ export function SeedHunt() {
   }
 
   const shoot = async () => {
+    // En la ruta virtual la planta es de mentira: el disparador da la foto por buena.
+    if (virtual && target) { void check({ speciesId: target.speciesId }); return }
     const blob = await camera.snapshot()
     if (blob) void identifyBlob(blob)
     else galleryRef.current?.click()
@@ -199,17 +230,9 @@ export function SeedHunt() {
   const inView = delta === null || Math.abs(delta) <= FIELD_OF_VIEW / 2
   const offsetX = delta === null ? 0 : offsetForDelta(delta, typeof window === 'undefined' ? 390 : window.innerWidth)
 
-  const route = position ? nearestRoute(routes, position) : null
+  const route = virtual ? virtualRoute : position ? nearestRoute(routes, position) : null
   const screen = { width: typeof window === 'undefined' ? 390 : window.innerWidth, height: typeof window === 'undefined' ? 844 : window.innerHeight }
-  const projected = route && position ? projectStops(route, position, compass.heading, screen) : []
-
-  // Solo con posición simulada (pruebas): «Avanzar» da un paso hacia donde mira el móvil, para andar por casa.
-  const simulating = simulatedPosition() !== null
-  const advance = () => {
-    const toward = compass.heading ?? (position && target ? bearingBetween(position, target) : 0)
-    const rad = (toward * Math.PI) / 180
-    walkSimulated(Math.cos(rad) * STEP_METERS, Math.sin(rad) * STEP_METERS)
-  }
+  const projected = route && position ? projectStops(route, position, compass.heading, screen, virtual ? 20 : undefined) : []
 
   const name = target ? displayName(info.get(target.speciesId), target.scientificName, lang) : ''
   const direction = position && target ? directionBetween({ lat: position.latitude, lon: position.longitude }, { lat: target.latitude, lon: target.longitude }) : null
@@ -227,7 +250,7 @@ export function SeedHunt() {
       </button>
 
       {phase === 'search' && projected.length > 0 && (
-        <RouteOverlay stops={projected} nameOf={(id, scientific) => displayName(info.get(id), scientific, lang)} />
+        <RouteOverlay stops={projected} nameOf={(id, scientific) => displayName(info.get(id), scientific, lang)} width={screen.width} height={screen.height} glowMeters={virtual ? VIRTUAL_ZONE_METERS + 3 : undefined} range={virtual ? 20 : undefined} />
       )}
       {phase === 'zone' && (
         <div
@@ -257,16 +280,41 @@ export function SeedHunt() {
             <Link to="/aventura/juego" className="rounded-full bg-white px-5 py-3 font-bold text-[#0B4F52]">{t('adv.hunt.back')}</Link>
           </>
         )}
-        {state && enoughSeeds && phase === 'search' && (
+        {state && enoughSeeds && phase === 'search' && virtual && virtualIdx === null && (
+          <>
+            <p className="font-bold text-pretty">{t('adv.virtual.intro')}</p>
+            {(compass.needsPermission || steps.needsPermission) && (
+              <button type="button" onClick={() => { void compass.request(); void steps.request() }} className="rounded-full border-2 border-white/80 px-4 py-1.5 text-caption font-bold active:scale-95">{t('adv.virtual.sensors')}</button>
+            )}
+            <div className="flex gap-3">
+              {[0, 1].map((idx) => (
+                <button key={idx} type="button" disabled={!routes[idx]} onClick={() => startVirtual(idx)} className="rounded-full bg-[#A34A2A] px-5 py-3 font-bold text-white active:scale-95 disabled:opacity-50">
+                  {t(idx === 0 ? 'adv.virtual.route1' : 'adv.virtual.route2')}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {state && enoughSeeds && phase === 'search' && virtual && virtualIdx !== null && (
+          !target ? <p className="font-bold text-pretty">{t('adv.virtual.noStops')}</p> : (
+            <>
+              <p className="font-bold text-pretty" aria-live="polite">
+                {t('adv.virtual.follow')} · {t('adv.virtual.steps', { n: Math.max(0, Math.ceil(((distance ?? 0) - zoneMeters) / STRIDE_METERS)) })}
+              </p>
+              {(compass.needsPermission || steps.needsPermission) && (
+                <button type="button" onClick={() => { void compass.request(); void steps.request() }} className="rounded-full border-2 border-white/80 px-4 py-1.5 text-caption font-bold active:scale-95">{t('adv.virtual.sensors')}</button>
+              )}
+              <button type="button" onClick={stepForward} className="rounded-full bg-white px-6 py-3 font-bold text-[#0B4F52] active:scale-95">{t('adv.virtual.step')}</button>
+            </>
+          )
+        )}
+        {state && enoughSeeds && phase === 'search' && !virtual && (
           <p className="font-bold text-pretty" aria-live="polite">
             {!position ? t('adv.hunt.locating')
               : !searched ? t('adv.hunt.locating')
                 : !target ? t('adv.hunt.nothing')
                   : t('adv.hunt.approach', { distance: distance ?? 0, direction: t(`adv.dir.${direction ?? 'n'}` as Parameters<typeof t>[0]), zone: ZONE_METERS })}
           </p>
-        )}
-        {state && enoughSeeds && phase === 'search' && simulating && (
-          <button type="button" onClick={advance} className="rounded-full bg-white px-6 py-3 font-bold text-[#0B4F52] active:scale-95">{t('adv.hunt.advance', { n: STEP_METERS })}</button>
         )}
         {phase === 'zone' && (
           <>
@@ -275,8 +323,9 @@ export function SeedHunt() {
             {compass.needsPermission && (
               <button type="button" onClick={() => void compass.request()} className="rounded-full border-2 border-white/80 px-4 py-1.5 text-caption font-bold active:scale-95">{t('adv.hunt.compass')}</button>
             )}
-            <button type="button" onClick={throwSeed} disabled={thrown >= perHunt} className="rounded-full bg-[#29A5AA] px-6 py-3 font-bold disabled:opacity-50 active:scale-95">
-              <Sprout size={18} aria-hidden="true" className="mr-1.5 inline" />{t('adv.hunt.throw')}
+            <button type="button" onClick={throwSeed} disabled={thrown >= perHunt} className="flex flex-col items-center gap-1 font-bold disabled:opacity-50 active:scale-95">
+              <SeedPacket />
+              <span>{t('adv.hunt.throw')}</span>
             </button>
           </>
         )}
@@ -314,6 +363,18 @@ export function SeedHunt() {
         />
       </div>
     </div>
+  )
+}
+
+/** Botón en forma de sobre de semillas, como los del juego. */
+function SeedPacket() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 56 76" width="56" height="76" className="drop-shadow-lg">
+      <path d="M6 10 L50 10 L52 70 Q28 76 4 70 Z" fill="#F4E3B5" stroke="#8A5A2B" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M6 10 L50 10 L46 24 L10 24 Z" fill="#29A5AA" stroke="#0B4F52" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M28 58 C20 52 20 42 28 36 C36 42 36 52 28 58Z" fill="#4FA874" stroke="#2E6E48" strokeWidth="2" />
+      <path d="M28 58 L28 40" stroke="#2E6E48" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   )
 }
 

@@ -43,7 +43,7 @@ describe('ruta sobre la cámara', () => {
   })
 
   it('dibuja el nombre y la distancia de cada parada visible', () => {
-    render(<RouteOverlay stops={projectStops(route, HERE, 0, SIZE)} nameOf={(_, scientific) => scientific} />)
+    render(<RouteOverlay stops={projectStops(route, HERE, 0, SIZE)} nameOf={(_, scientific) => scientific} width={SIZE.width} height={SIZE.height} />)
     expect(screen.getByText('Planta 1')).toBeInTheDocument()
     expect(screen.getByText('22 m')).toBeInTheDocument()
   })
