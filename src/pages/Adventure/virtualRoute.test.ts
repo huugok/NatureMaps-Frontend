@@ -55,6 +55,11 @@ describe('detector de pasos', () => {
     expect(walk(pattern)).toBe(3)
   })
 
+  it('cuenta también el balanceo suave de andar normal (sin trotar)', () => {
+    const pattern = [9.8, 9.8, 9.8, 10.8, 9.8, 9.8, 10.9, 9.8, 9.8, 10.8, 9.8]
+    expect(walk(pattern)).toBe(3)
+  })
+
   it('con el móvil quieto no cuenta nada y descarta rebotes seguidos', () => {
     expect(walk(Array(30).fill(9.8))).toBe(0)
     expect(walk([9.8, 9.8, 9.8, 13, 9.8, 13, 9.8, 9.8], 100)).toBe(1)

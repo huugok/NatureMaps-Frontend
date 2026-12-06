@@ -47,11 +47,11 @@ export const initialStepState: StepState = { low: 9.8, above: false, lastStep: 0
 
 /**
  * Detecta un paso a partir de la aceleración (m/s², con gravedad): se sigue la media lenta y se cuenta un
- * paso cada vez que la aceleración sube por encima de ella más de `THRESHOLD` (y no hace menos de 350 ms
- * del anterior). Devuelve el nuevo estado y si hubo paso.
+ * paso cada vez que la aceleración sube por encima de ella más de `THRESHOLD` (0,7, sensible para que cuente andar normal sin trotar) y no hace menos de 300 ms
+ * del anterior. Devuelve el nuevo estado y si hubo paso.
  */
-const THRESHOLD = 1.6
-const MIN_INTERVAL_MS = 350
+const THRESHOLD = 0.7
+const MIN_INTERVAL_MS = 300
 export function detectStep(state: StepState, magnitude: number, now: number): { state: StepState; step: boolean } {
   const low = state.low + (magnitude - state.low) * 0.1
   const above = magnitude - low > THRESHOLD

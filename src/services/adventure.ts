@@ -163,6 +163,8 @@ export type CaptureStatus = 'registrada' | 'ya-registrada' | 'fuera-del-catalogo
 export interface CaptureResult {
   /** Rutas de descubrimiento que esta captura acaba de completar (cada una da un sobre). */
   completedRoutes?: string[]
+  /** Semillas de la bolsita regalada por encontrar una planta de una ruta (0 o ausente si no hubo). */
+  seedsGifted?: number
   status: CaptureStatus
   /** null si la planta identificada no está en el inventario de Valencia. */
   speciesId: number | null

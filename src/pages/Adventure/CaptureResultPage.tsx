@@ -41,6 +41,9 @@ export function CaptureResultPage() {
         {result.newAchievements.length > 0 && (
           <p role="status" className="font-bold">{t('adv.ach.new', { name: result.newAchievements.map((id) => achievementName(id, lang, form)).join(', ') })}</p>
         )}
+        {result.seedsGifted !== undefined && result.seedsGifted > 0 && (
+          <p role="status" className="font-bold text-[#0B4F52]">{t('adv.capture.gift', { n: result.seedsGifted })}</p>
+        )}
         {result.completedRoutes && result.completedRoutes.length > 0 && (
           <p role="status" className="font-bold text-[#0B4F52]">{t('adv.routes.completed')}</p>
         )}
