@@ -62,6 +62,12 @@ self.addEventListener('fetch', event => {
 export default defineConfig({
   define: { 'import.meta.env.VITE_OFFLINE_BUILD_ID': JSON.stringify(offlineBuildId) },
   plugins: [react(), tailwindcss(), offlineShell()],
+  // Para probar en un móvil real a través de un túnel HTTPS: con VITE_API_URL=/api el navegador
+  // llama a este mismo servidor y Vite reenvía al backend local (así no hay CORS ni cookies cruzadas).
+  server: {
+    allowedHosts: true,
+    proxy: { '/api': { target: 'http://localhost:3000', rewrite: (path) => path.replace(/^\/api/, '') } },
+  },
   test: {
     globals: true,
     environment: 'jsdom',
