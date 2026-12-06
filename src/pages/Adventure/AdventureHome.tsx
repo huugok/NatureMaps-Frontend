@@ -20,7 +20,7 @@ import { useNearbyTarget } from './useNearbyTarget'
 import type { NearbyNudge } from './nudges'
 import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
 import { backgroundMusic, musicEnabled, setMusicEnabled, startBackgroundMusic, stopBackgroundMusic, subscribeBackgroundMusic } from './music'
-import { ACHIEVEMENT_COLORS, achievementName, rewardName } from './names'
+import { ACHIEVEMENT_COLORS, achievementName, baseTitle, rewardName } from './names'
 
 const REWARD_ICONS: Record<RewardType, typeof Award> = { title: Award, frame: Circle, background: Image, melody: Music }
 const REWARD_ORDER: RewardType[] = ['title', 'frame', 'background', 'melody']
@@ -85,7 +85,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
 
   const daily = state.missions.filter((m) => m.period === 'diaria' && !m.pending)
   const dailyMission = daily.find((m) => !m.claimed) ?? null
-  const title = profile.applied.title ? rewardName(profile.applied.title, lang, form) : null
+  const title = profile.applied.title ? rewardName(profile.applied.title, lang, form) : baseTitle(lang, form)
   const percent = Math.round((state.xpInLevel / state.xpForNext) * 100)
 
   const finishGuide = () => {

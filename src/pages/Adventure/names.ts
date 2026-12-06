@@ -119,6 +119,17 @@ export function rewardName(id: string, lang: Language, form: TitleForm): string 
   return pick(REWARDS[lang][id], form, id)
 }
 
+const BASE_TITLE: Record<Language, Forms> = {
+  es: { ella: 'Aventurera', el: 'Aventurero', neutro: 'Aventura' },
+  va: { ella: 'Aventurera', el: 'Aventurer', neutro: 'Aventura' },
+  en: { ella: 'Adventurer', el: 'Adventurer', neutro: 'Adventurer' },
+}
+
+/** Título de partida: el que se ve mientras no se aplique ningún premio de título. */
+export function baseTitle(lang: Language, form: TitleForm): string {
+  return BASE_TITLE[lang][form]
+}
+
 /** Colores de cada logro (insignia y barra), los mismos que el diseño. */
 export const ACHIEVEMENT_COLORS: Record<string, [string, string]> = {
   explorador: ['#2E7D4F', '#6CC08B'],
