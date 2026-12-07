@@ -85,9 +85,7 @@ function RouteCard({
 }) {
   const { t, lang } = useApp();
   const completed = !inProgress && progress?.completed === true;
-  const progressPercent = progress && !progress.completed && route.stopsCount > 0
-    ? Math.min(100, Math.round((progress.discoveredStopIds.length / route.stopsCount) * 100))
-    : 0;
+  const progressPercent = progress && !progress.completed ? progress.percent : 0;
   return (
     <div className="rounded-card bg-surface shadow-raised">
       <button

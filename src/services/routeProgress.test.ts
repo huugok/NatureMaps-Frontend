@@ -48,6 +48,7 @@ describe('routeProgress', () => {
       currentStop: 0,
       discoveredStopIds: [],
       completed: false,
+      percent: 0,
     });
     expect(sanitizeRouteProgress({ routeId: 3, startedAt: 10, discoveredStopIds: ['planta-1', '', 42, 'planta-1'] })).toEqual({
       routeId: 3,
@@ -55,11 +56,21 @@ describe('routeProgress', () => {
       currentStop: 0,
       discoveredStopIds: ['planta-1'],
       completed: false,
+      percent: 0,
+    });
+    expect(sanitizeRouteProgress({ routeId: 3, startedAt: 10, completed: true })).toEqual({
+      routeId: 3,
+      startedAt: 10,
+      currentStop: 0,
+      discoveredStopIds: [],
+      completed: true,
+      percent: 100,
     });
   });
 
-  it('persiste, lee, avanza paradas sin colisionar planta/POI y completa al descubrir todas', () => {
+  it('persiste, lee, avanza paradas y recalcula percent con cada parada descubierta', () => {
     const started = startRouteProgress(5, 1000);
+    expect(started.percent).toBe(0);
     expect(loadRouteProgress(5)).toEqual(started);
 
     // Paradas 0 (planta-1) y 1 (poi-1) comparten id numérico 1 pero claves distintas.
@@ -67,6 +78,7 @@ describe('routeProgress', () => {
     expect(step1.discoveredStopIds).toEqual([stopProgressId(stops[0])]);
     expect(step1.currentStop).toBe(1);
     expect(step1.completed).toBe(false);
+    expect(step1.percent).toBe(33);
 
     const derived1 = deriveRouteProgress(step1, stops);
     expect(derived1.discoveredCount).toBe(1);
@@ -78,6 +90,7 @@ describe('routeProgress', () => {
     const done = markStopsDiscovered(step1, stops, [1, 2]);
     expect(done.completed).toBe(true);
     expect(done.currentStop).toBe(3);
+    expect(done.percent).toBe(100);
     saveRouteProgress(done);
 
     const derivedDone = deriveRouteProgress(loadRouteProgress(5), stops);

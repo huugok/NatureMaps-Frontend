@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -10,12 +10,13 @@ import {
   finishRouteProgress,
   loadActiveRouteProgress,
   loadRouteProgress,
+  markStopsDiscovered,
   saveRouteProgress,
   setApproachingRouteId,
   startRouteProgress,
 } from '../../services/routeProgress'
 import { RoutesList } from './RoutesList'
-import type { RouteSummary } from '../../services/routes'
+import type { RouteStop, RouteSummary } from '../../services/routes'
 
 // El listado habla con GET /routes a través de services/routes; se simula el
 // servicio (el contrato HTTP lo cubren los tests del backend).
@@ -178,28 +179,43 @@ describe('RoutesList', () => {
     expect(within(cards[1]!).queryByText(/En curso/)).toBeNull()
     firstRender.unmount()
 
-    // Caso 2: haciendo la ruta 2 (sesión activa recién iniciada y al avanzar una parada).
+    // Caso 2: haciendo la ruta 2 (sesión activa recién iniciada y actualización en vivo con ROUTE_PROGRESS_EVENT).
     window.localStorage.clear()
+    const stops5: RouteStop[] = [
+      { kind: 'poi', id: 1, name: 'P1', latitude: 39.471, longitude: -0.371, speciesId: null },
+      { kind: 'poi', id: 2, name: 'P2', latitude: 39.472, longitude: -0.372, speciesId: null },
+      { kind: 'poi', id: 3, name: 'P3', latitude: 39.473, longitude: -0.373, speciesId: null },
+      { kind: 'poi', id: 4, name: 'P4', latitude: 39.474, longitude: -0.374, speciesId: null },
+      { kind: 'poi', id: 5, name: 'P5', latitude: 39.475, longitude: -0.375, speciesId: null },
+    ]
     const active = startRouteProgress(2)
-    const secondRender = renderWithProviders(<RoutesList />, { route: '/rutas' })
+    renderWithProviders(<RoutesList />, { route: '/rutas' })
     const listActive = await screen.findByRole('list', { name: 'Rutas' })
     const cardsActive = Array.from(listActive.children) as HTMLElement[]
     expect(cardsActive[0]).toHaveTextContent('Monumentos del casco antiguo')
     expect(within(cardsActive[0]!).getByText('En curso · 0 %')).toBeInTheDocument()
     expect(cardsActive[1]).toHaveTextContent('Azahar y sombra del Carmen')
     expect(cardsActive[2]).toHaveTextContent('Jardines del Turia')
-    secondRender.unmount()
 
-    saveRouteProgress({ ...active, currentStop: 1, discoveredStopIds: ['poi-1'] })
-    renderWithProviders(<RoutesList />, { route: '/rutas' })
-    const listProgress = await screen.findByRole('list', { name: 'Rutas' })
-    const cardsProgress = Array.from(listProgress.children) as HTMLElement[]
-    expect(cardsProgress[0]).toHaveTextContent('Monumentos del casco antiguo')
-    expect(within(cardsProgress[0]!).getByText('En curso · 20 %')).toBeInTheDocument()
+    // Al marcar paradas nuevas (1/5 = 20 % y 2/5 = 40 %), el badge refleja el percent persistido en vivo.
+    const step1 = markStopsDiscovered(active, stops5, [0])
+    act(() => { saveRouteProgress(step1) })
+    expect(within(cardsActive[0]!).getByText('En curso · 20 %')).toBeInTheDocument()
+
+    const step2 = markStopsDiscovered(step1, stops5, [1])
+    act(() => { saveRouteProgress(step2) })
+    expect(within(cardsActive[0]!).getByText('En curso · 40 %')).toBeInTheDocument()
   })
 
   it('NM-20: ciclo completo reinicio → En curso · 0 % → cancelación («En curso · X %») → finalización («Completada»)', async () => {
     const user = userEvent.setup()
+    const stops5: RouteStop[] = [
+      { kind: 'poi', id: 1, name: 'P1', latitude: 39.471, longitude: -0.371, speciesId: null },
+      { kind: 'poi', id: 2, name: 'P2', latitude: 39.472, longitude: -0.372, speciesId: null },
+      { kind: 'poi', id: 3, name: 'P3', latitude: 39.473, longitude: -0.373, speciesId: null },
+      { kind: 'poi', id: 4, name: 'P4', latitude: 39.474, longitude: -0.374, speciesId: null },
+      { kind: 'poi', id: 5, name: 'P5', latitude: 39.475, longitude: -0.375, speciesId: null },
+    ]
     const routes = [
       route({ id: 1, name: 'Azahar y sombra del Carmen', stopsCount: 4 }),
       route({ id: 2, name: 'Monumentos del casco antiguo', theme: 'cultural', shape: 'lineal', stopsCount: 5 }),
@@ -213,6 +229,7 @@ describe('RoutesList', () => {
       currentStop: 5,
       discoveredStopIds: ['poi-1', 'poi-2', 'poi-3', 'poi-4', 'poi-5'],
       completed: true,
+      percent: 100,
     })
     finishRouteProgress(2)
 
@@ -239,14 +256,9 @@ describe('RoutesList', () => {
     expect(within(cardsRestarted[0]!).getByText('En curso · 0 %')).toBeInTheDocument()
     view2.unmount()
 
-    // 3. Descubre 2 de 5 paradas (40 %) y cancela explícitamente -> «En curso · 40 %» y sigue priorizada.
-    saveRouteProgress({
-      routeId: 2,
-      startedAt: 2000,
-      currentStop: 2,
-      discoveredStopIds: ['poi-1', 'poi-2'],
-      completed: false,
-    })
+    // 3. Descubre 2 de 5 paradas (percent=40) y cancela explícitamente -> «En curso · 40 %» y sigue priorizada.
+    const partial = markStopsDiscovered(loadRouteProgress(2)!, stops5, [0, 1])
+    saveRouteProgress(partial)
     cancelRouteProgress(2)
 
     const view3 = renderWithProviders(<RoutesList />, { route: '/rutas' })
@@ -258,13 +270,7 @@ describe('RoutesList', () => {
     view3.unmount()
 
     // 4. Al volver a completarla -> vuelve a mostrar «Completada».
-    saveRouteProgress({
-      routeId: 2,
-      startedAt: 2000,
-      currentStop: 5,
-      discoveredStopIds: ['poi-1', 'poi-2', 'poi-3', 'poi-4', 'poi-5'],
-      completed: true,
-    })
+    saveRouteProgress(markStopsDiscovered(partial, stops5, [2, 3, 4]))
     finishRouteProgress(2)
 
     renderWithProviders(<RoutesList />, { route: '/rutas' })

@@ -17,6 +17,7 @@ export interface RouteProgress {
   currentStop: number;
   discoveredStopIds: string[];
   completed: boolean;
+  percent: number;
 }
 
 export interface DerivedRouteProgress {
@@ -58,12 +59,17 @@ export function sanitizeRouteProgress(raw: unknown): RouteProgress | null {
   }
 
   const completed = candidate.completed === true;
+  const rawPercent = candidate.percent;
+  const percent = typeof rawPercent === 'number' && Number.isFinite(rawPercent)
+    ? Math.min(100, Math.max(0, Math.round(rawPercent)))
+    : completed ? 100 : 0;
   return {
     routeId,
     startedAt,
     currentStop,
     discoveredStopIds: [...discoveredSet],
     completed,
+    percent,
   };
 }
 
@@ -129,7 +135,9 @@ export function loadAllRouteProgress(): Record<number, RouteProgress> {
 }
 
 /** Persiste el progreso de una ruta como activa y en el registro del catálogo. */
-export function saveRouteProgress(progress: RouteProgress): boolean {
+export function saveRouteProgress(
+  progress: Omit<RouteProgress, 'percent'> & { percent?: number },
+): boolean {
   const clean = sanitizeRouteProgress(progress);
   if (!clean) return false;
   let saved = false;
@@ -195,6 +203,7 @@ export function startRouteProgress(routeId: number, startedAt = Date.now()): Rou
     currentStop: 0,
     discoveredStopIds: [],
     completed: false,
+    percent: 0,
   };
   try {
     window.localStorage.removeItem(APPROACHING_ROUTE_STORAGE_KEY);
@@ -213,7 +222,7 @@ export function finishRouteProgress(routeId: number): boolean {
   let ok = true;
   if (existing) {
     const map = readAllMap();
-    map[String(routeId)] = { ...existing, completed: true };
+    map[String(routeId)] = { ...existing, completed: true, percent: 100 };
     if (!writeAllMap(map)) ok = false;
   }
   try {
@@ -348,12 +357,19 @@ export function markStopsDiscovered(
   };
   const derived = deriveRouteProgress(candidate, stops);
   const nextCurrent = derived.nextStopIndex >= 0 ? derived.nextStopIndex : stops.length;
-  if (!added && nextCurrent === progress.currentStop && derived.completed === progress.completed) {
+  const nextPercent = derived.percent;
+  if (
+    !added &&
+    nextCurrent === progress.currentStop &&
+    derived.completed === progress.completed &&
+    nextPercent === progress.percent
+  ) {
     return progress;
   }
   return {
     ...candidate,
     currentStop: nextCurrent,
     completed: derived.completed,
+    percent: nextPercent,
   };
 }

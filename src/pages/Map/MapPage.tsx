@@ -1276,6 +1276,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
           prev.startedAt === next.startedAt &&
           prev.currentStop === next.currentStop &&
           prev.completed === next.completed &&
+          prev.percent === next.percent &&
           prev.discoveredStopIds.length === next.discoveredStopIds.length &&
           prev.discoveredStopIds.every((id, index) => id === next.discoveredStopIds[index])
         ) {
