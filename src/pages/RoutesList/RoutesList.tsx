@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Footprints, MapPin, RotateCcw, Route as RouteIcon } from 'lucide-react';
 import { Page } from '../../components/Page';
@@ -10,7 +10,10 @@ import { routeStore } from '../../services/offlineRouteStorage';
 import {
   ROUTE_PROGRESS_EVENT,
   clearRouteProgress,
+  isRouteInProgress,
+  loadActiveRouteProgress,
   loadAllRouteProgress,
+  loadApproachingRouteId,
   startRouteProgress,
 } from '../../services/routeProgress';
 import type { RouteProgress } from '../../services/routeProgress';
@@ -50,21 +53,38 @@ function ShapeBadge({ shape }: { shape: RouteShape }) {
   return <Badge>{shape === 'circular' ? t('routes.shape.circular') : t('routes.shape.lineal')}</Badge>;
 }
 
+interface ProgressSnapshot {
+  byRoute: Record<number, RouteProgress>;
+  approachingId: number | null;
+  activeInProgressId: number | null;
+}
+
+function readProgressSnapshot(): ProgressSnapshot {
+  const active = loadActiveRouteProgress();
+  return {
+    byRoute: loadAllRouteProgress(),
+    approachingId: loadApproachingRouteId(),
+    activeInProgressId: active && !active.completed ? active.routeId : null,
+  };
+}
+
 function RouteCard({
   route,
   available,
   progress,
+  inProgress,
   onOpen,
   onRestart,
 }: {
   route: RouteSummary;
   available: boolean;
   progress?: RouteProgress;
+  inProgress: boolean;
   onOpen: (route: RouteSummary) => void;
   onRestart: (route: RouteSummary) => void;
 }) {
   const { t, lang } = useApp();
-  const completed = progress?.completed === true;
+  const completed = !inProgress && progress?.completed === true;
   return (
     <div className="rounded-card bg-surface shadow-raised">
       <button
@@ -81,6 +101,7 @@ function RouteCard({
         <div className="mt-2 flex flex-wrap gap-2">
           <ThemeBadge theme={route.theme} />
           {available && <Badge>{t('routeOffline.available')}</Badge>}
+          {inProgress && <Badge solid>{t('routes.inProgress')}</Badge>}
           {completed && <Badge solid>{t('routes.completed')}</Badge>}
         </div>
         <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
@@ -120,10 +141,10 @@ export function RoutesList() {
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [downloaded, setDownloaded] = useState<Set<number>>(() => new Set());
-  const [progressByRoute, setProgressByRoute] = useState<Record<number, RouteProgress>>(() => loadAllRouteProgress());
+  const [progressSnapshot, setProgressSnapshot] = useState<ProgressSnapshot>(readProgressSnapshot);
 
   useEffect(() => {
-    const refreshProgress = () => setProgressByRoute(loadAllRouteProgress());
+    const refreshProgress = () => setProgressSnapshot(readProgressSnapshot());
     window.addEventListener(ROUTE_PROGRESS_EVENT, refreshProgress);
     window.addEventListener('focus', refreshProgress);
     return () => {
@@ -131,6 +152,18 @@ export function RoutesList() {
       window.removeEventListener('focus', refreshProgress);
     };
   }, []);
+
+  // La ruta en curso (yendo al inicio o con seguimiento activo) va siempre primera.
+  const orderedRoutes = useMemo(() => {
+    if (state.status !== 'ready') return [];
+    const { byRoute, approachingId, activeInProgressId } = progressSnapshot;
+    const priorityOf = (id: number): number => {
+      if (approachingId === id || activeInProgressId === id) return 0;
+      if (isRouteInProgress(id, byRoute, approachingId)) return 1;
+      return 2;
+    };
+    return [...state.routes].sort((a, b) => priorityOf(a.id) - priorityOf(b.id));
+  }, [state, progressSnapshot]);
 
   useEffect(() => {
     let active = true;
@@ -214,14 +247,15 @@ export function RoutesList() {
       {state.status === 'ready' && state.routes.length === 0 && (
         <EmptyState icon={RouteIcon} title={t('routes.empty')} description={t('routes.emptyDesc')} />
       )}
-      {state.status === 'ready' && state.routes.length > 0 && (
+      {state.status === 'ready' && orderedRoutes.length > 0 && (
         <ul ref={listRef} className="flex flex-col gap-3" aria-label={t('routes.title')}>
-          {state.routes.map((route) => (
+          {orderedRoutes.map((route) => (
             <li key={route.id}>
               <RouteCard
                 route={route}
                 available={downloaded.has(route.id)}
-                progress={progressByRoute[route.id]}
+                progress={progressSnapshot.byRoute[route.id]}
+                inProgress={isRouteInProgress(route.id, progressSnapshot.byRoute, progressSnapshot.approachingId)}
                 onOpen={openRoute}
                 onRestart={restartRoute}
               />

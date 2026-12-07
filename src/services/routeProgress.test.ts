@@ -2,14 +2,18 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { RouteStop } from './routes';
 import {
   ACTIVE_ROUTE_STORAGE_KEY,
+  APPROACHING_ROUTE_STORAGE_KEY,
   clearRouteProgress,
   deriveRouteProgress,
+  isRouteInProgress,
   loadActiveRouteProgress,
   loadAllRouteProgress,
+  loadApproachingRouteId,
   loadRouteProgress,
   markStopsDiscovered,
   sanitizeRouteProgress,
   saveRouteProgress,
+  setApproachingRouteId,
   startRouteProgress,
   stopProgressId,
 } from './routeProgress';
@@ -95,5 +99,25 @@ describe('routeProgress', () => {
 
     clearRouteProgress(1);
     expect(loadRouteProgress(1)).toBeNull();
+  });
+
+  it('persiste y sanea el estado «yendo al inicio» y detecta rutas en curso', () => {
+    window.localStorage.setItem(APPROACHING_ROUTE_STORAGE_KEY, 'no-valido');
+    expect(loadApproachingRouteId()).toBeNull();
+
+    setApproachingRouteId(2);
+    expect(loadApproachingRouteId()).toBe(2);
+    expect(isRouteInProgress(2, {}, 2)).toBe(true);
+    expect(isRouteInProgress(1, {}, 2)).toBe(false);
+
+    // Al iniciar la ruta se limpia el estado de aproximación y sigue en curso por progreso activo.
+    const started = startRouteProgress(2, 500);
+    expect(loadApproachingRouteId()).toBeNull();
+    expect(isRouteInProgress(2, { 2: started }, null)).toBe(true);
+
+    // Al completarla deja de estar en curso.
+    const completed = markStopsDiscovered(started, stops, [0, 1, 2]);
+    saveRouteProgress(completed);
+    expect(isRouteInProgress(2, { 2: completed }, null)).toBe(false);
   });
 });

@@ -13,9 +13,11 @@ import {
   ROUTE_PROGRESS_EVENT,
   deriveRouteProgress,
   loadActiveRouteProgress,
+  loadApproachingRouteId,
   loadRouteProgress,
   markStopsDiscovered,
   saveRouteProgress,
+  setApproachingRouteId,
   startRouteProgress,
 } from '../../services/routeProgress';
 import type { RouteProgress, StopProgressState } from '../../services/routeProgress';
@@ -91,6 +93,8 @@ const NEARBY_REFRESH_METERS = 200;
 const POI_CACHE_TTL_MS = 5 * 60 * 1000;
 // Radio propuesto para considerar que se ha llegado al inicio de la ruta.
 const ARRIVAL_RADIUS_M = 50;
+// Tiempo que permanece visible el seguimiento tras completar la última parada.
+const COMPLETED_DISMISS_MS = 15_000;
 
 const poiAreaCache = new Map<string, { savedAt: number; items: Array<{id: number; name: string; lat: number; lon: number; distance: number}> }>();
 
@@ -177,7 +181,12 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // borra con «Limpiar mapa» o al iniciar otra.
   const verRutaRaw = searchParams.get('verRuta');
   const paramRouteId = verRutaRaw !== null && /^\d+$/.test(verRutaRaw) ? Number(verRutaRaw) : null;
-  const [savedRouteId, setSavedRouteId] = useState<number | null>(() => getPaintedRoute() ?? loadActiveRouteProgress()?.routeId ?? null);
+  const [savedRouteId, setSavedRouteId] = useState<number | null>(() => {
+    const painted = getPaintedRoute();
+    if (painted !== null) return painted;
+    const active = loadActiveRouteProgress();
+    return active && !active.completed ? active.routeId : null;
+  });
   const routeId = paramRouteId ?? savedRouteId;
   const routeVisible = routeId !== null;
   const accessActive = searchParams.has('irAlInicio');
@@ -185,11 +194,17 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const [arrivedNotice, setArrivedNotice] = useState(false);
   const [userCoords, setUserCoords] = useState<Coordinates | null>(null);
   const [activeRoute, setActiveRoute] = useState<RouteProgress | null>(() => {
-    const initialId = paramRouteId ?? getPaintedRoute() ?? loadActiveRouteProgress()?.routeId ?? null;
+    const painted = getPaintedRoute();
+    const active = loadActiveRouteProgress();
+    const initialId = paramRouteId ?? painted ?? (active && !active.completed ? active.routeId : null);
     return initialId !== null ? loadRouteProgress(initialId) : null;
   });
   const [loadedRoute, setLoadedRoute] = useState<RouteDetail | null>(null);
   const [gpsSignalLost, setGpsSignalLost] = useState(false);
+  const searchParamsRef = useRef(searchParams);
+  useEffect(() => {
+    searchParamsRef.current = searchParams;
+  }, [searchParams]);
   const navigate = useNavigate();
   // Zonas verdes (NM-08, PA 3011): capa apagada por defecto para no cargar el
   // mapa; `?zona=<grupo>` la enciende, resalta ese parque y lo encuadra.
@@ -1375,11 +1390,18 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     return () => clearTimeout(timer);
   }, [arrived, accessInfo]);
 
+  // Marca la ruta en estado «yendo al inicio» para que el catálogo la muestre en curso.
+  useEffect(() => {
+    if (!accessActive || routeId === null) return;
+    setApproachingRouteId(routeId);
+  }, [accessActive, routeId]);
+
   function cancelAccess() {
     accessRequestedRef.current = false;
     accessLayerRef.current?.remove();
     accessLayerRef.current = null;
     setAccessInfo(null);
+    setApproachingRouteId(null);
     const next = new URLSearchParams(searchParams);
     next.delete('irAlInicio');
     setSearchParams(next, { replace: true });
@@ -1413,6 +1435,24 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     saveRouteProgress(updated);
   }, [trackingActive, activeRoute, activeRouteDetail, livePosition]);
 
+  // Al completar la ruta, oculta toda la interfaz de seguimiento tras 15 s
+  // manteniendo el progreso y la insignia «Completada» persistidos en localStorage.
+  useEffect(() => {
+    if (!trackingActive || !derivedProgress?.completed || routeId === null) return;
+    const timer = setTimeout(() => {
+      clearPaintedRoute();
+      setSavedRouteId(null);
+      setLoadedRoute(null);
+      if (searchParamsRef.current.has('verRuta') || searchParamsRef.current.has('irAlInicio')) {
+        const next = new URLSearchParams(searchParamsRef.current);
+        next.delete('verRuta');
+        next.delete('irAlInicio');
+        setSearchParams(next, { replace: true });
+      }
+    }, COMPLETED_DISMISS_MS);
+    return () => clearTimeout(timer);
+  }, [trackingActive, derivedProgress?.completed, routeId, setSearchParams]);
+
   // «Reanudar ruta» (PA2): centra en la ubicación actual si hay GPS o en la
   // siguiente parada pendiente, conservando el progreso acumulado.
   function resumeRoute() {
@@ -1426,6 +1466,9 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   }
 
   const clearRoute = () => {
+    if (routeId !== null && loadApproachingRouteId() === routeId) {
+      setApproachingRouteId(null);
+    }
     clearPaintedRoute();
     setSavedRouteId(null);
     if (paramRouteId !== null) setSearchParams({}, { replace: true });
@@ -1946,11 +1989,11 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       )}
 
       {trackingActive && activeRouteDetail && derivedProgress && (
-        <div className="pointer-events-none absolute bottom-9 left-4 right-20 z-[1005]">
+        <div className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom,0px)+5.75rem)] left-4 right-20 z-[1110]">
           {derivedProgress.completed ? (
             <p
               role="status"
-              className="pointer-events-auto rounded-card border border-catalog-line bg-catalog-soft px-4 py-3 text-small font-bold text-catalog-night shadow-float"
+              className="pointer-events-auto max-w-full rounded-card border border-catalog-line bg-catalog-soft px-4 py-3 text-small leading-snug font-bold whitespace-normal break-words text-catalog-night shadow-float"
             >
               {t('map.routeCompleted')}
             </p>

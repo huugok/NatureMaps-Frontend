@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { savedRoute } from '../../test/routeOfflineFixtures'
 import { createMemoryRouteStore, notifyRouteDownloads, setOfflineRouteStore } from '../../services/offlineRouteStorage'
-import { loadRouteProgress, saveRouteProgress } from '../../services/routeProgress'
+import { loadRouteProgress, saveRouteProgress, setApproachingRouteId, startRouteProgress } from '../../services/routeProgress'
 import { RoutesList } from './RoutesList'
 import type { RouteSummary } from '../../services/routes'
 
@@ -148,5 +148,35 @@ describe('RoutesList', () => {
     expect(screen.getByText('Mapa reiniciado')).toBeInTheDocument()
     expect(loadRouteProgress(1)?.completed).toBe(false)
     expect(loadRouteProgress(1)?.discoveredStopIds).toEqual([])
+  })
+
+  it('NM-20: coloca primera y con etiqueta «En curso» la ruta a la que se está yendo o haciéndose', async () => {
+    const routes = [
+      route({ id: 1, name: 'Azahar y sombra del Carmen' }),
+      route({ id: 2, name: 'Monumentos del casco antiguo', theme: 'cultural', shape: 'lineal', stopsCount: 5 }),
+      route({ id: 3, name: 'Jardines del Turia' }),
+    ]
+    mockFetchRouteList.mockResolvedValue(routes)
+
+    // Caso 1: yendo hacia la ruta 2 («Ir a la ruta»).
+    setApproachingRouteId(2)
+    const firstRender = renderWithProviders(<RoutesList />, { route: '/rutas' })
+    const list = await screen.findByRole('list', { name: 'Rutas' })
+    const cards = Array.from(list.children) as HTMLElement[]
+    expect(cards[0]).toHaveTextContent('Monumentos del casco antiguo')
+    expect(within(cards[0]!).getByText('En curso')).toBeInTheDocument()
+    expect(within(cards[1]!).queryByText('En curso')).toBeNull()
+    firstRender.unmount()
+
+    // Caso 2: haciendo la ruta 2 (progreso activo).
+    window.localStorage.clear()
+    startRouteProgress(2)
+    renderWithProviders(<RoutesList />, { route: '/rutas' })
+    const listActive = await screen.findByRole('list', { name: 'Rutas' })
+    const cardsActive = Array.from(listActive.children) as HTMLElement[]
+    expect(cardsActive[0]).toHaveTextContent('Monumentos del casco antiguo')
+    expect(within(cardsActive[0]!).getByText('En curso')).toBeInTheDocument()
+    expect(cardsActive[1]).toHaveTextContent('Azahar y sombra del Carmen')
+    expect(cardsActive[2]).toHaveTextContent('Jardines del Turia')
   })
 })

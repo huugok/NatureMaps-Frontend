@@ -6,6 +6,7 @@ import type { RouteStop } from './routes';
 
 export const ACTIVE_ROUTE_STORAGE_KEY = 'naturemaps:activeRoute';
 export const ROUTE_PROGRESS_STORAGE_KEY = 'naturemaps:routeProgress';
+export const APPROACHING_ROUTE_STORAGE_KEY = 'naturemaps:approachingRoute';
 export const ROUTE_PROGRESS_EVENT = 'naturemaps-route-progress';
 
 export type StopProgressState = 'discovered' | 'active' | 'pending';
@@ -145,6 +146,47 @@ export function saveRouteProgress(progress: RouteProgress): boolean {
   return saved && mapSaved;
 }
 
+/** Lee el id de la ruta hacia cuyo inicio se dirige el usuario («Ir a la ruta»). */
+export function loadApproachingRouteId(): number | null {
+  try {
+    const raw = window.localStorage.getItem(APPROACHING_ROUTE_STORAGE_KEY);
+    if (!raw) return null;
+    const id = Number(raw);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Marca o limpia la ruta a la que el usuario está yendo («Ir a la ruta»). */
+export function setApproachingRouteId(routeId: number | null): boolean {
+  let ok = true;
+  try {
+    if (routeId === null) {
+      window.localStorage.removeItem(APPROACHING_ROUTE_STORAGE_KEY);
+    } else if (Number.isInteger(routeId) && routeId > 0) {
+      window.localStorage.setItem(APPROACHING_ROUTE_STORAGE_KEY, String(routeId));
+    } else {
+      return false;
+    }
+  } catch {
+    ok = false;
+  }
+  notifyProgressChange();
+  return ok;
+}
+
+/** Devuelve si una ruta está en curso (yendo al inicio o con seguimiento activo). */
+export function isRouteInProgress(
+  routeId: number,
+  progressByRoute: Record<number, RouteProgress>,
+  approachingRouteId: number | null,
+): boolean {
+  if (approachingRouteId === routeId) return true;
+  const progress = progressByRoute[routeId];
+  return progress !== undefined && !progress.completed;
+}
+
 /** Crea y guarda el estado inicial de una ruta recién iniciada o reiniciada. */
 export function startRouteProgress(routeId: number, startedAt = Date.now()): RouteProgress {
   const initial: RouteProgress = {
@@ -154,6 +196,9 @@ export function startRouteProgress(routeId: number, startedAt = Date.now()): Rou
     discoveredStopIds: [],
     completed: false,
   };
+  try {
+    window.localStorage.removeItem(APPROACHING_ROUTE_STORAGE_KEY);
+  } catch { /* modo privado */ }
   saveRouteProgress(initial);
   return initial;
 }
@@ -165,6 +210,9 @@ export function clearRouteProgress(routeId: number): boolean {
     const active = loadActiveRouteProgress();
     if (active && active.routeId === routeId) {
       window.localStorage.removeItem(ACTIVE_ROUTE_STORAGE_KEY);
+    }
+    if (loadApproachingRouteId() === routeId) {
+      window.localStorage.removeItem(APPROACHING_ROUTE_STORAGE_KEY);
     }
   } catch {
     ok = false;

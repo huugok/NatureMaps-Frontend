@@ -12,6 +12,7 @@ import {
   clearRouteProgress,
   deriveRouteProgress,
   loadRouteProgress,
+  setApproachingRouteId,
   startRouteProgress,
 } from '../../services/routeProgress';
 import type { RouteProgress } from '../../services/routeProgress';
@@ -191,8 +192,14 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
               distance: formatDistance(access.distanceMeters, lang),
               duration: formatDuration(access.durationSeconds, lang),
             })}</p>
-            <button type="button" onClick={() => navigate(`/mapa?verRuta=${route.id}&irAlInicio=1`)}
-              className="mt-2 min-h-11 rounded-full bg-accent px-4 text-small font-bold text-on-accent">
+            <button
+              type="button"
+              onClick={() => {
+                setApproachingRouteId(route.id);
+                navigate(`/mapa?verRuta=${route.id}&irAlInicio=1`);
+              }}
+              className="mt-2 min-h-11 rounded-full bg-accent px-4 text-small font-bold text-on-accent"
+            >
               {t('routes.goToRoute')}
             </button>
           </div>
