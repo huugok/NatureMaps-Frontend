@@ -5,7 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { savedRoute } from '../../test/routeOfflineFixtures'
 import { createMemoryRouteStore, notifyRouteDownloads, setOfflineRouteStore } from '../../services/offlineRouteStorage'
-import { loadRouteProgress, saveRouteProgress, setApproachingRouteId, startRouteProgress } from '../../services/routeProgress'
+import {
+  finishRouteProgress,
+  loadActiveRouteProgress,
+  loadRouteProgress,
+  saveRouteProgress,
+  setApproachingRouteId,
+  startRouteProgress,
+} from '../../services/routeProgress'
 import { RoutesList } from './RoutesList'
 import type { RouteSummary } from '../../services/routes'
 
@@ -132,6 +139,8 @@ describe('RoutesList', () => {
       discoveredStopIds: ['planta-1', 'planta-2', 'planta-3', 'planta-4'],
       completed: true,
     })
+    finishRouteProgress(1)
+    expect(loadActiveRouteProgress()).toBeNull()
     mockFetchRouteList.mockResolvedValue([route()])
 
     render(

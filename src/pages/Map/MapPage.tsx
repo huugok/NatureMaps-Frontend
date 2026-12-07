@@ -12,6 +12,7 @@ import type { RouteAccess, RouteDetail } from '../../services/routes';
 import {
   ROUTE_PROGRESS_EVENT,
   deriveRouteProgress,
+  finishRouteProgress,
   loadActiveRouteProgress,
   loadApproachingRouteId,
   loadRouteProgress,
@@ -161,6 +162,14 @@ function addSpeciesLocationMarkers(map: L.Map, pins: PlantPin[], onOpen?: (pin: 
   return layer.addTo(map);
 }
 
+/** Progreso rastreable en el mapa: la sesión activa (incluso en sus 15 s finales) o una ruta en curso. */
+function loadTrackingProgress(routeId: number): RouteProgress | null {
+  const active = loadActiveRouteProgress();
+  if (active && active.routeId === routeId) return active;
+  const saved = loadRouteProgress(routeId);
+  return saved && !saved.completed ? saved : null;
+}
+
 export interface MapPageProps {
   /** Abre la ficha de la planta tocada (F03.1). App la pinta como overlay para
    * que el mapa siga montado y conserve centro y zoom al volver (PA 691). */
@@ -197,7 +206,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     const painted = getPaintedRoute();
     const active = loadActiveRouteProgress();
     const initialId = paramRouteId ?? painted ?? (active && !active.completed ? active.routeId : null);
-    return initialId !== null ? loadRouteProgress(initialId) : null;
+    return initialId !== null ? loadTrackingProgress(initialId) : null;
   });
   const [loadedRoute, setLoadedRoute] = useState<RouteDetail | null>(null);
   const [gpsSignalLost, setGpsSignalLost] = useState(false);
@@ -1253,7 +1262,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // Sincroniza el progreso persistido al cambiar de ruta o al reiniciar desde catálogo/ficha.
   useEffect(() => {
     const sync = () => {
-      const next = routeId !== null ? loadRouteProgress(routeId) : null;
+      const next = routeId !== null ? loadTrackingProgress(routeId) : null;
       setActiveRoute((prev) => {
         if (prev === next) return prev;
         if (
@@ -1435,12 +1444,15 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     saveRouteProgress(updated);
   }, [trackingActive, activeRoute, activeRouteDetail, livePosition]);
 
-  // Al completar la ruta, oculta toda la interfaz de seguimiento tras 15 s
-  // manteniendo el progreso y la insignia «Completada» persistidos en localStorage.
+  // Al completar la ruta, tras 15 s termina la sesión activa (borra solo
+  // `naturemaps:activeRoute`, conserva `completed: true` en el registro del
+  // catálogo) y sale del seguimiento limpiando mapa, tarjetas y `?verRuta`.
   useEffect(() => {
     if (!trackingActive || !derivedProgress?.completed || routeId === null) return;
     const timer = setTimeout(() => {
+      finishRouteProgress(routeId);
       clearPaintedRoute();
+      setActiveRoute(null);
       setSavedRouteId(null);
       setLoadedRoute(null);
       if (searchParamsRef.current.has('verRuta') || searchParamsRef.current.has('irAlInicio')) {

@@ -203,6 +203,34 @@ export function startRouteProgress(routeId: number, startedAt = Date.now()): Rou
   return initial;
 }
 
+/**
+ * Cierra la sesión activa de seguimiento tras completar una ruta: conserva el
+ * registro con `completed: true` en `naturemaps:routeProgress` y borra solo
+ * `naturemaps:activeRoute` (y la aproximación si coincide).
+ */
+export function finishRouteProgress(routeId: number): boolean {
+  const existing = loadRouteProgress(routeId);
+  let ok = true;
+  if (existing) {
+    const map = readAllMap();
+    map[String(routeId)] = { ...existing, completed: true };
+    if (!writeAllMap(map)) ok = false;
+  }
+  try {
+    const active = loadActiveRouteProgress();
+    if (active && active.routeId === routeId) {
+      window.localStorage.removeItem(ACTIVE_ROUTE_STORAGE_KEY);
+    }
+    if (loadApproachingRouteId() === routeId) {
+      window.localStorage.removeItem(APPROACHING_ROUTE_STORAGE_KEY);
+    }
+  } catch {
+    ok = false;
+  }
+  notifyProgressChange();
+  return ok;
+}
+
 /** Borra el progreso guardado de una ruta (reinicio desde catálogo o ficha). */
 export function clearRouteProgress(routeId: number): boolean {
   let ok = true;

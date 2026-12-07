@@ -12,6 +12,7 @@ import type { Mode } from '../../types';
 import { MapPage } from './MapPage';
 import { clearPaintedRoute, getPaintedRoute } from './paintedRoute';
 import {
+  loadActiveRouteProgress,
   loadApproachingRouteId,
   loadRouteProgress,
   saveRouteProgress,
@@ -1635,12 +1636,14 @@ describe('MapPage', () => {
       expect(screen.getByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).toBeInTheDocument();
       expect(screen.getByText('5 paradas · 5/5 descubiertas')).toBeInTheDocument();
 
-      // Al cumplir los 15 s desaparecen ruta pintada, tarjeta superior y enhorabuena, pero persiste en localStorage.
+      // Al cumplir los 15 s termina la sesión activa: borra naturemaps:activeRoute,
+      // conserva completed:true en el mapa de progreso y limpia UI/ruta pintada.
       act(() => { vi.advanceTimersByTime(100); });
       expect(screen.queryByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).not.toBeInTheDocument();
       expect(screen.queryByText('5 paradas · 5/5 descubiertas')).not.toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'Monumentos del casco antiguo' })).not.toBeInTheDocument();
       expect(getPaintedRoute()).toBeNull();
+      expect(loadActiveRouteProgress()).toBeNull();
       expect(loadRouteProgress(2)?.completed).toBe(true);
     } finally {
       vi.useRealTimers();

@@ -5,6 +5,7 @@ import {
   APPROACHING_ROUTE_STORAGE_KEY,
   clearRouteProgress,
   deriveRouteProgress,
+  finishRouteProgress,
   isRouteInProgress,
   loadActiveRouteProgress,
   loadAllRouteProgress,
@@ -119,5 +120,11 @@ describe('routeProgress', () => {
     const completed = markStopsDiscovered(started, stops, [0, 1, 2]);
     saveRouteProgress(completed);
     expect(isRouteInProgress(2, { 2: completed }, null)).toBe(false);
+
+    // finishRouteProgress borra solo naturemaps:activeRoute y conserva completed:true en el mapa.
+    finishRouteProgress(2);
+    expect(loadActiveRouteProgress()).toBeNull();
+    expect(loadRouteProgress(2)?.completed).toBe(true);
+    expect(loadAllRouteProgress()[2]?.completed).toBe(true);
   });
 });
