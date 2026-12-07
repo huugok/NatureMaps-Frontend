@@ -4,9 +4,9 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProvider } from '../../context/AppContext'
 import { RouteDetail } from './RouteDetail'
-import { fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes'
+import { fetchRouteAccess, fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes'
 import type { RouteDetail as RouteDetailData } from '../../services/routes'
-import { loadRouteProgress, saveRouteProgress, stopProgressId } from '../../services/routeProgress'
+import { loadApproachingRouteId, loadRouteProgress, saveRouteProgress, stopProgressId } from '../../services/routeProgress'
 
 // La ficha habla con GET /routes/:id a través de services/routes; se simula el
 // servicio (el contrato HTTP lo cubren los tests del backend).
@@ -15,6 +15,7 @@ vi.mock('../../services/routes', async (importOriginal) => {
   return {
     ...actual,
     fetchRouteDetail: vi.fn(),
+    fetchRouteAccess: vi.fn(),
   }
 })
 
@@ -79,6 +80,7 @@ vi.mock('leaflet', () => ({
 }));
 
 const mockFetchRouteDetail = vi.mocked(fetchRouteDetail)
+const mockFetchRouteAccess = vi.mocked(fetchRouteAccess)
 
 const route: RouteDetailData = {
   id: 7,
@@ -133,6 +135,7 @@ describe('RouteDetail', () => {
   beforeEach(() => {
     window.localStorage.clear()
     vi.clearAllMocks()
+    mockFetchRouteAccess.mockRejectedValue(new Error('not mocked'))
     leaflet.created.length = 0
   })
 
@@ -289,5 +292,23 @@ describe('RouteDetail', () => {
 
     expect(await screen.findByText('2 paradas · 1/2 descubiertas')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reanudar ruta' })).toBeInTheDocument()
+  })
+
+  it('NM-20: «Ir a la ruta» navega con verRuta+irAlInicio y marca la ruta como aproximándose', async () => {
+    const user = userEvent.setup()
+    mockFetchRouteDetail.mockResolvedValue(route)
+    mockFetchRouteAccess.mockResolvedValue({
+      distanceMeters: 350,
+      durationSeconds: 240,
+      start: route.start,
+      path: [route.start, { latitude: 39.4702, longitude: -0.376 }],
+    })
+
+    renderDetail()
+
+    await user.click(await screen.findByRole('button', { name: 'Ir a la ruta' }))
+    expect(screen.getByText('Mapa principal')).toBeInTheDocument()
+    expect(screen.getByText('mapa?verRuta=7&irAlInicio=1')).toBeInTheDocument()
+    expect(loadApproachingRouteId()).toBe(7)
   })
 })

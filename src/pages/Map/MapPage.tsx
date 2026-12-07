@@ -193,19 +193,22 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const [savedRouteId, setSavedRouteId] = useState<number | null>(() => {
     const painted = getPaintedRoute();
     if (painted !== null) return painted;
+    const approaching = loadApproachingRouteId();
+    if (approaching !== null) return approaching;
     const active = loadActiveRouteProgress();
     return active && !active.completed ? active.routeId : null;
   });
   const routeId = paramRouteId ?? savedRouteId;
   const routeVisible = routeId !== null;
-  const accessActive = searchParams.has('irAlInicio');
+  const [approachingRouteId, setApproachingStateId] = useState<number | null>(() => loadApproachingRouteId());
+  const accessActive = searchParams.has('irAlInicio') || (routeId !== null && approachingRouteId === routeId);
   const [accessInfo, setAccessInfo] = useState<RouteAccess | null>(null);
-  const [arrivedNotice, setArrivedNotice] = useState(false);
   const [userCoords, setUserCoords] = useState<Coordinates | null>(null);
   const [activeRoute, setActiveRoute] = useState<RouteProgress | null>(() => {
     const painted = getPaintedRoute();
+    const approaching = loadApproachingRouteId();
     const active = loadActiveRouteProgress();
-    const initialId = paramRouteId ?? painted ?? (active && !active.completed ? active.routeId : null);
+    const initialId = paramRouteId ?? painted ?? approaching ?? (active && !active.completed ? active.routeId : null);
     return initialId !== null ? loadTrackingProgress(initialId) : null;
   });
   const [loadedRoute, setLoadedRoute] = useState<RouteDetail | null>(null);
@@ -268,7 +271,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const groupAreaRef = useRef<L.Circle | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const accessLayerRef = useRef<L.LayerGroup | null>(null);
-  const accessRequestedRef = useRef(false);
+  const autoStartedRouteRef = useRef<number | null>(null);
   const routeAbortRef = useRef<AbortController | null>(null);
   // Repintado de la capa de plantas: lo llama Leaflet en `moveend` sin pasar
   // por React (un setState aquí rerenderiza el panel y vuelve a agrupar 67k
@@ -1262,6 +1265,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // Sincroniza el progreso persistido al cambiar de ruta o al reiniciar desde catálogo/ficha.
   useEffect(() => {
     const sync = () => {
+      setApproachingStateId(loadApproachingRouteId());
       const next = routeId !== null ? loadTrackingProgress(routeId) : null;
       setActiveRoute((prev) => {
         if (prev === next) return prev;
@@ -1351,7 +1355,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     };
   }, [activeRouteDetail, stableStopStates]);
 
-  // «Cómo llegar al inicio»: se pide el tramo una sola vez al activarlo; la
+  // «Cómo llegar al inicio»: se pide el tramo al activar `irAlInicio`; la
   // distancia y el tiempo restantes se recalculan localmente con cada posición.
   useEffect(() => {
     accessLayerRef.current?.remove();
@@ -1359,12 +1363,10 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     setAccessInfo(null);
     const from = userCoords ?? locatedPosition;
     if (!accessActive || routeId === null || from === null) return;
-    if (accessRequestedRef.current) return;
-    accessRequestedRef.current = true;
-    let cancelled = false;
-    fetchRouteAccess(routeId, from)
+    const controller = new AbortController();
+    fetchRouteAccess(routeId, from, controller.signal)
       .then((info) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setAccessInfo(info);
         const map = mapRef.current;
         if (!map) return;
@@ -1374,9 +1376,9 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         }).addTo(layer);
         accessLayerRef.current = layer.addTo(map);
       })
-      .catch(() => { if (!cancelled) setAccessInfo(null); });
+      .catch(() => { if (!controller.signal.aborted) setAccessInfo(null); });
     return () => {
-      cancelled = true;
+      controller.abort();
       accessLayerRef.current?.remove();
       accessLayerRef.current = null;
     };
@@ -1389,38 +1391,61 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const accessRemainingSeconds = accessInfo && accessRemaining !== null
     ? Math.round(accessInfo.durationSeconds * accessRemaining / Math.max(accessInfo.distanceMeters, 1))
     : null;
-  const arrived = accessRemaining !== null && accessRemaining <= ARRIVAL_RADIUS_M;
-
-  // La tarjeta de llegada se muestra 8 s y desaparece sola (o al iniciar).
-  useEffect(() => {
-    if (!arrived || !accessInfo) { setArrivedNotice(false); return; }
-    setArrivedNotice(true);
-    const timer = setTimeout(() => setArrivedNotice(false), 8000);
-    return () => clearTimeout(timer);
-  }, [arrived, accessInfo]);
 
   // Marca la ruta en estado «yendo al inicio» para que el catálogo la muestre en curso.
   useEffect(() => {
     if (!accessActive || routeId === null) return;
-    setApproachingRouteId(routeId);
+    if (loadApproachingRouteId() !== routeId) {
+      setApproachingRouteId(routeId);
+    }
   }, [accessActive, routeId]);
 
+  useEffect(() => {
+    if (!accessActive || routeId === null) {
+      autoStartedRouteRef.current = null;
+    }
+  }, [accessActive, routeId]);
+
+  // Autoarranque idempotente al acercarse a ≤ 50 m de la primera parada.
+  useEffect(() => {
+    if (!accessActive || routeId === null || !activeRouteDetail || !livePosition) return;
+    if (autoStartedRouteRef.current === routeId) return;
+    const firstStop = activeRouteDetail.stops[0] ?? activeRouteDetail.start;
+    if (metersBetween(livePosition, firstStop) > ARRIVAL_RADIUS_M) return;
+
+    const existing = loadRouteProgress(routeId);
+    if (existing?.completed === true) return;
+
+    autoStartedRouteRef.current = routeId;
+    accessLayerRef.current?.remove();
+    accessLayerRef.current = null;
+    setAccessInfo(null);
+
+    if (existing) {
+      saveRouteProgress(existing);
+      setApproachingRouteId(null);
+      setApproachingStateId(null);
+      setActiveRoute(existing);
+    } else {
+      const started = startRouteProgress(routeId);
+      setApproachingStateId(null);
+      setActiveRoute(started);
+    }
+
+    if (searchParamsRef.current.has('irAlInicio')) {
+      const next = new URLSearchParams(searchParamsRef.current);
+      next.delete('irAlInicio');
+      setSearchParams(next, { replace: true });
+    }
+  }, [accessActive, routeId, activeRouteDetail, livePosition, setSearchParams]);
+
   function cancelAccess() {
-    accessRequestedRef.current = false;
+    autoStartedRouteRef.current = null;
     accessLayerRef.current?.remove();
     accessLayerRef.current = null;
     setAccessInfo(null);
     setApproachingRouteId(null);
-    const next = new URLSearchParams(searchParams);
-    next.delete('irAlInicio');
-    setSearchParams(next, { replace: true });
-  }
-
-  function startRoute() {
-    if (routeId === null) return;
-    accessRequestedRef.current = false;
-    setActiveRoute(startRouteProgress(routeId));
-    setArrivedNotice(false);
+    setApproachingStateId(null);
     const next = new URLSearchParams(searchParams);
     next.delete('irAlInicio');
     setSearchParams(next, { replace: true });
@@ -1448,6 +1473,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // `naturemaps:activeRoute`, conserva `completed: true` en el registro del
   // catálogo) y sale del seguimiento limpiando mapa, tarjetas y `?verRuta`.
   useEffect(() => {
+    if (accessActive) return;
     if (!trackingActive || !derivedProgress?.completed || routeId === null) return;
     const timer = setTimeout(() => {
       finishRouteProgress(routeId);
@@ -1463,7 +1489,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       }
     }, COMPLETED_DISMISS_MS);
     return () => clearTimeout(timer);
-  }, [trackingActive, derivedProgress?.completed, routeId, setSearchParams]);
+  }, [accessActive, trackingActive, derivedProgress?.completed, routeId, setSearchParams]);
 
   // «Reanudar ruta» (PA2): centra en la ubicación actual si hay GPS o en la
   // siguiente parada pendiente, conservando el progreso acumulado.
@@ -1478,12 +1504,22 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   }
 
   const clearRoute = () => {
+    autoStartedRouteRef.current = null;
+    accessLayerRef.current?.remove();
+    accessLayerRef.current = null;
+    setAccessInfo(null);
     if (routeId !== null && loadApproachingRouteId() === routeId) {
       setApproachingRouteId(null);
+      setApproachingStateId(null);
     }
     clearPaintedRoute();
     setSavedRouteId(null);
-    if (paramRouteId !== null) setSearchParams({}, { replace: true });
+    if (searchParams.has('verRuta') || searchParams.has('irAlInicio')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('verRuta');
+      next.delete('irAlInicio');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   // El área de búsqueda sigue al radio aunque cambie el modo o el deslizador.
@@ -1950,19 +1986,10 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
               {t('map.cancelAccess')}
             </button>
           </div>
-          {arrivedNotice && (
-            <div className="rounded-card bg-accent p-3 shadow-float">
-              <p className="text-small font-semibold text-on-accent">{t('map.arrivedAtStart')}</p>
-              <button type="button" onClick={startRoute}
-                className="mt-2 min-h-11 rounded-full bg-surface px-4 text-small font-bold text-accent">
-                {t('routes.start')}
-              </button>
-            </div>
-          )}
         </div>
       )}
 
-      {trackingActive && activeRouteDetail && derivedProgress && (
+      {!accessActive && trackingActive && activeRouteDetail && derivedProgress && (
         <div className="pointer-events-auto absolute inset-x-4 top-20 z-[1055] rounded-card bg-surface p-3 shadow-raised">
           <div className="flex items-start justify-between gap-2">
             <h2 className="min-w-0 truncate font-display text-body font-bold text-ink">
@@ -2000,7 +2027,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         </div>
       )}
 
-      {trackingActive && activeRouteDetail && derivedProgress && (
+      {!accessActive && trackingActive && activeRouteDetail && derivedProgress && (
         <div className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom,0px)+5.75rem)] left-4 right-20 z-[1110]">
           {derivedProgress.completed ? (
             <p
