@@ -3,6 +3,7 @@ import type { RouteStop } from './routes';
 import {
   ACTIVE_ROUTE_STORAGE_KEY,
   APPROACHING_ROUTE_STORAGE_KEY,
+  cancelRouteProgress,
   clearRouteProgress,
   deriveRouteProgress,
   finishRouteProgress,
@@ -126,5 +127,28 @@ describe('routeProgress', () => {
     expect(loadActiveRouteProgress()).toBeNull();
     expect(loadRouteProgress(2)?.completed).toBe(true);
     expect(loadAllRouteProgress()[2]?.completed).toBe(true);
+  });
+
+  it('cancelRouteProgress conserva el progreso parcial y no degrada rutas completadas', () => {
+    const started = startRouteProgress(9, 100);
+    const partial = markStopsDiscovered(started, stops, [0, 1]);
+    saveRouteProgress(partial);
+    setApproachingRouteId(9);
+
+    cancelRouteProgress(9);
+    expect(loadActiveRouteProgress()).toBeNull();
+    expect(loadApproachingRouteId()).toBeNull();
+    expect(loadRouteProgress(9)).toEqual({
+      ...partial,
+      completed: false,
+    });
+
+    // Si la ruta ya estaba completada, cancelar la vista no borra ni degrada su estado completado.
+    const done = markStopsDiscovered(partial, stops, [2]);
+    saveRouteProgress(done);
+    finishRouteProgress(9);
+    cancelRouteProgress(9);
+    expect(loadRouteProgress(9)?.completed).toBe(true);
+    expect(loadRouteProgress(9)?.discoveredStopIds).toHaveLength(3);
   });
 });

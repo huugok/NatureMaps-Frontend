@@ -72,19 +72,23 @@ function RouteCard({
   route,
   available,
   progress,
-  inProgress,
+  activeSession,
   onOpen,
   onRestart,
 }: {
   route: RouteSummary;
   available: boolean;
   progress?: RouteProgress;
-  inProgress: boolean;
+  activeSession: boolean;
   onOpen: (route: RouteSummary) => void;
   onRestart: (route: RouteSummary) => void;
 }) {
   const { t, lang } = useApp();
-  const completed = !inProgress && progress?.completed === true;
+  const pausedInProgress = !activeSession && progress !== undefined && !progress.completed;
+  const completed = !activeSession && !pausedInProgress && progress?.completed === true;
+  const progressPercent = route.stopsCount > 0
+    ? Math.min(100, Math.round(((progress?.discoveredStopIds.length ?? 0) / route.stopsCount) * 100))
+    : 0;
   return (
     <div className="rounded-card bg-surface shadow-raised">
       <button
@@ -101,7 +105,8 @@ function RouteCard({
         <div className="mt-2 flex flex-wrap gap-2">
           <ThemeBadge theme={route.theme} />
           {available && <Badge>{t('routeOffline.available')}</Badge>}
-          {inProgress && <Badge solid>{t('routes.inProgress')}</Badge>}
+          {activeSession && <Badge solid>{t('routes.inProgress')}</Badge>}
+          {pausedInProgress && <Badge solid>{t('routes.inProgressPercent', { percent: progressPercent })}</Badge>}
           {completed && <Badge solid>{t('routes.completed')}</Badge>}
         </div>
         <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
@@ -255,7 +260,7 @@ export function RoutesList() {
                 route={route}
                 available={downloaded.has(route.id)}
                 progress={progressSnapshot.byRoute[route.id]}
-                inProgress={isRouteInProgress(route.id, progressSnapshot.byRoute, progressSnapshot.approachingId)}
+                activeSession={progressSnapshot.approachingId === route.id || progressSnapshot.activeInProgressId === route.id}
                 onOpen={openRoute}
                 onRestart={restartRoute}
               />

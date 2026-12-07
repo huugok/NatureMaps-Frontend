@@ -1579,7 +1579,7 @@ describe('MapPage', () => {
     expect(leaflet.map.fitBounds).toHaveBeenCalledTimes(fitCallsBefore);
   });
 
-  it('NM-20: tras completar, el aviso es multilínea sobre la barra inferior y a los 15 s termina la sesión activa conservando completed', async () => {
+  it('NM-20: tras completar, el aviso es multilínea sobre la barra inferior y a los 10 s termina la sesión activa conservando completed', async () => {
     const monumentos = {
       id: 2,
       name: 'Monumentos del casco antiguo',
@@ -1624,7 +1624,7 @@ describe('MapPage', () => {
       await act(async () => { await Promise.resolve(); await Promise.resolve(); });
       expect(screen.getByText('5 paradas · 4/5 descubiertas')).toBeInTheDocument();
 
-      // Llega a la parada 5 por GPS: completa la ruta y arranca el temporizador de 15 s.
+      // Llega a la parada 5 por GPS: completa la ruta y arranca el temporizador de 10 s.
       const onPosition = geo.watchPosition.mock.calls[0]?.[0] as ((p: unknown) => void) | undefined;
       act(() => onPosition?.({ coords: { latitude: 39.479, longitude: -0.385, accuracy: 10 } }));
 
@@ -1633,12 +1633,12 @@ describe('MapPage', () => {
       expect(banner.className).toContain('whitespace-normal');
       expect(banner.parentElement?.className).toContain('z-[1110]');
 
-      // A los 14,9 s sigue visible.
-      act(() => { vi.advanceTimersByTime(14_900); });
+      // A los 9,9 s sigue visible.
+      act(() => { vi.advanceTimersByTime(9_900); });
       expect(screen.getByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).toBeInTheDocument();
       expect(screen.getByText('5 paradas · 5/5 descubiertas')).toBeInTheDocument();
 
-      // Al cumplir los 15 s termina la sesión activa: borra naturemaps:activeRoute,
+      // Al cumplir los 10 s termina la sesión activa: borra naturemaps:activeRoute,
       // conserva completed:true en el mapa de progreso y limpia UI/ruta pintada.
       act(() => { vi.advanceTimersByTime(100); });
       expect(screen.queryByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).not.toBeInTheDocument();
@@ -1662,7 +1662,7 @@ describe('MapPage', () => {
     }
   });
 
-  it('NM-20: el temporizador de 15 s se cancela al reiniciar o desmontar', async () => {
+  it('NM-20: el temporizador de 10 s se cancela al reiniciar o desmontar', async () => {
     const monumentos = {
       id: 2,
       name: 'Monumentos del casco antiguo',
@@ -1703,15 +1703,15 @@ describe('MapPage', () => {
       await act(async () => { await Promise.resolve(); await Promise.resolve(); });
       expect(screen.getByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).toBeInTheDocument();
 
-      // Reiniciar antes de los 15 s cancela el cierre automático y mantiene el seguimiento visible.
+      // Reiniciar antes de los 10 s cancela el cierre automático y mantiene el seguimiento visible.
       act(() => { startRouteProgress(2); });
-      act(() => { vi.advanceTimersByTime(15_000); });
+      act(() => { vi.advanceTimersByTime(10_000); });
       expect(screen.getByText('1 paradas · 0/1 descubiertas')).toBeInTheDocument();
       expect(getPaintedRoute()).toBe(2);
 
       // Desmontar con timer pendiente no dispara actualizaciones tardías.
       view.unmount();
-      act(() => { vi.advanceTimersByTime(15_000); });
+      act(() => { vi.advanceTimersByTime(10_000); });
     } finally {
       vi.useRealTimers();
     }
@@ -1924,5 +1924,55 @@ describe('MapPage', () => {
     expect(loadRouteProgress(2)?.completed).toBe(true);
     expect(screen.queryByRole('button', { name: 'Reanudar ruta' })).not.toBeInTheDocument();
     expect(screen.queryByText(/descubiertas/)).not.toBeInTheDocument();
+  });
+
+  it('NM-20: cancelar explícitamente con «Limpiar mapa» conserva el progreso parcial sin sesión activa', async () => {
+    const monumentos = {
+      id: 2,
+      name: 'Monumentos del casco antiguo',
+      theme: 'cultural',
+      shape: 'lineal',
+      lengthCategory: 'corta',
+      distanceMeters: 2300,
+      durationSeconds: 1900,
+      start: { latitude: 39.471, longitude: -0.376 },
+      description: 'Recorrido cultural.',
+      stopsCount: 5,
+      userId: 1,
+      origin: 'Predeterminado',
+      stops: [
+        { kind: 'poi' as const, id: 201, name: 'Parada 1', latitude: 39.471, longitude: -0.376, speciesId: null },
+        { kind: 'poi' as const, id: 202, name: 'Parada 2', latitude: 39.472, longitude: -0.377, speciesId: null },
+        { kind: 'poi' as const, id: 203, name: 'Parada 3', latitude: 39.473, longitude: -0.378, speciesId: null },
+        { kind: 'poi' as const, id: 204, name: 'Parada 4', latitude: 39.474, longitude: -0.379, speciesId: null },
+        { kind: 'poi' as const, id: 205, name: 'Parada 5', latitude: 39.475, longitude: -0.38, speciesId: null },
+      ],
+      path: [
+        { latitude: 39.471, longitude: -0.376 },
+        { latitude: 39.475, longitude: -0.38 },
+      ],
+    };
+    saveRouteProgress({
+      routeId: 2,
+      startedAt: 1700000000000,
+      currentStop: 2,
+      discoveredStopIds: [stopProgressId(monumentos.stops[0]!), stopProgressId(monumentos.stops[1]!)],
+      completed: false,
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (
+      String(url).includes('/routes/2')
+        ? { ok: true, json: async () => monumentos }
+        : { ok: true, json: async () => ({ nextOffset: null, trees: [] }) }
+    )) as unknown as typeof fetch);
+
+    renderMap(<MapPage />, '/mapa?verRuta=2');
+    expect(await screen.findByText('5 paradas · 2/5 descubiertas')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Limpiar mapa' }));
+    expect(loadActiveRouteProgress()).toBeNull();
+    expect(loadApproachingRouteId()).toBeNull();
+    expect(loadRouteProgress(2)?.completed).toBe(false);
+    expect(loadRouteProgress(2)?.discoveredStopIds).toEqual(['poi-201', 'poi-202']);
+    expect(getPaintedRoute()).toBeNull();
   });
 });

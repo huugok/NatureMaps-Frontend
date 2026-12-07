@@ -11,6 +11,7 @@ import { fetchRouteAccess, fetchRouteDetail } from '../../services/routes';
 import type { RouteAccess, RouteDetail } from '../../services/routes';
 import {
   ROUTE_PROGRESS_EVENT,
+  cancelRouteProgress,
   deriveRouteProgress,
   finishRouteProgress,
   loadActiveRouteProgress,
@@ -95,7 +96,7 @@ const POI_CACHE_TTL_MS = 5 * 60 * 1000;
 // Radio propuesto para considerar que se ha llegado al inicio de la ruta.
 const ARRIVAL_RADIUS_M = 50;
 // Tiempo que permanece visible el seguimiento tras completar la última parada.
-const COMPLETED_DISMISS_MS = 15_000;
+const COMPLETED_DISMISS_MS = 10_000;
 
 const poiAreaCache = new Map<string, { savedAt: number; items: Array<{id: number; name: string; lat: number; lon: number; distance: number}> }>();
 
@@ -1444,8 +1445,13 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     accessLayerRef.current?.remove();
     accessLayerRef.current = null;
     setAccessInfo(null);
-    setApproachingRouteId(null);
+    if (routeId !== null) {
+      cancelRouteProgress(routeId);
+    } else {
+      setApproachingRouteId(null);
+    }
     setApproachingStateId(null);
+    setActiveRoute(null);
     const next = new URLSearchParams(searchParams);
     next.delete('irAlInicio');
     setSearchParams(next, { replace: true });
@@ -1469,7 +1475,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     saveRouteProgress(updated);
   }, [trackingActive, activeRoute, activeRouteDetail, livePosition]);
 
-  // Al completar la ruta, tras 15 s termina la sesión activa (borra solo
+  // Al completar la ruta, tras 10 s termina la sesión activa (borra solo
   // `naturemaps:activeRoute`, conserva `completed: true` en el registro del
   // catálogo) y sale del seguimiento limpiando mapa, tarjetas y `?verRuta`.
   useEffect(() => {
@@ -1508,10 +1514,14 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     accessLayerRef.current?.remove();
     accessLayerRef.current = null;
     setAccessInfo(null);
-    if (routeId !== null && loadApproachingRouteId() === routeId) {
+    if (routeId !== null) {
+      cancelRouteProgress(routeId);
+    } else {
       setApproachingRouteId(null);
-      setApproachingStateId(null);
     }
+    setApproachingStateId(null);
+    setActiveRoute(null);
+    setLoadedRoute(null);
     clearPaintedRoute();
     setSavedRouteId(null);
     if (searchParams.has('verRuta') || searchParams.has('irAlInicio')) {

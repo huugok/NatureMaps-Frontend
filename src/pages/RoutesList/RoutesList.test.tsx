@@ -6,6 +6,7 @@ import { renderWithProviders } from '../../test/renderWithProviders'
 import { savedRoute } from '../../test/routeOfflineFixtures'
 import { createMemoryRouteStore, notifyRouteDownloads, setOfflineRouteStore } from '../../services/offlineRouteStorage'
 import {
+  cancelRouteProgress,
   finishRouteProgress,
   loadActiveRouteProgress,
   loadRouteProgress,
@@ -187,5 +188,80 @@ describe('RoutesList', () => {
     expect(within(cardsActive[0]!).getByText('En curso')).toBeInTheDocument()
     expect(cardsActive[1]).toHaveTextContent('Azahar y sombra del Carmen')
     expect(cardsActive[2]).toHaveTextContent('Jardines del Turia')
+  })
+
+  it('NM-20: ciclo completo reinicio → En curso → cancelación («En curso · X%») → finalización («Completada»)', async () => {
+    const user = userEvent.setup()
+    const routes = [
+      route({ id: 1, name: 'Azahar y sombra del Carmen', stopsCount: 4 }),
+      route({ id: 2, name: 'Monumentos del casco antiguo', theme: 'cultural', shape: 'lineal', stopsCount: 5 }),
+    ]
+    mockFetchRouteList.mockResolvedValue(routes)
+
+    // 1. Ruta 2 terminada -> muestra badge «Completada».
+    saveRouteProgress({
+      routeId: 2,
+      startedAt: 1000,
+      currentStop: 5,
+      discoveredStopIds: ['poi-1', 'poi-2', 'poi-3', 'poi-4', 'poi-5'],
+      completed: true,
+    })
+    finishRouteProgress(2)
+
+    const view1 = render(
+      <MemoryRouter initialEntries={['/rutas']}>
+        <Routes>
+          <Route path="/rutas" element={<RoutesList />} />
+          <Route path="/mapa" element={<p>Mapa en seguimiento</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const monumentosCard = (await screen.findByRole('button', { name: 'Monumentos del casco antiguo' })).closest('li')!
+    expect(within(monumentosCard).getByText('Completada')).toBeInTheDocument()
+
+    // 2. Pulsar «Volver a realizar la ruta» -> pasa a sesión activa y badge «En curso».
+    await user.click(within(monumentosCard).getByRole('button', { name: 'Volver a realizar la ruta' }))
+    expect(screen.getByText('Mapa en seguimiento')).toBeInTheDocument()
+    view1.unmount()
+
+    const view2 = renderWithProviders(<RoutesList />, { route: '/rutas' })
+    const listRestarted = await screen.findByRole('list', { name: 'Rutas' })
+    const cardsRestarted = Array.from(listRestarted.children) as HTMLElement[]
+    expect(cardsRestarted[0]).toHaveTextContent('Monumentos del casco antiguo')
+    expect(within(cardsRestarted[0]!).getByText('En curso')).toBeInTheDocument()
+    view2.unmount()
+
+    // 3. Descubre 2 de 5 paradas (40%) y cancela explícitamente -> «En curso · 40%» y sigue priorizada.
+    saveRouteProgress({
+      routeId: 2,
+      startedAt: 2000,
+      currentStop: 2,
+      discoveredStopIds: ['poi-1', 'poi-2'],
+      completed: false,
+    })
+    cancelRouteProgress(2)
+
+    const view3 = renderWithProviders(<RoutesList />, { route: '/rutas' })
+    const listCancelled = await screen.findByRole('list', { name: 'Rutas' })
+    const cardsCancelled = Array.from(listCancelled.children) as HTMLElement[]
+    expect(cardsCancelled[0]).toHaveTextContent('Monumentos del casco antiguo')
+    expect(within(cardsCancelled[0]!).getByText('En curso · 40%')).toBeInTheDocument()
+    expect(within(cardsCancelled[0]!).queryByText('Completada')).toBeNull()
+    view3.unmount()
+
+    // 4. Al volver a completarla -> vuelve a mostrar «Completada».
+    saveRouteProgress({
+      routeId: 2,
+      startedAt: 2000,
+      currentStop: 5,
+      discoveredStopIds: ['poi-1', 'poi-2', 'poi-3', 'poi-4', 'poi-5'],
+      completed: true,
+    })
+    finishRouteProgress(2)
+
+    renderWithProviders(<RoutesList />, { route: '/rutas' })
+    const cardFinal = (await screen.findByRole('button', { name: 'Monumentos del casco antiguo' })).closest('li')!
+    expect(within(cardFinal).getByText('Completada')).toBeInTheDocument()
+    expect(within(cardFinal).queryByText(/En curso/)).toBeNull()
   })
 })

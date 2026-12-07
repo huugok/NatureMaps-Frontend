@@ -12,6 +12,7 @@ import {
   clearRouteProgress,
   deriveRouteProgress,
   loadRouteProgress,
+  saveRouteProgress,
   setApproachingRouteId,
   startRouteProgress,
 } from '../../services/routeProgress';
@@ -249,6 +250,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
               type="button"
               onClick={() => {
                 if (!progress) setProgress(startRouteProgress(route.id));
+                else saveRouteProgress(progress);
                 navigate(`/mapa?verRuta=${route.id}`);
               }}
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95"

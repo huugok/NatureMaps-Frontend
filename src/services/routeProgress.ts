@@ -231,6 +231,35 @@ export function finishRouteProgress(routeId: number): boolean {
   return ok;
 }
 
+/**
+ * Cancela/pausa la sesión activa de seguimiento o aproximación sin perder el progreso
+ * parcial ya descubierto: conserva en `naturemaps:routeProgress` el registro con
+ * `completed: false` y `discoveredStopIds` intactos (no degrada rutas ya completadas)
+ * y elimina solo `naturemaps:activeRoute` y `naturemaps:approachingRoute`.
+ */
+export function cancelRouteProgress(routeId: number): boolean {
+  const existing = loadRouteProgress(routeId);
+  let ok = true;
+  if (existing && !existing.completed) {
+    const map = readAllMap();
+    map[String(routeId)] = { ...existing, completed: false };
+    if (!writeAllMap(map)) ok = false;
+  }
+  try {
+    const active = loadActiveRouteProgress();
+    if (active && active.routeId === routeId) {
+      window.localStorage.removeItem(ACTIVE_ROUTE_STORAGE_KEY);
+    }
+    if (loadApproachingRouteId() === routeId) {
+      window.localStorage.removeItem(APPROACHING_ROUTE_STORAGE_KEY);
+    }
+  } catch {
+    ok = false;
+  }
+  notifyProgressChange();
+  return ok;
+}
+
 /** Borra el progreso guardado de una ruta (reinicio desde catálogo o ficha). */
 export function clearRouteProgress(routeId: number): boolean {
   let ok = true;
