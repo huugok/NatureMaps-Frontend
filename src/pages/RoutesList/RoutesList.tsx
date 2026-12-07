@@ -1,12 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Footprints, MapPin, Route as RouteIcon } from 'lucide-react';
+import { Footprints, MapPin, RotateCcw, Route as RouteIcon } from 'lucide-react';
 import { Page } from '../../components/Page';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useApp } from '../../context/useApp';
 import { formatDistance, formatDuration } from '../../i18n/format';
 import { routeStore } from '../../services/offlineRouteStorage';
+import {
+  ROUTE_PROGRESS_EVENT,
+  clearRouteProgress,
+  isRouteInProgress,
+  loadActiveRouteProgress,
+  loadAllRouteProgress,
+  loadApproachingRouteId,
+  startRouteProgress,
+} from '../../services/routeProgress';
+import type { RouteProgress } from '../../services/routeProgress';
 import { fetchRouteList } from '../../services/routes';
 import type { RouteShape, RouteSummary, RouteTheme } from '../../services/routes';
 import { DownloadedRoutes } from '../../components/OfflineRoute';
@@ -43,39 +53,86 @@ function ShapeBadge({ shape }: { shape: RouteShape }) {
   return <Badge>{shape === 'circular' ? t('routes.shape.circular') : t('routes.shape.lineal')}</Badge>;
 }
 
-function RouteCard({ route, available, onOpen }: { route: RouteSummary, available: boolean, onOpen: (route: RouteSummary) => void }) {
+interface ProgressSnapshot {
+  byRoute: Record<number, RouteProgress>;
+  approachingId: number | null;
+  activeInProgressId: number | null;
+}
+
+function readProgressSnapshot(): ProgressSnapshot {
+  const active = loadActiveRouteProgress();
+  return {
+    byRoute: loadAllRouteProgress(),
+    approachingId: loadApproachingRouteId(),
+    activeInProgressId: active && !active.completed ? active.routeId : null,
+  };
+}
+
+function RouteCard({
+  route,
+  available,
+  progress,
+  inProgress,
+  onOpen,
+  onRestart,
+}: {
+  route: RouteSummary;
+  available: boolean;
+  progress?: RouteProgress;
+  inProgress: boolean;
+  onOpen: (route: RouteSummary) => void;
+  onRestart: (route: RouteSummary) => void;
+}) {
   const { t, lang } = useApp();
+  const completed = !inProgress && progress?.completed === true;
+  const progressPercent = progress && !progress.completed ? progress.percent : 0;
   return (
-    <button
-      type="button"
-      className="w-full rounded-card bg-surface p-4 text-left shadow-raised transition-transform active:scale-[0.99]"
-      onClick={() => onOpen(route)}
-      aria-label={route.name}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="font-display text-body font-bold text-balance break-words">{route.name}</h2>
-        <ShapeBadge shape={route.shape} />
-      </div>
-      <p className="mt-1.5 text-small text-muted text-pretty break-words">{route.description}</p>
-      <div className="mt-2">
-        <ThemeBadge theme={route.theme} />
-        {available && <span className="ml-2"><Badge>{t('routeOffline.available')}</Badge></span>}
-      </div>
-      <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
-        <li className="flex items-center gap-1.5">
-          <RouteIcon aria-hidden className="size-3.5" />
-          {formatDistance(route.distanceMeters, lang)}
-        </li>
-        <li className="flex items-center gap-1.5">
-          <Footprints aria-hidden className="size-3.5" />
-          {formatDuration(route.durationSeconds, lang)}
-        </li>
-        <li className="flex items-center gap-1.5">
-          <MapPin aria-hidden className="size-3.5" />
-          {t('routes.stopsCount', { n: route.stopsCount })}
-        </li>
-      </ul>
-    </button>
+    <div className="rounded-card bg-surface shadow-raised">
+      <button
+        type="button"
+        className="w-full rounded-card p-4 text-left transition-transform active:scale-[0.99]"
+        onClick={() => onOpen(route)}
+        aria-label={route.name}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="font-display text-body font-bold text-balance break-words">{route.name}</h2>
+          <ShapeBadge shape={route.shape} />
+        </div>
+        <p className="mt-1.5 text-small text-muted text-pretty break-words">{route.description}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <ThemeBadge theme={route.theme} />
+          {available && <Badge>{t('routeOffline.available')}</Badge>}
+          {inProgress && <Badge solid>{t('routes.inProgressPercent', { percent: progressPercent })}</Badge>}
+          {completed && <Badge solid>{t('routes.completed')}</Badge>}
+        </div>
+        <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
+          <li className="flex items-center gap-1.5">
+            <RouteIcon aria-hidden className="size-3.5" />
+            {formatDistance(route.distanceMeters, lang)}
+          </li>
+          <li className="flex items-center gap-1.5">
+            <Footprints aria-hidden className="size-3.5" />
+            {formatDuration(route.durationSeconds, lang)}
+          </li>
+          <li className="flex items-center gap-1.5">
+            <MapPin aria-hidden className="size-3.5" />
+            {t('routes.stopsCount', { n: route.stopsCount })}
+          </li>
+        </ul>
+      </button>
+      {completed && (
+        <div className="border-t border-line px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => onRestart(route)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-2 px-3.5 text-caption font-bold text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            {t('routes.restart')}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -85,6 +142,29 @@ export function RoutesList() {
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [downloaded, setDownloaded] = useState<Set<number>>(() => new Set());
+  const [progressSnapshot, setProgressSnapshot] = useState<ProgressSnapshot>(readProgressSnapshot);
+
+  useEffect(() => {
+    const refreshProgress = () => setProgressSnapshot(readProgressSnapshot());
+    window.addEventListener(ROUTE_PROGRESS_EVENT, refreshProgress);
+    window.addEventListener('focus', refreshProgress);
+    return () => {
+      window.removeEventListener(ROUTE_PROGRESS_EVENT, refreshProgress);
+      window.removeEventListener('focus', refreshProgress);
+    };
+  }, []);
+
+  // La ruta en curso (yendo al inicio o con seguimiento activo) va siempre primera.
+  const orderedRoutes = useMemo(() => {
+    if (state.status !== 'ready') return [];
+    const { byRoute, approachingId, activeInProgressId } = progressSnapshot;
+    const priorityOf = (id: number): number => {
+      if (approachingId === id || activeInProgressId === id) return 0;
+      if (isRouteInProgress(id, byRoute, approachingId)) return 1;
+      return 2;
+    };
+    return [...state.routes].sort((a, b) => priorityOf(a.id) - priorityOf(b.id));
+  }, [state, progressSnapshot]);
 
   useEffect(() => {
     let active = true;
@@ -108,6 +188,13 @@ export function RoutesList() {
     const scroller = listRef.current?.closest('main');
     savedScrollTop = scroller?.scrollTop ?? 0;
     navigate(`/rutas/${route.id}`);
+  };
+
+  /** Reinicia una ruta completada y abre el seguimiento desde cero. */
+  const restartRoute = (route: RouteSummary) => {
+    clearRouteProgress(route.id);
+    startRouteProgress(route.id);
+    navigate(`/mapa?verRuta=${route.id}`);
   };
 
   // El catálogo es independiente del idioma (nombres curados en la seed);
@@ -161,11 +248,18 @@ export function RoutesList() {
       {state.status === 'ready' && state.routes.length === 0 && (
         <EmptyState icon={RouteIcon} title={t('routes.empty')} description={t('routes.emptyDesc')} />
       )}
-      {state.status === 'ready' && state.routes.length > 0 && (
+      {state.status === 'ready' && orderedRoutes.length > 0 && (
         <ul ref={listRef} className="flex flex-col gap-3" aria-label={t('routes.title')}>
-          {state.routes.map((route) => (
+          {orderedRoutes.map((route) => (
             <li key={route.id}>
-              <RouteCard route={route} available={downloaded.has(route.id)} onOpen={openRoute} />
+              <RouteCard
+                route={route}
+                available={downloaded.has(route.id)}
+                progress={progressSnapshot.byRoute[route.id]}
+                inProgress={isRouteInProgress(route.id, progressSnapshot.byRoute, progressSnapshot.approachingId)}
+                onOpen={openRoute}
+                onRestart={restartRoute}
+              />
             </li>
           ))}
         </ul>

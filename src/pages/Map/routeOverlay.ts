@@ -1,4 +1,5 @@
 import L from 'leaflet';
+import type { StopProgressState } from '../../services/routeProgress';
 import type { RouteDetail, RouteStop } from '../../services/routes';
 import type { PlantPin } from '../../types/plant';
 import { createPlantIcon } from './plantMarkers';
@@ -38,12 +39,19 @@ export function createSponsorStopIcon(): L.DivIcon {
 /** Icono numerado de una parada: superpone el número al icono base sin tapar
  *  la hoja ni el distintivo de patrocinio. El número entra en la secuencia
  *  global de la ruta, también para las paradas publicitarias (PA 2856/2858). */
-export function createNumberedStopIcon(stop: RouteStop, index: number): L.DivIcon {
+export function createNumberedStopIcon(
+  stop: RouteStop,
+  index: number,
+  state?: StopProgressState,
+): L.DivIcon {
   const base = stop.kind === 'planta'
     ? createPlantIcon(routeStopToPlantPin(stop))
     : stop.kind === 'sponsor' ? createSponsorStopIcon() : createPoiStopIcon();
   const root = document.createElement('span');
-  root.className = `route-stop route-stop--${stop.kind}`;
+  root.className = state
+    ? `route-stop route-stop--${stop.kind} route-stop--${state}`
+    : `route-stop route-stop--${stop.kind}`;
+  if (state) root.dataset.state = state;
   const html = base.options?.html;
   if (typeof html === 'string') root.innerHTML = html;
   else if (html instanceof HTMLElement) root.append(html.cloneNode(true));
@@ -51,6 +59,13 @@ export function createNumberedStopIcon(stop: RouteStop, index: number): L.DivIco
   number.className = 'route-stop__number';
   number.textContent = String(index + 1);
   root.append(number);
+  if (state === 'discovered') {
+    const check = document.createElement('span');
+    check.className = 'route-stop__check';
+    check.setAttribute('aria-hidden', 'true');
+    check.textContent = '✓';
+    root.append(check);
+  }
   if (stop.kind === 'sponsor') {
     const badge = document.createElement('span');
     badge.className = 'route-stop__sponsor';
@@ -90,6 +105,8 @@ export function routeStopToPlantPin(stop: RouteStop): PlantPin {
 export interface RouteOverlayOptions {
   /** Responde al toque de una parada de planta (abre su ficha). */
   onOpenStop?: (stop: RouteStop) => void;
+  /** Estado de progreso por índice de parada (completada, activa o pendiente). */
+  stopStates?: StopProgressState[];
 }
 
 /**
@@ -119,7 +136,7 @@ export function addRouteOverlay(
   for (const [index, stop] of route.stops.entries()) {
     const label = `${index + 1}. ${stop.name}`;
     const marker = L.marker([stop.latitude, stop.longitude], {
-      icon: createNumberedStopIcon(stop, index),
+      icon: createNumberedStopIcon(stop, index, options.stopStates?.[index]),
       title: label,
       alt: label,
       keyboard: stop.kind !== 'poi',

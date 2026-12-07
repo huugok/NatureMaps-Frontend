@@ -22,4 +22,22 @@ describe('createNumberedStopIcon', () => {
     expect(htmlOf(sponsor).querySelector('.route-stop__sponsor')?.textContent).toBe('★')
     expect(htmlOf(sponsor).querySelector('.route-stop__number')?.textContent).toBe('3')
   })
+
+  it('diferencia visualmente paradas descubiertas, activa y pendientes (PA3)', () => {
+    const discovered = htmlOf(createNumberedStopIcon(base, 0, 'discovered'))
+    expect(discovered.classList.contains('route-stop--discovered')).toBe(true)
+    expect(discovered.dataset.state).toBe('discovered')
+    expect(discovered.querySelector('.route-stop__check')?.textContent).toBe('✓')
+    expect(discovered.querySelector('.route-stop__number')?.textContent).toBe('1')
+
+    const active = htmlOf(createNumberedStopIcon(base, 2, 'active'))
+    expect(active.classList.contains('route-stop--active')).toBe(true)
+    expect(active.dataset.state).toBe('active')
+    expect(active.querySelector('.route-stop__check')).toBeNull()
+
+    const pending = htmlOf(createNumberedStopIcon(base, 3, 'pending'))
+    expect(pending.classList.contains('route-stop--pending')).toBe(true)
+    expect(pending.dataset.state).toBe('pending')
+    expect(pending.querySelector('.route-stop__check')).toBeNull()
+  })
 })
