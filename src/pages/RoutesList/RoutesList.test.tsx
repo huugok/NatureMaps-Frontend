@@ -160,7 +160,7 @@ describe('RoutesList', () => {
     expect(loadRouteProgress(1)?.discoveredStopIds).toEqual([])
   })
 
-  it('NM-20: coloca primera y con etiqueta «En curso» la ruta a la que se está yendo o haciéndose', async () => {
+  it('NM-20: coloca primera y con etiqueta «En curso · X %» la ruta a la que se está yendo o haciéndose', async () => {
     const routes = [
       route({ id: 1, name: 'Azahar y sombra del Carmen' }),
       route({ id: 2, name: 'Monumentos del casco antiguo', theme: 'cultural', shape: 'lineal', stopsCount: 5 }),
@@ -168,29 +168,37 @@ describe('RoutesList', () => {
     ]
     mockFetchRouteList.mockResolvedValue(routes)
 
-    // Caso 1: yendo hacia la ruta 2 («Ir a la ruta»).
+    // Caso 1: yendo hacia la ruta 2 («Ir a la ruta») -> En curso · 0 %.
     setApproachingRouteId(2)
     const firstRender = renderWithProviders(<RoutesList />, { route: '/rutas' })
     const list = await screen.findByRole('list', { name: 'Rutas' })
     const cards = Array.from(list.children) as HTMLElement[]
     expect(cards[0]).toHaveTextContent('Monumentos del casco antiguo')
-    expect(within(cards[0]!).getByText('En curso')).toBeInTheDocument()
-    expect(within(cards[1]!).queryByText('En curso')).toBeNull()
+    expect(within(cards[0]!).getByText('En curso · 0 %')).toBeInTheDocument()
+    expect(within(cards[1]!).queryByText(/En curso/)).toBeNull()
     firstRender.unmount()
 
-    // Caso 2: haciendo la ruta 2 (progreso activo).
+    // Caso 2: haciendo la ruta 2 (sesión activa recién iniciada y al avanzar una parada).
     window.localStorage.clear()
-    startRouteProgress(2)
-    renderWithProviders(<RoutesList />, { route: '/rutas' })
+    const active = startRouteProgress(2)
+    const secondRender = renderWithProviders(<RoutesList />, { route: '/rutas' })
     const listActive = await screen.findByRole('list', { name: 'Rutas' })
     const cardsActive = Array.from(listActive.children) as HTMLElement[]
     expect(cardsActive[0]).toHaveTextContent('Monumentos del casco antiguo')
-    expect(within(cardsActive[0]!).getByText('En curso')).toBeInTheDocument()
+    expect(within(cardsActive[0]!).getByText('En curso · 0 %')).toBeInTheDocument()
     expect(cardsActive[1]).toHaveTextContent('Azahar y sombra del Carmen')
     expect(cardsActive[2]).toHaveTextContent('Jardines del Turia')
+    secondRender.unmount()
+
+    saveRouteProgress({ ...active, currentStop: 1, discoveredStopIds: ['poi-1'] })
+    renderWithProviders(<RoutesList />, { route: '/rutas' })
+    const listProgress = await screen.findByRole('list', { name: 'Rutas' })
+    const cardsProgress = Array.from(listProgress.children) as HTMLElement[]
+    expect(cardsProgress[0]).toHaveTextContent('Monumentos del casco antiguo')
+    expect(within(cardsProgress[0]!).getByText('En curso · 20 %')).toBeInTheDocument()
   })
 
-  it('NM-20: ciclo completo reinicio → En curso → cancelación («En curso · X%») → finalización («Completada»)', async () => {
+  it('NM-20: ciclo completo reinicio → En curso · 0 % → cancelación («En curso · X %») → finalización («Completada»)', async () => {
     const user = userEvent.setup()
     const routes = [
       route({ id: 1, name: 'Azahar y sombra del Carmen', stopsCount: 4 }),
@@ -219,7 +227,7 @@ describe('RoutesList', () => {
     const monumentosCard = (await screen.findByRole('button', { name: 'Monumentos del casco antiguo' })).closest('li')!
     expect(within(monumentosCard).getByText('Completada')).toBeInTheDocument()
 
-    // 2. Pulsar «Volver a realizar la ruta» -> pasa a sesión activa y badge «En curso».
+    // 2. Pulsar «Volver a realizar la ruta» -> pasa a sesión activa y badge «En curso · 0 %».
     await user.click(within(monumentosCard).getByRole('button', { name: 'Volver a realizar la ruta' }))
     expect(screen.getByText('Mapa en seguimiento')).toBeInTheDocument()
     view1.unmount()
@@ -228,10 +236,10 @@ describe('RoutesList', () => {
     const listRestarted = await screen.findByRole('list', { name: 'Rutas' })
     const cardsRestarted = Array.from(listRestarted.children) as HTMLElement[]
     expect(cardsRestarted[0]).toHaveTextContent('Monumentos del casco antiguo')
-    expect(within(cardsRestarted[0]!).getByText('En curso')).toBeInTheDocument()
+    expect(within(cardsRestarted[0]!).getByText('En curso · 0 %')).toBeInTheDocument()
     view2.unmount()
 
-    // 3. Descubre 2 de 5 paradas (40%) y cancela explícitamente -> «En curso · 40%» y sigue priorizada.
+    // 3. Descubre 2 de 5 paradas (40 %) y cancela explícitamente -> «En curso · 40 %» y sigue priorizada.
     saveRouteProgress({
       routeId: 2,
       startedAt: 2000,
@@ -245,7 +253,7 @@ describe('RoutesList', () => {
     const listCancelled = await screen.findByRole('list', { name: 'Rutas' })
     const cardsCancelled = Array.from(listCancelled.children) as HTMLElement[]
     expect(cardsCancelled[0]).toHaveTextContent('Monumentos del casco antiguo')
-    expect(within(cardsCancelled[0]!).getByText('En curso · 40%')).toBeInTheDocument()
+    expect(within(cardsCancelled[0]!).getByText('En curso · 40 %')).toBeInTheDocument()
     expect(within(cardsCancelled[0]!).queryByText('Completada')).toBeNull()
     view3.unmount()
 
