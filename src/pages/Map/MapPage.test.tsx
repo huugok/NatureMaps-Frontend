@@ -1577,7 +1577,7 @@ describe('MapPage', () => {
     expect(leaflet.map.fitBounds).toHaveBeenCalledTimes(fitCallsBefore);
   });
 
-  it('NM-20: tras completar, el aviso es multilínea sobre la barra inferior y a los 15 s oculta el seguimiento conservando localStorage', async () => {
+  it('NM-20: tras completar, el aviso es multilínea sobre la barra inferior y a los 15 s termina la sesión activa conservando completed', async () => {
     const monumentos = {
       id: 2,
       name: 'Monumentos del casco antiguo',
@@ -1618,7 +1618,7 @@ describe('MapPage', () => {
 
     vi.useFakeTimers();
     try {
-      renderMap(<MapPage />, '/mapa?verRuta=2');
+      const view = renderMap(<MapPage />, '/mapa?verRuta=2');
       await act(async () => { await Promise.resolve(); await Promise.resolve(); });
       expect(screen.getByText('5 paradas · 4/5 descubiertas')).toBeInTheDocument();
 
@@ -1644,7 +1644,17 @@ describe('MapPage', () => {
       expect(screen.queryByRole('heading', { name: 'Monumentos del casco antiguo' })).not.toBeInTheDocument();
       expect(getPaintedRoute()).toBeNull();
       expect(loadActiveRouteProgress()).toBeNull();
+      expect(loadApproachingRouteId()).toBeNull();
       expect(loadRouteProgress(2)?.completed).toBe(true);
+      expect(loadRouteProgress(2)?.discoveredStopIds).toHaveLength(5);
+
+      // Al reabrir la ruta en el mapa ya terminada no se reactiva el seguimiento.
+      view.unmount();
+      renderMap(<MapPage />, '/mapa?verRuta=2');
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      expect(screen.queryByRole('button', { name: 'Reanudar ruta' })).not.toBeInTheDocument();
+      expect(screen.queryByText('5 paradas · 5/5 descubiertas')).not.toBeInTheDocument();
+      expect(screen.queryByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
