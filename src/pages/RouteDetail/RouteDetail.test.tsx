@@ -6,6 +6,7 @@ import { AppProvider } from '../../context/AppContext'
 import { RouteDetail } from './RouteDetail'
 import { fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes'
 import type { RouteDetail as RouteDetailData } from '../../services/routes'
+import { loadRouteProgress, saveRouteProgress, stopProgressId } from '../../services/routeProgress'
 
 // La ficha habla con GET /routes/:id a través de services/routes; se simula el
 // servicio (el contrato HTTP lo cubren los tests del backend).
@@ -130,6 +131,7 @@ function renderDetail(id = '7', onOpenStop?: (stop: RouteDetailData['stops'][num
 
 describe('RouteDetail', () => {
   beforeEach(() => {
+    window.localStorage.clear()
     vi.clearAllMocks()
     leaflet.created.length = 0
   })
@@ -189,6 +191,7 @@ describe('RouteDetail', () => {
     renderDetail('7', onOpenStop)
 
     await screen.findByRole('heading', { name: 'Historia bajo los árboles' })
+    await waitFor(() => expect(leaflet.created.length).toBeGreaterThanOrEqual(3))
     // Plantas abren ficha; POIs y patrocinadores también responden al toque
     // para mostrar su etiqueta. Se busca el handler que llama a onOpenStop.
     const withClick = leaflet.created.filter((instance) => instance.on.mock.calls.length > 0)
@@ -246,5 +249,45 @@ describe('RouteDetail', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se pudieron cargar las rutas. Comprueba tu conexión e inténtalo de nuevo.',
     )
+  })
+
+  it('NM-20 PA1: una ruta completada muestra el estado final y permite volver a realizarla', async () => {
+    const user = userEvent.setup()
+    saveRouteProgress({
+      routeId: 7,
+      startedAt: 1700000000000,
+      currentStop: 2,
+      discoveredStopIds: route.stops.map(stopProgressId),
+      completed: true,
+    })
+    mockFetchRouteDetail.mockResolvedValue(route)
+
+    renderDetail()
+
+    expect(await screen.findByText('Completada')).toBeInTheDocument()
+    expect(screen.getByText('2 paradas · 2/2 descubiertas')).toBeInTheDocument()
+    expect(screen.getByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reanudar ruta' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Volver a realizar la ruta' }))
+    expect(screen.getByText('mapa?verRuta=7')).toBeInTheDocument()
+    expect(loadRouteProgress(7)?.completed).toBe(false)
+    expect(loadRouteProgress(7)?.discoveredStopIds).toEqual([])
+  })
+
+  it('NM-20 PA2: una ruta en curso muestra «Reanudar ruta» con el contador persistido', async () => {
+    saveRouteProgress({
+      routeId: 7,
+      startedAt: 1700000000000,
+      currentStop: 1,
+      discoveredStopIds: [stopProgressId(route.stops[0]!)],
+      completed: false,
+    })
+    mockFetchRouteDetail.mockResolvedValue(route)
+
+    renderDetail()
+
+    expect(await screen.findByText('2 paradas · 1/2 descubiertas')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reanudar ruta' })).toBeInTheDocument()
   })
 })

@@ -11,6 +11,7 @@ import { dictionaries } from '../../i18n/strings';
 import type { Mode } from '../../types';
 import { MapPage } from './MapPage';
 import { clearPaintedRoute } from './paintedRoute';
+import { loadRouteProgress, saveRouteProgress, stopProgressId } from '../../services/routeProgress';
 
 /** MapPage usa useSearchParams («Ver en el mapa»): todo render lleva router. */
 function renderMap(ui: React.ReactNode = <MapPage />, route = '/mapa') {
@@ -44,6 +45,7 @@ const leaflet = vi.hoisted(() => {
     setView: vi.fn(),
     flyTo: vi.fn(),
     fitBounds: vi.fn(),
+    invalidateSize: vi.fn(),
     getZoom: vi.fn(() => 15),
     getCenter: vi.fn(() => ({ lat: 39.45, lng: -0.36 })),
     getBounds: vi.fn(() => ({
@@ -180,6 +182,7 @@ function withoutGps() {
 describe('MapPage', () => {
   beforeEach(() => {
     clearPaintedRoute();
+    window.localStorage.clear();
     vi.clearAllMocks();
     Object.defineProperty(navigator, 'geolocation', { configurable: true, value: geo });
     geo.watchPosition.mockReset().mockReturnValue(7);
@@ -1376,5 +1379,194 @@ describe('MapPage', () => {
     expect(greenAreas.add).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Buscar sitios en el mapa')).toBeInTheDocument();
     greenAreas.fetch.mockReset();
+  });
+
+  it('NM-20 PA3: muestra título, contador real y estados descubierta/activa/pendiente en el mapa', async () => {
+    const hesperides = {
+      id: 42,
+      name: 'Jardín de las Hespérides',
+      theme: 'botanica',
+      shape: 'circular',
+      lengthCategory: 'corta',
+      distanceMeters: 1200,
+      durationSeconds: 1200,
+      start: { latitude: 39.477, longitude: -0.388 },
+      description: 'Recorrido botánico.',
+      stopsCount: 6,
+      userId: 1,
+      origin: 'Predeterminado',
+      stops: [
+        { kind: 'planta' as const, id: 101, name: 'Parada 1', latitude: 39.4771, longitude: -0.3881, speciesId: 1 },
+        { kind: 'planta' as const, id: 102, name: 'Parada 2', latitude: 39.4772, longitude: -0.3882, speciesId: 2 },
+        { kind: 'poi' as const, id: 103, name: 'Parada 3', latitude: 39.4773, longitude: -0.3883, speciesId: null },
+        { kind: 'planta' as const, id: 104, name: 'Parada 4', latitude: 39.4774, longitude: -0.3884, speciesId: 4 },
+        { kind: 'poi' as const, id: 105, name: 'Parada 5', latitude: 39.4775, longitude: -0.3885, speciesId: null },
+        { kind: 'planta' as const, id: 106, name: 'Parada 6', latitude: 39.4776, longitude: -0.3886, speciesId: 6 },
+      ],
+      path: [
+        { latitude: 39.477, longitude: -0.388 },
+        { latitude: 39.4776, longitude: -0.3886 },
+      ],
+    };
+    saveRouteProgress({
+      routeId: 42,
+      startedAt: 1700000000000,
+      currentStop: 2,
+      discoveredStopIds: [stopProgressId(hesperides.stops[0]!), stopProgressId(hesperides.stops[1]!)],
+      completed: false,
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (
+      String(url).includes('/routes/42')
+        ? { ok: true, json: async () => hesperides }
+        : { ok: true, json: async () => ({ nextOffset: null, trees: [] }) }
+    )) as unknown as typeof fetch);
+
+    renderMap(<MapPage />, '/mapa?verRuta=42');
+
+    expect(await screen.findByRole('heading', { name: 'Jardín de las Hespérides' })).toBeInTheDocument();
+    expect(screen.getByText('6 paradas · 2/6 descubiertas')).toBeInTheDocument();
+    expect(screen.getByText(/Siguiente parada: Parada 3/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reanudar ruta' })).toBeInTheDocument();
+
+    const stopRoots = (leaflet.divIcon.mock.calls as unknown[][])
+      .map((call) => (call[0] as { html?: unknown } | undefined)?.html)
+      .filter((el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains('route-stop'));
+    expect(stopRoots.map((el) => el.dataset.state)).toEqual([
+      'discovered', 'discovered', 'active', 'pending', 'pending', 'pending',
+    ]);
+    expect(stopRoots[0]?.querySelector('.route-stop__check')?.textContent).toBe('✓');
+    expect(stopRoots[2]?.querySelector('.route-stop__check')).toBeNull();
+  });
+
+  it('NM-20 PA2: conserva el progreso tras cerrar y reabrir y «Reanudar ruta» centra sin reiniciar', async () => {
+    const hesperides = {
+      id: 42,
+      name: 'Jardín de las Hespérides',
+      theme: 'botanica',
+      shape: 'circular',
+      lengthCategory: 'corta',
+      distanceMeters: 1200,
+      durationSeconds: 1200,
+      start: { latitude: 39.477, longitude: -0.388 },
+      description: 'Recorrido botánico.',
+      stopsCount: 6,
+      userId: 1,
+      origin: 'Predeterminado',
+      stops: [
+        { kind: 'planta' as const, id: 101, name: 'Parada 1', latitude: 39.4771, longitude: -0.3881, speciesId: 1 },
+        { kind: 'planta' as const, id: 102, name: 'Parada 2', latitude: 39.4772, longitude: -0.3882, speciesId: 2 },
+        { kind: 'poi' as const, id: 103, name: 'Parada 3', latitude: 39.4773, longitude: -0.3883, speciesId: null },
+        { kind: 'planta' as const, id: 104, name: 'Parada 4', latitude: 39.485, longitude: -0.395, speciesId: 4 },
+        { kind: 'poi' as const, id: 105, name: 'Parada 5', latitude: 39.486, longitude: -0.396, speciesId: null },
+        { kind: 'planta' as const, id: 106, name: 'Parada 6', latitude: 39.487, longitude: -0.397, speciesId: 6 },
+      ],
+      path: [
+        { latitude: 39.477, longitude: -0.388 },
+        { latitude: 39.487, longitude: -0.397 },
+      ],
+    };
+    saveRouteProgress({
+      routeId: 42,
+      startedAt: 1700000000000,
+      currentStop: 3,
+      discoveredStopIds: [
+        stopProgressId(hesperides.stops[0]!),
+        stopProgressId(hesperides.stops[1]!),
+        stopProgressId(hesperides.stops[2]!),
+      ],
+      completed: false,
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (
+      String(url).includes('/routes/42')
+        ? { ok: true, json: async () => hesperides }
+        : { ok: true, json: async () => ({ nextOffset: null, trees: [] }) }
+    )) as unknown as typeof fetch);
+
+    // Simula reapertura tras cierre completo (sin memoria en paintedRoute ni ?verRuta=).
+    const first = renderMap(<MapPage />, '/mapa?verRuta=42');
+    expect(await screen.findByText('6 paradas · 3/6 descubiertas')).toBeInTheDocument();
+    first.unmount();
+    clearPaintedRoute();
+
+    renderMap(<MapPage />, '/mapa');
+    expect(await screen.findByText('6 paradas · 3/6 descubiertas')).toBeInTheDocument();
+
+    // Sin GPS recibido, «Reanudar ruta» centra en la siguiente parada pendiente (parada 4).
+    leaflet.map.setView.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Reanudar ruta' }));
+    expect(leaflet.map.setView).toHaveBeenCalledWith([39.485, -0.395], 16, { animate: true });
+    expect(screen.getByText('6 paradas · 3/6 descubiertas')).toBeInTheDocument();
+
+    // Con ubicación GPS disponible, «Reanudar ruta» centra en el usuario sin reiniciar.
+    const onPosition = geo.watchPosition.mock.calls.at(-1)?.[0] as ((p: unknown) => void) | undefined;
+    act(() => onPosition?.({ coords: { latitude: 39.46, longitude: -0.36, accuracy: 15 } }));
+    leaflet.map.setView.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Reanudar ruta' }));
+    expect(leaflet.map.setView).toHaveBeenCalledWith([39.46, -0.36], 16, { animate: true });
+    expect(loadRouteProgress(42)?.discoveredStopIds).toHaveLength(3);
+  });
+
+  it('NM-20 PA1 y pérdida de señal: descubre la última parada, muestra enhorabuena y avisa sin perder progreso si falla el GPS', async () => {
+    const hesperides = {
+      id: 42,
+      name: 'Jardín de las Hespérides',
+      theme: 'botanica',
+      shape: 'circular',
+      lengthCategory: 'corta',
+      distanceMeters: 1200,
+      durationSeconds: 1200,
+      start: { latitude: 39.477, longitude: -0.388 },
+      description: 'Recorrido botánico.',
+      stopsCount: 6,
+      userId: 1,
+      origin: 'Predeterminado',
+      stops: [
+        { kind: 'planta' as const, id: 101, name: 'Parada 1', latitude: 39.471, longitude: -0.381, speciesId: 1 },
+        { kind: 'planta' as const, id: 102, name: 'Parada 2', latitude: 39.472, longitude: -0.382, speciesId: 2 },
+        { kind: 'poi' as const, id: 103, name: 'Parada 3', latitude: 39.473, longitude: -0.383, speciesId: null },
+        { kind: 'planta' as const, id: 104, name: 'Parada 4', latitude: 39.474, longitude: -0.384, speciesId: 4 },
+        { kind: 'poi' as const, id: 105, name: 'Parada 5', latitude: 39.475, longitude: -0.385, speciesId: null },
+        { kind: 'planta' as const, id: 106, name: 'Parada 6', latitude: 39.479, longitude: -0.389, speciesId: 6 },
+      ],
+      path: [
+        { latitude: 39.471, longitude: -0.381 },
+        { latitude: 39.479, longitude: -0.389 },
+      ],
+    };
+    saveRouteProgress({
+      routeId: 42,
+      startedAt: 1700000000000,
+      currentStop: 5,
+      discoveredStopIds: hesperides.stops.slice(0, 5).map(stopProgressId),
+      completed: false,
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (
+      String(url).includes('/routes/42')
+        ? { ok: true, json: async () => hesperides }
+        : { ok: true, json: async () => ({ nextOffset: null, trees: [] }) }
+    )) as unknown as typeof fetch);
+
+    renderMap(<MapPage />, '/mapa?verRuta=42');
+    expect(await screen.findByText('6 paradas · 5/6 descubiertas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reanudar ruta' })).toBeInTheDocument();
+
+    const fitCallsBefore = leaflet.map.fitBounds.mock.calls.length;
+    const onPosition = geo.watchPosition.mock.calls[0]?.[0] as ((p: unknown) => void) | undefined;
+    const onError = geo.watchPosition.mock.calls[0]?.[1] as ((e: unknown) => void) | undefined;
+
+    // Pérdida de señal GPS: aparece el aviso y el progreso se conserva intacto.
+    act(() => onError?.({ code: 2, message: 'Position unavailable' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Señal GPS perdida');
+    expect(screen.getByText('6 paradas · 5/6 descubiertas')).toBeInTheDocument();
+
+    // Al recuperarse el GPS en la parada 6, desaparece el aviso y se completa la ruta.
+    act(() => onPosition?.({ coords: { latitude: 39.479, longitude: -0.389, accuracy: 10 } }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('6 paradas · 6/6 descubiertas')).toBeInTheDocument();
+    expect(screen.getByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reanudar ruta' })).not.toBeInTheDocument();
+    expect(loadRouteProgress(42)?.completed).toBe(true);
+    // El progreso no debe reencuadrar ni perder el zoom actual del mapa.
+    expect(leaflet.map.fitBounds).toHaveBeenCalledTimes(fitCallsBefore);
   });
 });

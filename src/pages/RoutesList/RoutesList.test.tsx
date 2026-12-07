@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { savedRoute } from '../../test/routeOfflineFixtures'
 import { createMemoryRouteStore, notifyRouteDownloads, setOfflineRouteStore } from '../../services/offlineRouteStorage'
+import { loadRouteProgress, saveRouteProgress } from '../../services/routeProgress'
 import { RoutesList } from './RoutesList'
 import type { RouteSummary } from '../../services/routes'
 
@@ -40,7 +41,10 @@ function route(overrides: Partial<RouteSummary> = {}): RouteSummary {
   }
 }
 
-afterEach(() => setOfflineRouteStore())
+afterEach(() => {
+  setOfflineRouteStore()
+  window.localStorage.clear()
+})
 
 describe('RoutesList', () => {
   it('marca solo las descargas completas y actualiza la marca al borrarlas', async () => {
@@ -117,5 +121,32 @@ describe('RoutesList', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Azahar y sombra del Carmen' }))
     expect(screen.getByText('Ficha de ruta')).toBeInTheDocument()
+  })
+
+  it('NM-20 PA1: marca una ruta completada en el catálogo y permite reiniciarla', async () => {
+    const user = userEvent.setup()
+    saveRouteProgress({
+      routeId: 1,
+      startedAt: 1700000000000,
+      currentStop: 4,
+      discoveredStopIds: ['planta-1', 'planta-2', 'planta-3', 'planta-4'],
+      completed: true,
+    })
+    mockFetchRouteList.mockResolvedValue([route()])
+
+    render(
+      <MemoryRouter initialEntries={['/rutas']}>
+        <Routes>
+          <Route path="/rutas" element={<RoutesList />} />
+          <Route path="/mapa" element={<p>Mapa reiniciado</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Completada')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Volver a realizar la ruta' }))
+    expect(screen.getByText('Mapa reiniciado')).toBeInTheDocument()
+    expect(loadRouteProgress(1)?.completed).toBe(false)
+    expect(loadRouteProgress(1)?.discoveredStopIds).toEqual([])
   })
 })

@@ -360,6 +360,43 @@
   line-height: 1;
 }
 
+/* Estados de seguimiento de paradas (NM-20, PA3): completadas en turquesa,
+   siguiente parada destacada y pendientes atenuadas. */
+.route-stop__check {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-surface);
+  border-radius: 9999px;
+  background: var(--color-catalog-teal);
+  color: var(--color-surface);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.route-stop--discovered .route-stop__number {
+  background: var(--color-catalog-dark);
+}
+
+.route-stop--active {
+  transform: scale(1.15);
+  border-radius: 9999px;
+  box-shadow: 0 0 0 3px var(--color-accent), 0 2px 8px rgb(0 0 0 / 35%);
+}
+
+.route-stop--active .route-stop__number {
+  background: var(--color-accent);
+}
+
+.route-stop--pending {
+  opacity: 0.78;
+}
+
 /* Plantas del mapa (F03.1): hoja + nombre, distintas de la ubicación y del lugar buscado. */
 .plant-icon {
   background: transparent;
