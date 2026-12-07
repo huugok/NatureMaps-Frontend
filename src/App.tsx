@@ -22,6 +22,17 @@ import { GreenAreaPage } from './pages/GreenArea';
 import { Home } from './pages/Home';
 import { FloweringPlants } from './pages/FloweringPlants';
 import { ModeSelect } from './pages/ModeSelect';
+import {
+  HomeRedirect,
+  LoginPage,
+  PublicOnly,
+  RegisterPage,
+  RequireAccount,
+  ScopeSelectPage,
+  StudentAccessPage,
+  StudentWelcomePage,
+  WelcomePage,
+} from './pages/Auth';
 import { NotFound } from './pages/NotFound';
 import { RoutesList } from './pages/RoutesList';
 import { RouteDetail } from './pages/RouteDetail';
@@ -120,7 +131,7 @@ function fotosDeFicha(especie: FichaEspecie, pendingPhoto?: string | null): stri
 }
 
 export default function App() {
-  const { mode, lang, setLang, t } = useApp();
+  const { lang, setLang, t } = useApp();
   const frameScale = useAppFrameScale();
   const navigate = useNavigate();
   const location = useLocation();
@@ -386,8 +397,23 @@ export default function App() {
       <div className="app-frame" style={{ zoom: frameScale }}>
         <div className="flex h-full flex-col" inert={fichaVisible}>
           <Routes>
-            <Route path="/" element={<Navigate to={mode ? '/inicio' : '/modo'} replace />} />
+            <Route path="/" element={<HomeRedirect />} />
 
+            {/* Acceso: INICIO → Personal/Académico → login o registro (o alumno). */}
+            <Route element={<FullLayout />}>
+              <Route element={<PublicOnly />}>
+                <Route path="/bienvenida" element={<WelcomePage />} />
+                <Route path="/acceso" element={<ScopeSelectPage />} />
+                <Route path="/login/personal" element={<LoginPage scope="personal" />} />
+                <Route path="/login/academico" element={<LoginPage scope="academico" />} />
+                <Route path="/registro/personal" element={<RegisterPage scope="personal" />} />
+                <Route path="/registro/academico" element={<RegisterPage scope="academico" />} />
+                <Route path="/alumno" element={<StudentAccessPage />} />
+              </Route>
+              <Route path="/alumno/listo" element={<StudentWelcomePage />} />
+            </Route>
+
+            <Route element={<RequireAccount />}>
             <Route element={<TabLayout />}>
               <Route path="/inicio" element={<Home />} />
               <Route path="/ajustes" element={<Settings language={lang} onBack={() => navigate('/inicio')} />} />
@@ -501,6 +527,7 @@ export default function App() {
                 }
               />
               <Route path="*" element={<NotFound />} />
+            </Route>
             </Route>
           </Routes>
         </div>

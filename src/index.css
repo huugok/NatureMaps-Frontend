@@ -37,6 +37,8 @@
   --color-surface: oklch(1 0 0);
   --color-surface-2: oklch(0.958 0.008 95);
   --color-danger: oklch(0.6 0.165 25);
+  /* Rojo de los errores de acceso: 6:1 sobre blanco (el danger normal se queda en 4.3:1). */
+  --color-danger-strong: #b3261e;
 
   /* Acento verde de marca (la paleta es fija, no cambia por modo) */
   --color-accent: oklch(0.445 0.088 151);
@@ -868,4 +870,74 @@
 
 @media (prefers-reduced-motion: reduce) {
   .plant-pin-pop .plant-pin__icon { animation: none; }
+}
+
+/* Halos animados del fondo de las pantallas de acceso (imitan el shader «Moving gradient»
+   del Figma). Solo se anima transform, que el móvil resuelve en la GPU sin repintar. */
+.auth-halo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Fondo de las pantallas de acceso con los mismos turquesas que el hero del
+   Inicio: hero-teal arriba, hero-mid en el centro y hero-ink abajo. */
+.auth-bg {
+  background:
+    radial-gradient(ellipse 70% 18% at 50% 0%, oklch(0.75 0.1 194 / 0.45) 0%, transparent 80%),
+    linear-gradient(180deg, oklch(0.6 0.095 198) 0%, oklch(0.68 0.105 196) 32%, oklch(0.68 0.105 196) 55%, oklch(0.48 0.09 198) 100%);
+}
+.auth-halo__blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(56px);
+  will-change: transform;
+  animation: auth-halo-drift var(--halo-duration) ease-in-out infinite alternate;
+}
+.auth-halo__blob--1 {
+  /* Brillo menta arriba (hero-glow del Inicio) */
+  top: -12%; left: -25%; width: 85%; height: 45%;
+  background: rgb(99 231 212 / 0.55);
+  --halo-duration: 3.5s; --halo-x: 45%; --halo-y: 30%; --halo-scale: 1.15;
+}
+.auth-halo__blob--2 {
+  /* Sombra turquesa oscura a la derecha */
+  top: 22%; right: -35%; width: 80%; height: 42%;
+  background: rgb(31 145 149 / 0.55);
+  --halo-duration: 4s; --halo-x: -40%; --halo-y: 20%; --halo-scale: 1.2;
+}
+.auth-halo__blob--3 {
+  /* Luz turquesa en el centro */
+  top: 48%; left: -20%; width: 75%; height: 38%;
+  background: rgb(99 231 212 / 0.4);
+  --halo-duration: 4.5s; --halo-x: 50%; --halo-y: -25%; --halo-scale: 0.9;
+}
+.auth-halo__blob--4 {
+  /* Sombra profunda abajo */
+  bottom: -18%; right: -15%; width: 90%; height: 40%;
+  background: rgb(0 109 112 / 0.6);
+  --halo-duration: 3.8s; --halo-x: -35%; --halo-y: -15%; --halo-scale: 1.1;
+}
+@keyframes auth-halo-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(var(--halo-x), var(--halo-y), 0) scale(var(--halo-scale)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-halo__blob { animation: none; }
+}
+
+/* Viñeta: oscurece solo la zona detrás de los títulos y textos blancos de las
+   pantallas de acceso para que se lean sobre la parte clara del halo. */
+.auth-vignette {
+  position: relative;
+  isolation: isolate;
+}
+
+.auth-vignette::before {
+  content: '';
+  position: absolute;
+  inset: -14px -44px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(0 50 60 / 0.42), rgb(0 50 60 / 0.22) 55%, transparent);
 }
