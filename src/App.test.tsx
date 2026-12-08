@@ -387,8 +387,7 @@ describe('ficha de planta conectada a la API (RF3, UT F06)', () => {
   })
 
   it('abre la ficha con datos del backend y vuelve a Inicio', async () => {
-    renderWithProviders(<App />, { route: '/inicio' })
-    fireEvent.click(screen.getByRole('link', { name: /ficha de planta/i }))
+    renderWithProviders(<App />, { route: '/ficha' })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Jacaranda mimosifolia' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /ver en el mapa/i })).toBeInTheDocument()
@@ -398,8 +397,7 @@ describe('ficha de planta conectada a la API (RF3, UT F06)', () => {
   })
 
   it('navega por el catálogo con las flechas Anterior y Siguiente', async () => {
-    renderWithProviders(<App />, { route: '/inicio' })
-    fireEvent.click(screen.getByRole('link', { name: /ficha de planta/i }))
+    renderWithProviders(<App />, { route: '/ficha' })
 
     await screen.findByRole('heading', { level: 1, name: 'Jacaranda mimosifolia' })
     expect(screen.getByText('1 / 2')).toBeInTheDocument()
@@ -430,8 +428,7 @@ describe('ficha de planta conectada a la API (RF3, UT F06)', () => {
       }),
     )
 
-    renderWithProviders(<App />, { route: '/inicio' })
-    fireEvent.click(screen.getByRole('link', { name: /ficha de planta/i }))
+    renderWithProviders(<App />, { route: '/ficha' })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido cargar el catálogo de especies.')
 
@@ -447,8 +444,7 @@ describe('ficha de planta conectada a la API (RF3, UT F06)', () => {
       ),
     )
 
-    renderWithProviders(<App />, { route: '/inicio' })
-    fireEvent.click(screen.getByRole('link', { name: /ficha de planta/i }))
+    renderWithProviders(<App />, { route: '/ficha' })
 
     expect(await screen.findByText('El catálogo todavía no tiene especies.')).toBeInTheDocument()
   })

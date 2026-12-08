@@ -223,53 +223,120 @@
   }
 }
 
-/* Hero del Inicio: degradado teal con un resplandor que barre del centro a la
-   izquierda y vuelve (animación del mockup), desvanecido a blanco. */
+/* Hero del Inicio: aurora orgánica multicapa (imitando el vídeo de referencia)
+   con nubes luminosas y bolsillos de profundidad en deriva lenta. */
 .home-hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background:
-    radial-gradient(
-      ellipse 50% 16% at 50% 4%,
-      var(--color-hero-topglow) 0%,
-      transparent 80%
-    ),
-    linear-gradient(
-      180deg,
-      var(--color-hero-teal) 0%,
-      var(--color-hero-mid) 20%,
-      var(--color-hero-mid) 78%,
-      var(--color-hero-mist) 92%,
-      var(--color-hero-fade) 100%
-    );
+  background: linear-gradient(
+    165deg,
+    oklch(0.57 0.095 198) 0%,
+    oklch(0.64 0.10 195) 52%,
+    oklch(0.60 0.095 198) 100%
+  );
+}
+
+.home-hero[data-mode='aventura'] {
+  background: linear-gradient(
+    175deg,
+    #d8f6a0 0%,
+    #c8f2a8 48%,
+    #b4eed0 100%
+  );
+}
+
+.home-hero::before,
+.home-hero::after {
+  content: '';
+  position: absolute;
+  inset: -38%;
+  z-index: -2;
+  pointer-events: none;
+  will-change: transform;
 }
 
 .home-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0 -50%;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 21% 62% at 48% 34%,
-    var(--color-hero-glow) 0%,
-    transparent 74%
-  );
-  animation: hero-glow-sweep 2s ease-in-out infinite alternate;
+  filter: blur(44px);
+  background:
+    radial-gradient(46% 42% at 24% 26%, oklch(0.87 0.125 180 / 0.82) 0%, transparent 72%),
+    radial-gradient(44% 48% at 78% 58%, oklch(0.83 0.115 186 / 0.68) 0%, transparent 74%),
+    radial-gradient(40% 38% at 40% 80%, oklch(0.85 0.105 184 / 0.45) 0%, transparent 72%);
+  animation: hero-aurora-light 14s ease-in-out infinite alternate;
 }
 
-@keyframes hero-glow-sweep {
-  from {
-    transform: translateX(0);
+.home-hero[data-mode='aventura']::before {
+  background:
+    radial-gradient(46% 42% at 24% 26%, oklch(0.96 0.11 118 / 0.85) 0%, transparent 72%),
+    radial-gradient(44% 48% at 78% 58%, oklch(0.94 0.09 148 / 0.72) 0%, transparent 74%),
+    radial-gradient(40% 38% at 40% 80%, oklch(0.97 0.05 135 / 0.55) 0%, transparent 72%);
+}
+
+.home-hero::after {
+  filter: blur(48px);
+  background:
+    radial-gradient(48% 44% at 76% 18%, oklch(0.42 0.095 202 / 0.65) 0%, transparent 74%),
+    radial-gradient(44% 46% at 18% 72%, oklch(0.45 0.09 200 / 0.55) 0%, transparent 74%);
+  animation: hero-aurora-depth 19s ease-in-out infinite alternate;
+}
+
+.home-hero[data-mode='aventura']::after {
+  background:
+    radial-gradient(48% 44% at 76% 18%, oklch(0.84 0.13 134 / 0.55) 0%, transparent 74%),
+    radial-gradient(44% 46% at 18% 72%, oklch(0.82 0.10 158 / 0.48) 0%, transparent 74%);
+}
+
+.home-hero[data-mode='aventura'] .hero-segment {
+  background: oklch(1 0 0 / 0.36);
+  border-color: oklch(0.30 0.075 162 / 0.18);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.78),
+    inset 0 -1px 0 oklch(0.30 0.075 162 / 0.06),
+    0 4px 14px oklch(0.35 0.08 150 / 0.12);
+}
+
+.home-hero-fade {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 52px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    oklch(1 0 0 / 0.5) 62%,
+    var(--color-surface) 100%
+  );
+}
+
+@keyframes hero-aurora-light {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1) rotate(0deg);
   }
-  to {
-    transform: translateX(-22.5%);
+  50% {
+    transform: translate3d(6%, 4%, 0) scale(1.07) rotate(5deg);
+  }
+  100% {
+    transform: translate3d(-2%, 6%, 0) scale(0.97) rotate(-4deg);
+  }
+}
+
+@keyframes hero-aurora-depth {
+  0% {
+    transform: translate3d(5%, 3%, 0) scale(1.04) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-6%, -4%, 0) scale(0.96) rotate(-5deg);
+  }
+  100% {
+    transform: translate3d(3%, -5%, 0) scale(1.06) rotate(4deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-hero::before {
+  .home-hero::before,
+  .home-hero::after {
     animation: none;
   }
 }

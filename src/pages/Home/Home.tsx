@@ -1,15 +1,84 @@
-import { ArrowRight, BatteryFull, BookOpen, Flower2, MapPin, Route as RouteIcon, ScanLine, Signal, Sun, Wifi } from 'lucide-react'
+import {
+  ArrowRight,
+  BookOpen,
+  Cloud,
+  CloudDrizzle,
+  CloudFog,
+  CloudLightning,
+  CloudMoon,
+  CloudRain,
+  CloudSnow,
+  CloudSun,
+  Compass,
+  Flower2,
+  MapPin,
+  Moon,
+  Route as RouteIcon,
+  ScanLine,
+  Sun,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
-import { repairTextEncoding } from '../../i18n/format'
+import { formatDistance, formatDuration, languageLocale, repairTextEncoding } from '../../i18n/format'
+import type { StringKey } from '../../i18n/strings'
 import { commonNameFor, getFloweringSpecies } from '../../services/ficha'
 import type { FichaListItem } from '../../services/ficha'
+import { isPermissionEnabled } from '../../services/permissionPreferences'
+import { fetchRouteList } from '../../services/routes'
+import type { RouteSummary } from '../../services/routes'
+import { fetchPlaceLabel, fetchWeather, RUZAFA_COORDS } from '../../services/weather'
+import type { Coordinates, CurrentWeather, WeatherKind } from '../../services/weather'
+import type { Language } from '../../types/language'
 import { SUGGESTED_ROUTES } from './constants'
 
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function formatHeroDate(lang: Language, now = new Date()): string {
+  const formatted = new Intl.DateTimeFormat(languageLocale(lang), {
+    weekday: 'long',
+    day: 'numeric',
+  }).format(now)
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1)
+}
+
+const WEATHER_UI: Record<WeatherKind, { icon: LucideIcon; textKey: StringKey }> = {
+  'clear-day': { icon: Sun, textKey: 'home.hero.weather.clear' },
+  'clear-night': { icon: Moon, textKey: 'home.hero.weather.clearNight' },
+  'partly-cloudy-day': { icon: CloudSun, textKey: 'home.hero.weather.partlyCloudy' },
+  'partly-cloudy-night': { icon: CloudMoon, textKey: 'home.hero.weather.partlyCloudy' },
+  cloudy: { icon: Cloud, textKey: 'home.hero.weather.cloudy' },
+  fog: { icon: CloudFog, textKey: 'home.hero.weather.fog' },
+  drizzle: { icon: CloudDrizzle, textKey: 'home.hero.weather.rain' },
+  rain: { icon: CloudRain, textKey: 'home.hero.weather.rain' },
+  snow: { icon: CloudSnow, textKey: 'home.hero.weather.snow' },
+  storm: { icon: CloudLightning, textKey: 'home.hero.weather.storm' },
+}
+
+const ROUTE_THEME_KEY: Record<RouteSummary['theme'], StringKey> = {
+  botanica: 'routes.theme.botanica',
+  cultural: 'routes.theme.cultural',
+  mixta: 'routes.theme.mixta',
+  sponsor: 'routes.theme.sponsor',
+}
+
+const ROUTE_SHAPE_KEY: Record<RouteSummary['shape'], StringKey> = {
+  circular: 'routes.shape.circular',
+  lineal: 'routes.shape.lineal',
+}
+
+interface HomeRouteCard {
+  id: string
+  to: string
+  title: string
+  image: string
+  distance: string
+  duration: string
+  stopsCount: number
+  tags: string[]
 }
 
 interface QuickLinkProps {
@@ -33,13 +102,18 @@ function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
 }
 
 /**
- * Inicio con aspecto de app nativa: hero verde con ubicación, clima y selector
- * de paseo/aventura, carrusel de rutas sugeridas y planta en floración destacada.
+ * Inicio con aspecto de app nativa: hero verde con ubicación, clima en vivo y
+ * selector paseo/aventura, carrusel de rutas reales y planta en floración.
  */
 export function Home() {
   const { mode, setMode, lang, t } = useApp()
   const [featuredPlants, setFeaturedPlants] = useState<FichaListItem[]>([])
   const [featuredIndex, setFeaturedIndex] = useState(0)
+  const [realRoutes, setRealRoutes] = useState<RouteSummary[]>([])
+  const [coords, setCoords] = useState<Coordinates>(RUZAFA_COORDS)
+  const [hasDeviceLocation, setHasDeviceLocation] = useState(false)
+  const [placeLabel, setPlaceLabel] = useState<string | null>(null)
+  const [weather, setWeather] = useState<CurrentWeather | null>(null)
   const [activeRoute, setActiveRoute] = useState(0)
   const carouselRef = useRef<HTMLDivElement>(null)
   const routeRefs = useRef<Array<HTMLAnchorElement | null>>([])
@@ -58,6 +132,62 @@ export function Home() {
   }, [lang])
 
   useEffect(() => {
+    const controller = new AbortController()
+    fetchRouteList(controller.signal)
+      .then((routes) => {
+        if (!controller.signal.aborted && Array.isArray(routes)) {
+          setRealRoutes(routes)
+        }
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!isPermissionEnabled('geolocation')) return
+    if (typeof navigator === 'undefined' || !navigator.geolocation?.getCurrentPosition) return
+    let active = true
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (!active) return
+        setCoords({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        })
+        setHasDeviceLocation(true)
+      },
+      () => undefined,
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 5 * 60 * 1000 },
+    )
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchWeather(coords, controller.signal)
+      .then((current) => {
+        if (!controller.signal.aborted && current) {
+          setWeather(current)
+        }
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [coords])
+
+  useEffect(() => {
+    if (!hasDeviceLocation) return
+    const controller = new AbortController()
+    fetchPlaceLabel(coords, lang, controller.signal)
+      .then((label) => {
+        if (!controller.signal.aborted && label) {
+          setPlaceLabel(label)
+        }
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [hasDeviceLocation, coords, lang])
+
+  useEffect(() => {
     if (featuredPlants.length < 2 || prefersReducedMotion()) return
     const interval = window.setInterval(() => {
       setFeaturedIndex((index) => (index + 1) % featuredPlants.length)
@@ -65,12 +195,55 @@ export function Home() {
     return () => window.clearInterval(interval)
   }, [featuredPlants])
 
+  const routeCards = useMemo<HomeRouteCard[]>(() => {
+    if (realRoutes.length > 0) {
+      const ordered = mode === 'aventura'
+        ? [...realRoutes].sort((a, b) => {
+            const aAdventure = a.theme === 'botanica' || a.theme === 'mixta' ? 1 : 0
+            const bAdventure = b.theme === 'botanica' || b.theme === 'mixta' ? 1 : 0
+            return bAdventure - aAdventure || b.distanceMeters - a.distanceMeters
+          })
+        : realRoutes
+
+      return ordered.slice(0, 3).map((route, index) => ({
+        id: String(route.id),
+        to: `/rutas/${route.id}`,
+        title: route.name,
+        image: SUGGESTED_ROUTES[index % SUGGESTED_ROUTES.length].image,
+        distance: formatDistance(route.distanceMeters, lang),
+        duration: formatDuration(route.durationSeconds, lang),
+        stopsCount: route.stopsCount,
+        tags: [t(ROUTE_THEME_KEY[route.theme]), t(ROUTE_SHAPE_KEY[route.shape])],
+      }))
+    }
+
+    return SUGGESTED_ROUTES.map((route) => ({
+      id: route.id,
+      to: '/rutas',
+      title: t(route.titleKey),
+      image: route.image,
+      distance: route.distance,
+      duration: route.duration,
+      stopsCount: route.stopsCount,
+      tags: route.tags.map((tag) => t(tag)),
+    }))
+  }, [realRoutes, mode, lang, t])
+
   if (!mode) return <Navigate to="/modo" replace />
 
+  const isAdventure = mode === 'aventura'
+  const heroText = isAdventure ? 'text-[#144c34]' : 'text-on-accent'
+  const heroSubtext = isAdventure ? 'text-[#144c34]/85' : 'text-on-accent/90'
   const featured = featuredPlants[featuredIndex] ?? null
   const featuredName = featured
     ? repairTextEncoding(commonNameFor(featured.names, lang) ?? featured.scientificName)
     : t('home.featuredFallback')
+
+  const weatherUi = weather ? WEATHER_UI[weather.kind] : null
+  const WeatherIcon = weatherUi ? weatherUi.icon : Sun
+  const weatherText = weatherUi ? t(weatherUi.textKey) : t('home.hero.weather')
+  const weatherTemp = weather ? `${Math.round(weather.temperatureC)}°C` : '—°C'
+  const heroDate = formatHeroDate(lang)
 
   const syncActiveRoute = () => {
     const container = carouselRef.current
@@ -102,20 +275,16 @@ export function Home() {
 
   return (
     <div className="flex min-h-full flex-col bg-surface">
-      <section aria-label={t('home.hero.label')} className="home-hero flex min-h-[455px] shrink-0 flex-col px-4 pb-6 pt-[calc(env(safe-area-inset-top)+var(--app-top-inset)+1.25rem)] text-on-accent">
-        <div aria-hidden="true" className="flex items-center justify-between text-night">
-          <span className="text-[15px] font-bold">9:41</span>
-          <div className="flex items-center gap-1.5">
-            <Signal size={14} strokeWidth={2.6} />
-            <Wifi size={14} strokeWidth={2.6} />
-            <BatteryFull size={16} strokeWidth={2} fill="currentColor" />
-          </div>
-        </div>
-
-        <div className="mt-8 flex items-start justify-between gap-3">
+      <section
+        aria-label={t('home.hero.label')}
+        data-mode={mode}
+        className={`home-hero flex min-h-[395px] shrink-0 flex-col px-4 pb-10 pt-[calc(env(safe-area-inset-top)+var(--app-top-inset)+1.25rem)] ${heroText}`}
+      >
+        <div aria-hidden="true" className="home-hero-fade" />
+        <div className="mt-1 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-small font-semibold text-on-accent">{t('home.hero.place')}</p>
-            <p className="mt-0.5 text-small text-on-accent/90">{t('home.hero.city')}</p>
+            <p className={`text-small font-semibold ${heroText}`}>{heroDate}</p>
+            <p className={`mt-0.5 text-small ${heroSubtext}`}>{placeLabel ?? t('home.hero.city')}</p>
           </div>
           <div role="group" aria-label={t('home.hero.modeGroup')} data-mode={mode} className="hero-segment flex shrink-0 items-center rounded-full p-1">
             <button
@@ -123,7 +292,7 @@ export function Home() {
               aria-pressed={mode === 'descubridor'}
               onClick={() => setMode('descubridor')}
               className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                mode === 'descubridor' ? 'font-semibold text-hero-ink' : 'text-on-accent'
+                mode === 'descubridor' ? 'font-semibold text-hero-ink' : heroSubtext
               }`}
             >
               {t('home.hero.paseo')}
@@ -133,7 +302,7 @@ export function Home() {
               aria-pressed={mode === 'aventura'}
               onClick={() => setMode('aventura')}
               className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                mode === 'aventura' ? 'font-semibold text-hero-ink' : 'text-on-accent'
+                mode === 'aventura' ? 'font-semibold text-[#144c34]' : heroSubtext
               }`}
             >
               {t('home.hero.aventura')}
@@ -141,30 +310,52 @@ export function Home() {
           </div>
         </div>
 
-        <h1 className="mt-[68px] max-w-[330px] font-display text-[38px] font-light leading-[1.08] tracking-[-0.01em] text-on-accent">
-          {t('home.hero.greeting')}
+        <h1 className={`mt-12 max-w-[330px] font-display text-[38px] font-light leading-[1.08] tracking-[-0.01em] ${heroText}`}>
+          {isAdventure ? t('home.hero.greeting.aventura') : t('home.hero.greeting')}
         </h1>
-        <div className="mt-2 flex items-end justify-between gap-3">
-          <p className="max-w-[190px] text-small text-on-accent/90 text-pretty">{t('home.hero.weather')}</p>
+        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+          <p className={`max-w-[200px] text-small text-pretty ${heroSubtext}`}>{weatherText}</p>
           <span className="flex shrink-0 items-center gap-1.5 text-[20px] font-normal tabular-nums">
-            <Sun size={22} strokeWidth={1.5} aria-hidden="true" />
-            19°C
+            <WeatherIcon size={22} strokeWidth={1.5} aria-hidden="true" />
+            {weatherTemp}
           </span>
         </div>
       </section>
 
+      {isAdventure && (
+        <section aria-label={t('home.aventura.badge')} className="mt-4 px-4">
+          <div className="rounded-panel bg-[#eefbe0] p-4 ring-1 ring-[#144c34]/12">
+            <div className="flex items-center gap-2 text-[#144c34]">
+              <Compass size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="text-caption font-semibold uppercase tracking-wide">{t('home.aventura.badge')}</span>
+            </div>
+            <p className="mt-1.5 font-display text-heading text-ink">{t('home.aventura.title')}</p>
+            <p className="mt-1 text-small text-muted text-pretty">{t('home.aventura.desc')}</p>
+            <Link
+              to="/escanear"
+              className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-hero-teal px-4 py-2 text-small font-semibold text-on-accent shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-ink active:scale-[0.98]"
+            >
+              <ScanLine size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{t('home.aventura.cta')}</span>
+            </Link>
+          </div>
+        </section>
+      )}
+
       <section aria-label={t('home.routeCarousel')} className="mt-4">
-        <h2 className="px-4 font-display text-[22px] leading-snug text-ink text-balance">{t('home.routesForYou')}</h2>
+        <h2 className="px-4 font-display text-[22px] leading-snug text-ink text-balance">
+          {isAdventure ? t('home.routesForYou.aventura') : t('home.routesForYou')}
+        </h2>
         <div
           ref={carouselRef}
           onScroll={syncActiveRoute}
           className="mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-2 scroll-pl-4 scroll-pr-4"
         >
-          {SUGGESTED_ROUTES.map((route, index) => (
+          {routeCards.map((route, index) => (
             <Link
               key={route.id}
               ref={(element) => { routeRefs.current[index] = element }}
-              to="/rutas"
+              to={route.to}
               className="group w-[180px] shrink-0 snap-start overflow-hidden rounded-panel bg-surface shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <div className="h-[105px] overflow-hidden">
@@ -175,13 +366,13 @@ export function Home() {
                 />
               </div>
               <div className="px-3 pb-3 pt-2.5">
-                <p className="font-display text-small font-semibold text-ink">{t(route.titleKey)}</p>
+                <p className="font-display text-small font-semibold text-ink line-clamp-2">{route.title}</p>
                 <p className="mt-1 text-caption text-muted tabular-nums">{route.distance} · {route.duration}</p>
                 <p className="text-caption text-muted">{t('home.route.stops', { count: route.stopsCount })}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {route.tags.map((tag) => (
                     <span key={tag} className="rounded-full bg-hero-mist px-2.5 py-1 text-caption font-semibold text-hero-ink">
-                      {t(tag)}
+                      {tag}
                     </span>
                   ))}
                 </div>
@@ -190,7 +381,7 @@ export function Home() {
           ))}
         </div>
         <div className="mt-2 flex items-center justify-center gap-0.5" role="group" aria-label={t('home.routeDots')}>
-          {SUGGESTED_ROUTES.map((route, index) => (
+          {routeCards.map((route, index) => (
             <button
               key={route.id}
               type="button"
@@ -209,7 +400,7 @@ export function Home() {
         <QuickLink to="/mapa" icon={MapPin} label={t('home.short.map')} ariaLabel={t('home.map')} />
         <QuickLink to="/escanear" icon={ScanLine} label={t('home.short.scan')} ariaLabel={t('home.scan')} />
         <QuickLink to="/rutas" icon={RouteIcon} label={t('home.short.routes')} ariaLabel={t('home.routes')} />
-        <QuickLink to="/ficha" icon={Flower2} label={t('home.short.ficha')} ariaLabel={t('home.ficha')} />
+        <QuickLink to="/catalogo" icon={Flower2} label={t('home.short.ficha')} ariaLabel={t('home.ficha')} />
         <QuickLink to="/descubre" icon={BookOpen} label={t('home.short.discover')} ariaLabel={t('home.discover')} />
       </nav>
 

@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { TabId } from '../../types/navigation'
 import { BottomNavigation, DEFAULT_TABS } from '../BottomNavigation'
@@ -16,10 +17,22 @@ export function TabLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const activeTab = tabFromPath(pathname)
+  const mainRef = useRef<HTMLElement>(null)
+
+  const handleSelectTab = (tab: TabId) => {
+    if (tab === activeTab) {
+      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      mainRef.current?.scrollTo?.({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+    }
+    navigate(
+      tab === 'ajustes' ? '/ajustes' : `/${tab}`,
+      tab === 'mapa' ? { state: { centerOnUser: Date.now() } } : undefined,
+    )
+  }
 
   return (
     <div className="relative h-full min-h-0">
-      <main className={`absolute inset-0 overflow-y-auto overscroll-contain ${pathname === '/catalogo' ? 'bg-surface' : ''}`}>
+      <main ref={mainRef} className={`absolute inset-0 overflow-y-auto overscroll-contain ${pathname === '/catalogo' ? 'bg-surface' : ''}`}>
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="h-full">
           <Outlet />
         </div>
@@ -31,11 +44,7 @@ export function TabLayout() {
         <BottomNavigation
           position="absolute"
           activeTab={activeTab}
-          onChange={(tab) =>
-            navigate(
-              tab === 'ajustes' ? '/ajustes' : `/${tab}`,
-              tab === 'mapa' ? { state: { centerOnUser: Date.now() } } : undefined,
-            )}
+          onChange={handleSelectTab}
         />
       )}
     </div>
