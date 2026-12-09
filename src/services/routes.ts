@@ -69,10 +69,11 @@ export interface RouteDetail extends RouteSummary {
   path: RoutePoint[];
 }
 
-/** Datos editables de una ruta propia (la forma no se toca). */
+/** Datos editables de una ruta propia. */
 export interface RouteEdit {
   name: string;
   theme: RouteTheme;
+  shape?: RouteShape;
   description: string;
   stops: RouteStop[];
 }

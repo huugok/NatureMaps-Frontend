@@ -254,6 +254,7 @@ describe('RouteCreate', () => {
     expect(mockCreateRoute).toHaveBeenCalledWith({
       name: 'Del río al Palau',
       theme: 'mixta',
+      shape: 'lineal',
       description: 'Ruta personal con 3 puntos.',
       stops: [
         expect.objectContaining({ id: 13, name: 'Torres de Serranos' }),
@@ -382,5 +383,69 @@ describe('RouteCreate', () => {
     expect(await screen.findByRole('alert')).toHaveClass('text-danger-strong');
 
     expect(container.querySelector('.bg-accent, .text-accent, .bg-accent-soft')).toBeNull();
+  });
+
+  it('permite elegir Circular o Lineal, cierra la preview en Circular y envía shape al crear', async () => {
+    const user = userEvent.setup();
+    const circularRoute: RouteDetailData = {
+      id: 77,
+      name: 'Anillo de prueba',
+      theme: 'cultural',
+      shape: 'circular',
+      lengthCategory: 'corta',
+      distanceMeters: 1500,
+      durationSeconds: 1200,
+      start: { latitude: 39.4792, longitude: -0.3762 },
+      description: 'Ruta personal con 2 puntos.',
+      stopsCount: 2,
+      userId: TEST_TEACHER.id,
+      origin: 'Usuario',
+      stops: [
+        { kind: 'poi', id: 13, name: 'Torres de Serranos', latitude: 39.4792, longitude: -0.3762, speciesId: null },
+        { kind: 'poi', id: 223, name: 'Palau de la Música', latitude: 39.4661, longitude: -0.3605, speciesId: null },
+      ],
+      path: [
+        { latitude: 39.4792, longitude: -0.3762 },
+        { latitude: 39.4661, longitude: -0.3605 },
+        { latitude: 39.4792, longitude: -0.3762 },
+      ],
+    };
+    mockCreateRoute.mockResolvedValueOnce(circularRoute);
+    mockFetchRouteDetail.mockResolvedValueOnce(circularRoute);
+
+    renderCreate();
+
+    const linealRadio = screen.getByRole('radio', { name: 'Lineal' });
+    const circularRadio = screen.getByRole('radio', { name: 'Circular' });
+    expect(linealRadio).toHaveAttribute('aria-checked', 'true');
+    expect(circularRadio).toHaveAttribute('aria-checked', 'false');
+
+    await user.type(screen.getByLabelText('Nombre de la ruta'), 'Anillo de prueba');
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Torres de Serranos/ }));
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Palau de la Música/ }));
+
+    expect(screen.queryByText('Recorrido circular cerrado')).toBeNull();
+    await waitFor(() => expect(leafletMock.polyline).toHaveBeenLastCalledWith(
+      [[39.4792, -0.3762], [39.4661, -0.3605]],
+      expect.anything(),
+    ));
+
+    await user.click(circularRadio);
+    expect(circularRadio).toHaveAttribute('aria-checked', 'true');
+    expect(linealRadio).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText('Recorrido circular cerrado')).toBeInTheDocument();
+    await waitFor(() => expect(leafletMock.polyline).toHaveBeenLastCalledWith(
+      [[39.4792, -0.3762], [39.4661, -0.3605], [39.4792, -0.3762]],
+      expect.anything(),
+    ));
+
+    await user.click(screen.getByRole('button', { name: 'Guardar ruta' }));
+    await waitFor(() => expect(mockCreateRoute).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Anillo de prueba',
+      shape: 'circular',
+    })));
+    expect(await screen.findByRole('heading', { name: 'Anillo de prueba' })).toBeInTheDocument();
   });
 });

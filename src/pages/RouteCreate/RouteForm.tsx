@@ -230,6 +230,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
       const payload = {
         name: draft.name.trim(),
         theme: effectiveTheme,
+        shape: draft.shape,
         description,
         stops: draft.stops,
       };
@@ -325,6 +326,37 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
           className="min-h-20 rounded-card border border-catalog-line bg-surface p-3 text-body text-ink focus:outline-none focus:ring-2 focus:ring-catalog-teal/30"
         />
       </div>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-caption font-semibold text-muted">{t('routes.create.shapeLabel')}</legend>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('routes.create.shapeLabel')}>
+          {(['lineal', 'circular'] as const).map((shapeOption) => {
+            const active = draft.shape === shapeOption;
+            return (
+              <button
+                key={shapeOption}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  setSubmitError('');
+                  setDraft((current) => ({ ...current, shape: shapeOption }));
+                }}
+                className={`min-h-11 rounded-full border px-4 text-small font-semibold transition active:scale-[0.98] ${
+                  active
+                    ? 'border-catalog-teal bg-catalog-teal text-on-accent shadow-catalog-card'
+                    : 'border-catalog-line bg-surface text-catalog-dark hover:bg-catalog-soft'
+                }`}
+              >
+                {t(`routes.shape.${shapeOption}`)}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-caption text-muted">
+          {draft.shape === 'circular' ? t('routes.create.shapeHintCircular') : t('routes.create.shapeHintLineal')}
+        </p>
+      </fieldset>
 
       <section aria-label={t('routes.stopsList')}>
         <SectionLabel>{t('routes.create.pointsLabel')}</SectionLabel>

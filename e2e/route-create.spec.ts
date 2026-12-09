@@ -134,16 +134,31 @@ test.describe('Creación manual de rutas y catálogo (E2E)', () => {
     await expect(saveBtn).toBeDisabled();
     await expect(page.getByRole('status')).toHaveText('Añade inicio y fin: la ruta necesita al menos 2 puntos.');
 
-    // Re-añadir segundo punto y guardar (POST /routes -> 201 -> /rutas/:id)
+    // Re-añadir segundo punto, comprobar preview lineal y cambiar a Circular antes de guardar (POST /routes -> 201 -> /rutas/:id)
     await pickByText('Palmito');
     await expect(saveBtn).toBeEnabled();
+
+    const linealRadio = page.getByRole('radio', { name: 'Lineal' });
+    const circularRadio = page.getByRole('radio', { name: 'Circular' });
+    await expect(linealRadio).toHaveAttribute('aria-checked', 'true');
+    const previewPath = page.locator('.leaflet-overlay-pane svg path').first();
+    await expect(previewPath).toBeVisible();
+    expect(((await previewPath.getAttribute('d'))?.match(/[ML]/g) ?? []).length).toBe(2);
+
+    await circularRadio.click();
+    await expect(circularRadio).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText('Recorrido circular cerrado')).toBeVisible();
+    await expect.poll(async () => ((await previewPath.getAttribute('d'))?.match(/[ML]/g) ?? []).length).toBe(3);
 
     const postPromise = page.waitForResponse((res) => res.url().endsWith('/routes') && res.request().method() === 'POST');
     await saveBtn.click();
     const postRes = await postPromise;
     expect(postRes.status()).toBe(201);
+    const createdBody = await postRes.json() as { shape?: string };
+    expect(createdBody.shape).toBe('circular');
     await expect(page).toHaveURL(/\/rutas\/\d+$/, { timeout: 30_000 });
     await expect(page.getByRole('heading', { name: routeName })).toBeVisible();
+    await expect(page.getByText('Circular', { exact: true })).toBeVisible();
   });
 
   test('PA (b): sin campo de búsqueda y >20 candidatas con Ver más, Inicio/Fin diferenciados, drag, renumeración, preview, recarga y catálogo', async ({ page }) => {

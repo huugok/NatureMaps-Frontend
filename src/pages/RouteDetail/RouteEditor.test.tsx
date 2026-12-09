@@ -127,7 +127,7 @@ describe('RouteEditor (formulario compartido)', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() => expect(mockSave).toHaveBeenCalledWith(7, expect.objectContaining({
-      name: 'Otra ruta', description: 'Una ruta propia.', theme: 'mixta',
+      name: 'Otra ruta', description: 'Una ruta propia.', theme: 'mixta', shape: 'circular',
     })))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated))
   })
@@ -172,5 +172,24 @@ describe('RouteEditor (formulario compartido)', () => {
     renderEditor({ ...route, shape: 'lineal' })
     expect(screen.getByTestId('preview')).toHaveAttribute('data-path', '2')
     expect(screen.queryByText('Recorrido circular cerrado')).toBeNull()
+  })
+
+  it('permite cambiar shape entre Circular y Lineal en edición y lo envía en saveRoute', async () => {
+    const user = userEvent.setup()
+    const { onSaved } = renderEditor()
+
+    expect(screen.getByRole('radio', { name: 'Circular' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('preview')).toHaveAttribute('data-shape', 'circular')
+    expect(screen.getByTestId('preview')).toHaveAttribute('data-path', '3')
+
+    await user.click(screen.getByRole('radio', { name: 'Lineal' }))
+    expect(screen.getByRole('radio', { name: 'Lineal' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('preview')).toHaveAttribute('data-shape', 'lineal')
+    expect(screen.getByTestId('preview')).toHaveAttribute('data-path', '2')
+    expect(screen.queryByText('Recorrido circular cerrado')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith(7, expect.objectContaining({ shape: 'lineal' })))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
   })
 })

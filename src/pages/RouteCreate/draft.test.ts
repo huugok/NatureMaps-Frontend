@@ -77,7 +77,8 @@ describe('RouteCreate draft', () => {
     expect(routePoints(draft)).toEqual([TORRES, NARANJO, PALAU]);
   });
 
-  it('previewPathFor cierra anillo en circular y deja abierto en lineal', () => {
+  it('previewPathFor cierra anillo en circular y deja abierto en lineal y el borrador inicia en lineal', () => {
+    expect(createEmptyDraft().shape).toBe('lineal');
     expect(previewPathFor([TORRES], 'lineal')).toEqual([]);
     expect(previewPathFor([TORRES, PALAU], 'lineal')).toEqual([
       { latitude: TORRES.latitude, longitude: TORRES.longitude },
