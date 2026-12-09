@@ -5,6 +5,7 @@ import { OfflineRouteCard, SavedStopCards } from '../../components/OfflineRoute'
 import { Page } from '../../components/Page';
 import { Badge } from '../../components/ui/Badge';
 import { useApp } from '../../context/useApp';
+import { useAuth } from '../../context/useAuth';
 import { useLocationPermission } from '../../components/Location';
 import { formatDistance, formatDuration } from '../../i18n/format';
 import { fetchRouteAccess, fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes';
@@ -31,6 +32,7 @@ export interface RouteDetailProps {
 
 export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
   const { t, lang } = useApp();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { id } = useParams();
   const [state, setState] = useState<DetailState>({ status: 'loading' });
@@ -186,7 +188,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
             {t('routes.start')}
           </button>
         </div>
-        {route.origin === 'Usuario' && !editing && (
+        {user?.kind === 'user' && (user.isAdmin === true || (route.userId !== 1 && route.userId === user.id)) && !editing && (
           <button type="button" onClick={() => setEditing(true)}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-small font-bold text-accent shadow-raised">
             <RouteIcon size={16} aria-hidden="true" />{t('routes.edit')}

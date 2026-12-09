@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderWithProviders } from '../../test/renderWithProviders'
+import { renderWithProviders, TEST_TEACHER } from '../../test/renderWithProviders'
 import { savedRoute } from '../../test/routeOfflineFixtures'
 import { createMemoryRouteStore, notifyRouteDownloads, setOfflineRouteStore } from '../../services/offlineRouteStorage'
 import { RoutesList } from './RoutesList'
@@ -117,5 +117,47 @@ describe('RoutesList', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Azahar y sombra del Carmen' }))
     expect(screen.getByText('Ficha de ruta')).toBeInTheDocument()
+  })
+
+  it('separa Mis rutas y Recomendadas y ofrece CTA Nueva ruta', async () => {
+    const user = userEvent.setup()
+    mockFetchRouteList.mockResolvedValue([
+      route({ id: 10, name: 'Mi paseo', userId: TEST_TEACHER.id, origin: 'Usuario', shape: 'lineal' }),
+      route({ id: 1, name: 'Ruta recomendada', userId: 1, origin: 'Predeterminado' }),
+      route({ id: 99, name: 'Ruta ajena', userId: 999, origin: 'Usuario' }),
+    ])
+
+    render(
+      <MemoryRouter initialEntries={['/rutas']}>
+        <Routes>
+          <Route path="/rutas" element={<RoutesList />} />
+          <Route path="/rutas/nueva" element={<p>Pantalla nueva ruta</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    // Con fallback (sin sesión) «Mis rutas» queda vacía y no muestra rutas ajenas;
+    // probamos con sesión real de TEST_TEACHER usando renderWithProviders.
+    expect(await screen.findByRole('region', { name: 'Recomendadas' })).toHaveTextContent('Ruta recomendada')
+    expect(screen.queryByText('Ruta ajena')).toBeNull()
+    expect(screen.getByText('Aún no has creado ninguna ruta.')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Nueva ruta' }))
+    expect(screen.getByText('Pantalla nueva ruta')).toBeInTheDocument()
+  })
+
+  it('muestra las rutas propias del usuario autenticado en Mis rutas', async () => {
+    mockFetchRouteList.mockResolvedValue([
+      route({ id: 10, name: 'Mi paseo', userId: TEST_TEACHER.id, origin: 'Usuario', shape: 'lineal' }),
+      route({ id: 1, name: 'Ruta recomendada', userId: 1, origin: 'Predeterminado' }),
+    ])
+
+    renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+
+    const mineSection = await screen.findByRole('region', { name: 'Mis rutas' })
+    const recommendedSection = screen.getByRole('region', { name: 'Recomendadas' })
+    expect(within(mineSection).getByText('Mi paseo')).toBeInTheDocument()
+    expect(within(mineSection).queryByText('Ruta recomendada')).toBeNull()
+    expect(within(recommendedSection).getByText('Ruta recomendada')).toBeInTheDocument()
+    expect(within(recommendedSection).queryByText('Mi paseo')).toBeNull()
   })
 })

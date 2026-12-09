@@ -75,6 +75,16 @@ export function createRouteStartIcon(): L.DivIcon {
   });
 }
 
+/** Icono del punto de fin (rutas lineales): rombo diferenciado del inicio. */
+export function createRouteEndIcon(): L.DivIcon {
+  return L.divIcon({
+    className: 'route-end-icon',
+    html: '<span aria-hidden="true"></span>',
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+  });
+}
+
 /** Convierte una parada de planta en el modelo de punto que usa el mapa. */
 export function routeStopToPlantPin(stop: RouteStop): PlantPin {
   return {
@@ -115,6 +125,15 @@ export function addRouteOverlay(
     keyboard: false,
     interactive: false,
   }).addTo(layer);
+
+  if (route.shape === 'lineal' && route.stops.length >= 2) {
+    const end = route.stops[route.stops.length - 1]!;
+    L.marker([end.latitude, end.longitude], {
+      icon: createRouteEndIcon(),
+      keyboard: false,
+      interactive: false,
+    }).addTo(layer);
+  }
 
   for (const [index, stop] of route.stops.entries()) {
     const label = `${index + 1}. ${stop.name}`;

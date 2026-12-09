@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Footprints, MapPin, Route as RouteIcon } from 'lucide-react';
+import { Footprints, MapPin, Plus, Route as RouteIcon } from 'lucide-react';
 import { Page } from '../../components/Page';
 import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { SectionLabel } from '../../components/ui/SectionLabel';
 import { useApp } from '../../context/useApp';
+import { useAuth } from '../../context/useAuth';
 import { formatDistance, formatDuration } from '../../i18n/format';
 import { routeStore } from '../../services/offlineRouteStorage';
 import { fetchRouteList } from '../../services/routes';
@@ -81,6 +84,7 @@ function RouteCard({ route, available, onOpen }: { route: RouteSummary, availabl
 
 export function RoutesList() {
   const { t } = useApp();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -100,7 +104,7 @@ export function RoutesList() {
       window.removeEventListener('focus', refresh);
     };
   }, []);
-  const listRef = useRef<HTMLUListElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   /** Abre la ficha de una ruta guardando dónde estaba la lista. */
   const openRoute = (route: RouteSummary) => {
@@ -134,8 +138,20 @@ export function RoutesList() {
     scroller.scrollTop = savedScrollTop;
   }, [state]);
 
+  const mine = state.status === 'ready'
+    ? state.routes.filter((route) => route.origin === 'Usuario' && user?.kind === 'user' && (route.userId === user.id || user.isAdmin === true))
+    : [];
+  const recommended = state.status === 'ready'
+    ? state.routes.filter((route) => route.origin !== 'Usuario')
+    : [];
+
   return (
     <Page title={t('routes.title')} subtitle={t('routes.subtitle')}>
+      <div className="mb-3 flex justify-end">
+        <Button to="/rutas/nueva" icon={Plus} size="sm">
+          {t('routes.create.cta')}
+        </Button>
+      </div>
       {state.status === 'loading' && (
         <p role="status" className="text-small text-muted">
           {t('routes.loading')}
@@ -162,13 +178,35 @@ export function RoutesList() {
         <EmptyState icon={RouteIcon} title={t('routes.empty')} description={t('routes.emptyDesc')} />
       )}
       {state.status === 'ready' && state.routes.length > 0 && (
-        <ul ref={listRef} className="flex flex-col gap-3" aria-label={t('routes.title')}>
-          {state.routes.map((route) => (
-            <li key={route.id}>
-              <RouteCard route={route} available={downloaded.has(route.id)} onOpen={openRoute} />
-            </li>
-          ))}
-        </ul>
+        <div ref={listRef} className="flex flex-col gap-5">
+          <section aria-label={t('routes.section.mine')}>
+            <SectionLabel>{t('routes.section.mine')}</SectionLabel>
+            {mine.length === 0 ? (
+              <p className="mt-2 text-small text-muted">{t('routes.section.mineEmpty')}</p>
+            ) : (
+              <ul className="mt-2 flex flex-col gap-3">
+                {mine.map((route) => (
+                  <li key={route.id}>
+                    <RouteCard route={route} available={downloaded.has(route.id)} onOpen={openRoute} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {recommended.length > 0 && (
+            <section aria-label={t('routes.section.recommended')}>
+              <SectionLabel>{t('routes.section.recommended')}</SectionLabel>
+              <ul className="mt-2 flex flex-col gap-3">
+                {recommended.map((route) => (
+                  <li key={route.id}>
+                    <RouteCard route={route} available={downloaded.has(route.id)} onOpen={openRoute} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
       <DownloadedRoutes />
       <DownloadedZones />

@@ -57,8 +57,8 @@ export interface RouteSummary {
   start: RoutePoint;
   description: string;
   stopsCount: number;
-  /** Sin login: 0=Administración, 1=Predeterminado, 2=Usuario. */
-  userId: number;
+  /** 1 = usuario sistema «Predeterminado» (catálogo); id de cuenta en rutas propias. */
+  userId: number | null;
   /** Origen de la ruta: catálogo, administración o usuario (editable). */
   origin: 'Predeterminado' | 'Administración' | 'Usuario';
 }
@@ -75,6 +75,10 @@ export interface RouteEdit {
   theme: RouteTheme;
   description: string;
   stops: RouteStop[];
+}
+
+export async function createRoute(route: RouteEdit): Promise<RouteDetail> {
+  return apiSend<RouteDetail>('POST', '/routes', route) as Promise<RouteDetail>;
 }
 
 export async function saveRoute(id: number, changes: RouteEdit): Promise<RouteDetail> {
