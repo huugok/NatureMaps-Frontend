@@ -2,6 +2,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 const SCREENSHOT_DIR = 'artifacts/playwright';
+const API_URL = process.env.VITE_API_URL ?? 'http://localhost:3000';
+
+type RouteBaselineEntry = { id: number; name: string };
 
 async function loginAsDemoTeacher(page: Page) {
   await page.goto('/login/academico');
@@ -15,13 +18,83 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function isE2ERouteName(name: string): boolean {
+  return name.startsWith('E2E Ruta PA-A') || name.startsWith('E2E Paseo Turia');
+}
+
 test.describe('Creación manual de rutas y catálogo (E2E)', () => {
+  let suiteBaseline: RouteBaselineEntry[] | null = null;
+  let createdRouteIds: number[] = [];
+  let pendingExtracts: Array<Promise<void>> = [];
+
   test.beforeAll(() => {
     mkdirSync(SCREENSHOT_DIR, { recursive: true });
   });
 
-  test('PA (a): sin selector Tema, validación progresiva, rebloqueo al quitar punto y guardado real (201)', async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
+    createdRouteIds = [];
+    pendingExtracts = [];
+
+    page.on('response', (res) => {
+      if (res.request().method() !== 'POST' || res.status() !== 201) return;
+      try {
+        if (!new URL(res.url()).pathname.endsWith('/routes')) return;
+      } catch {
+        return;
+      }
+      pendingExtracts.push((async () => {
+        try {
+          const body = await res.json() as { id?: unknown };
+          if (typeof body?.id === 'number') createdRouteIds.push(body.id);
+        } catch {
+          // respuesta sin JSON válido
+        }
+      })());
+    });
+
     await loginAsDemoTeacher(page);
+
+    const listRes = await page.request.get(`${API_URL}/routes`);
+    expect(listRes.ok()).toBe(true);
+    const data = await listRes.json() as { routes: Array<{ id: number; name: string }> };
+    if (suiteBaseline === null) {
+      suiteBaseline = data.routes.map(({ id, name }) => ({ id, name }));
+    }
+  });
+
+  test.afterEach(async ({ page }) => {
+    await Promise.all(pendingExtracts);
+    for (const id of new Set(createdRouteIds)) {
+      const delRes = await page.request.delete(`${API_URL}/routes/${id}`);
+      if (delRes.status() !== 404) {
+        expect([200, 204]).toContain(delRes.status());
+      }
+    }
+  });
+
+  test.afterAll(async ({ playwright }) => {
+    expect(suiteBaseline).not.toBeNull();
+    const api = await playwright.request.newContext({ baseURL: API_URL });
+    try {
+      const loginRes = await api.post('/auth/login', {
+        data: { email: 'profe@naturemaps.test', password: 'naturemaps' },
+      });
+      expect(loginRes.ok()).toBe(true);
+
+      const listRes = await api.get('/routes');
+      expect(listRes.ok()).toBe(true);
+      const data = await listRes.json() as { routes: Array<{ id: number; name: string }> };
+      const after = data.routes.map(({ id, name }) => ({ id, name }));
+
+      expect(after.filter((route) => isE2ERouteName(route.name))).toEqual([]);
+      expect(after).toHaveLength(suiteBaseline!.length);
+      expect(after).toEqual(suiteBaseline);
+    } finally {
+      await api.dispose();
+    }
+  });
+
+  test('PA (a): sin selector Tema, validación progresiva, rebloqueo al quitar punto y guardado real (201)', async ({ page }) => {
     await page.goto('/rutas/nueva');
 
     await expect(page.getByLabel('Tema')).toHaveCount(0);
@@ -74,7 +147,6 @@ test.describe('Creación manual de rutas y catálogo (E2E)', () => {
   });
 
   test('PA (b): sin campo de búsqueda y >20 candidatas con Ver más, Inicio/Fin diferenciados, drag, renumeración, preview, recarga y catálogo', async ({ page }) => {
-    await loginAsDemoTeacher(page);
     await page.goto('/rutas/nueva');
 
     await expect(page.getByLabel('Tema')).toHaveCount(0);
@@ -200,8 +272,6 @@ test.describe('Creación manual de rutas y catálogo (E2E)', () => {
   });
 
   test('Preview en edición compartida cierra el bucle en circular y deja abierto en lineal', async ({ page }) => {
-    await loginAsDemoTeacher(page);
-
     await page.route('**/routes/9991', async (route) => {
       await route.fulfill({
         status: 200,
