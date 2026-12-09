@@ -225,7 +225,7 @@ export function RoutesList() {
         <EmptyState icon={RouteIcon} title={t('routes.empty')} description={t('routes.emptyDesc')} />
       )}
       {state.status === 'ready' && state.routes.length > 0 && (
-        <div ref={listRef} className="flex flex-col gap-5">
+        <div ref={listRef} className="flex flex-col gap-5 pb-24">
           <div className="flex gap-2 overflow-x-auto pb-1">
             {filterChips.map((chip) => (
               <Chip

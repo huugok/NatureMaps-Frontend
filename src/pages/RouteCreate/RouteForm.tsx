@@ -296,7 +296,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
             : '';
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
+    <div className="flex flex-col gap-4 pb-28">
       {(draft.stops.length >= 1 || mode === 'edit') && (
         <section aria-label={t('routes.preview')} className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -459,7 +459,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
         <section
           data-testid="route-picker-sheet"
           aria-label={t('routes.create.pickTitle')}
-          className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-h-[55vh] max-w-md flex-col gap-3 rounded-t-panel border-t border-catalog-line bg-surface p-4 shadow-float"
+          className="fixed inset-x-0 bottom-0 z-[1200] mx-auto flex max-h-[55vh] max-w-md flex-col gap-3 rounded-t-panel border-t border-catalog-line bg-surface p-4 shadow-float"
         >
           <div className="mx-auto h-1.5 w-10 rounded-full bg-line-strong" aria-hidden="true" />
           <div className="flex items-center justify-between gap-2">
