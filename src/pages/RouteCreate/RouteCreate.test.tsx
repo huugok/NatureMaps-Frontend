@@ -348,14 +348,15 @@ describe('RouteCreate', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión: la ruta no se ha guardado.');
   });
 
-  it('usa la paleta turquesa y blanca de acceso sin acentos verde dehesa ni lila selection', async () => {
+  it('usa fondo claro, turquesa en inicio/paradas/CTA y lila selection en Fin sin verde dehesa', async () => {
     const user = userEvent.setup();
     const { container } = renderCreate();
 
     const pageRoot = container.firstElementChild as HTMLElement;
-    expect(pageRoot).toHaveClass('route-page-bg', 'text-white');
+    expect(pageRoot).toHaveClass('bg-surface', 'text-ink');
+    expect(pageRoot).not.toHaveClass('route-page-bg');
 
-    await user.type(screen.getByLabelText('Nombre de la ruta'), 'Paleta turquesa');
+    await user.type(screen.getByLabelText('Nombre de la ruta'), 'Paleta clara mock');
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
     await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Torres de Serranos/ }));
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
@@ -367,17 +368,19 @@ describe('RouteCreate', () => {
     const startBadge = stopsRegion.querySelector('[data-stop-role="start"]') as HTMLElement;
     const midBadge = stopsRegion.querySelector('[data-stop-role="intermediate"]') as HTMLElement;
     const endBadge = stopsRegion.querySelector('[data-stop-role="end"]') as HTMLElement;
-    expect(startBadge).toHaveClass('bg-catalog-teal', 'text-catalog-night');
-    expect(midBadge).toHaveClass('bg-catalog-teal', 'text-catalog-night');
-    expect(endBadge).toHaveClass('bg-catalog-night', 'text-white');
+    expect(startBadge).toHaveClass('bg-catalog-teal', 'text-on-accent');
+    expect(midBadge).toHaveClass('bg-catalog-teal', 'text-on-accent');
+    expect(endBadge).toHaveClass('bg-selection', 'text-on-accent');
+
+    expect(screen.getByRole('button', { name: 'Quitar parada Torres de Serranos' })).toHaveClass('text-muted');
 
     const saveBtn = screen.getByRole('button', { name: 'Guardar ruta' });
-    expect(saveBtn).toHaveClass('bg-white', 'text-catalog-dark');
+    expect(saveBtn).toHaveClass('bg-catalog-teal', 'text-on-accent');
 
     mockCreateRoute.mockRejectedValueOnce(Object.assign(new Error('409'), { status: 409 }));
     await user.click(saveBtn);
     expect(await screen.findByRole('alert')).toHaveClass('text-danger-strong');
 
-    expect(container.querySelector('.bg-accent, .text-accent, .bg-accent-soft, .bg-selection')).toBeNull();
+    expect(container.querySelector('.bg-accent, .text-accent, .bg-accent-soft')).toBeNull();
   });
 });

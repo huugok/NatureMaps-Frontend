@@ -194,7 +194,7 @@ describe('RoutesList', () => {
     expect(screen.queryByText('Corta botánica')).toBeNull()
   })
 
-  it('usa la paleta turquesa y blanca de acceso en fondo, tarjetas, chips y CTA sin verde dehesa ni lila', async () => {
+  it('usa fondo claro, tarjetas blancas y acentos turquesa sin verde dehesa', async () => {
     const user = userEvent.setup()
     mockFetchRouteList.mockResolvedValue([
       route({ id: 1, name: 'Paseo turquesa', theme: 'botanica', lengthCategory: 'corta' }),
@@ -204,23 +204,25 @@ describe('RoutesList', () => {
     await screen.findByText('Paseo turquesa')
 
     const pageRoot = container.firstElementChild as HTMLElement
-    expect(pageRoot).toHaveClass('route-page-bg', 'text-white')
+    expect(pageRoot).toHaveClass('bg-surface', 'text-ink')
+    expect(pageRoot).not.toHaveClass('route-page-bg')
 
     const cta = screen.getByRole('link', { name: 'Nueva ruta' })
-    expect(cta).toHaveClass('bg-white', 'text-catalog-dark')
+    expect(cta).toHaveClass('bg-catalog-teal', 'text-on-accent')
 
     const routeCard = screen.getByRole('button', { name: 'Paseo turquesa' })
-    expect(routeCard).toHaveClass('route-card-bg', 'border-catalog-line')
+    expect(routeCard).toHaveClass('bg-surface', 'shadow-catalog-card')
+    expect(routeCard).not.toHaveClass('route-card-bg')
 
     const allChip = screen.getByRole('button', { name: 'Todo' })
     const shortChip = screen.getByRole('button', { name: 'Cortitas' })
-    expect(allChip).toHaveClass('bg-white', 'text-catalog-dark')
-    expect(shortChip).toHaveClass('bg-white/10', 'text-white')
+    expect(allChip).toHaveClass('bg-catalog-teal', 'text-on-accent')
+    expect(shortChip).toHaveClass('border-catalog-line', 'bg-surface', 'text-catalog-dark')
 
     await user.click(shortChip)
-    expect(shortChip).toHaveClass('bg-white', 'text-catalog-dark')
+    expect(shortChip).toHaveClass('bg-catalog-teal', 'text-on-accent')
 
-    expect(container.querySelector('.bg-accent, .text-accent, .bg-accent-soft, .bg-selection')).toBeNull()
+    expect(container.querySelector('.bg-accent, .text-accent, .bg-accent-soft')).toBeNull()
   })
 
   it('reserva altura con placeholders al cargar y mantiene descargas al final sin solape con la barra inferior', async () => {

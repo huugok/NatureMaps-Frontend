@@ -31,7 +31,7 @@ function themeIcon(theme: RouteTheme) {
 
 function RouteBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex self-start rounded-full bg-white/90 px-2.5 py-0.5 text-caption font-bold tracking-wide text-catalog-dark">
+    <span className="inline-flex self-start rounded-full border border-catalog-line/70 bg-catalog-soft px-2.5 py-0.5 text-caption font-bold tracking-wide text-catalog-dark">
       {children}
     </span>
   );
@@ -45,8 +45,8 @@ function FilterPill({ active, onClick, children }: { active: boolean; onClick: (
       onClick={onClick}
       className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-3.25 py-1.75 text-small font-medium transition-transform active:scale-95 ${
         active
-          ? 'border-white bg-white text-catalog-dark shadow-catalog-card'
-          : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
+          ? 'border-catalog-teal bg-catalog-teal text-on-accent shadow-catalog-card'
+          : 'border-catalog-line bg-surface text-catalog-dark hover:bg-catalog-soft'
       }`}
     >
       {children}
@@ -55,7 +55,7 @@ function FilterPill({ active, onClick, children }: { active: boolean; onClick: (
 }
 
 function RouteSectionLabel({ children }: { children: ReactNode }) {
-  return <p className="mt-1 text-caption font-bold uppercase tracking-wider text-catalog-soft">{children}</p>;
+  return <p className="mt-1 text-caption font-bold uppercase tracking-wider text-muted">{children}</p>;
 }
 
 function ThemeBadge({ theme }: { theme: RouteTheme }) {
@@ -75,23 +75,23 @@ function RouteCard({ route, available, onOpen }: { route: RouteSummary; availabl
   return (
     <button
       type="button"
-      className="flex w-full items-start gap-3 rounded-card border border-catalog-line route-card-bg p-3.5 text-left text-white shadow-catalog-card transition-transform active:scale-[0.99]"
+      className="flex w-full items-start gap-3 rounded-card border border-catalog-line/70 bg-surface p-3.5 text-left text-ink shadow-catalog-card transition-transform active:scale-[0.99]"
       onClick={() => onOpen(route)}
       aria-label={route.name}
     >
       <span
         aria-hidden="true"
-        className="grid size-14 shrink-0 place-items-center rounded-full bg-catalog-soft text-catalog-dark"
+        className="grid size-16 shrink-0 place-items-center rounded-control bg-catalog-soft text-catalog-dark"
       >
         <ThumbIcon size={24} strokeWidth={1.8} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-start justify-between gap-2">
-          <span className="font-display text-body font-bold text-white text-balance break-words">{route.name}</span>
+          <span className="font-display text-body font-bold text-ink text-balance break-words">{route.name}</span>
           <ShapeBadge shape={route.shape} />
         </span>
-        <span className="mt-1 block line-clamp-2 text-small text-catalog-soft text-pretty break-words">{route.description}</span>
-        <span className="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-catalog-soft">
+        <span className="mt-1 block line-clamp-2 text-small text-muted text-pretty break-words">{route.description}</span>
+        <span className="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-muted">
           <span>{formatDistance(route.distanceMeters, lang)}</span>
           <span aria-hidden="true">·</span>
           <span>{formatDuration(route.durationSeconds, lang)}</span>
@@ -102,7 +102,7 @@ function RouteCard({ route, available, onOpen }: { route: RouteSummary; availabl
           <ThemeBadge theme={route.theme} />
           {available && <RouteBadge>{t('routeOffline.available')}</RouteBadge>}
         </span>
-        <span className="mt-2.5 block h-1.5 w-full overflow-hidden rounded-full bg-white/20" aria-hidden="true">
+        <span className="mt-2.5 block h-1.5 w-full overflow-hidden rounded-full bg-catalog-soft" aria-hidden="true">
           <span className="block h-full w-0 rounded-full bg-catalog-teal" />
         </span>
       </span>
@@ -219,11 +219,11 @@ export function RoutesList() {
       title={t('routes.catalogTitle')}
       subtitle={t('routes.subtitle')}
       settings={false}
-      className="route-page-bg text-white [&_header_p]:text-catalog-soft"
+      className="bg-surface text-ink"
       actions={
         <Link
           to="/rutas/nueva"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-small font-bold text-catalog-dark shadow-catalog-card transition hover:bg-white/95 active:scale-[0.97]"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-catalog-teal px-4 text-small font-bold text-on-accent shadow-raised transition active:scale-[0.97]"
         >
           <Plus size={16} aria-hidden="true" />
           {t('routes.create.cta')}
@@ -233,7 +233,7 @@ export function RoutesList() {
       <div data-testid="routes-main" className="flex min-h-[60vh] flex-1 flex-col gap-5">
         {state.status === 'loading' && (
           <>
-            <p role="status" className="text-small text-catalog-soft">
+            <p role="status" className="text-small text-muted">
               {t('routes.loading')}
             </p>
             <div data-testid="routes-loading-skeleton" aria-hidden="true" className="flex flex-col gap-5">
@@ -241,7 +241,7 @@ export function RoutesList() {
                 {Array.from({ length: 4 }, (_, index) => (
                   <span
                     key={index}
-                    className="h-9 w-20 shrink-0 animate-pulse rounded-full border border-white/25 bg-white/10"
+                    className="h-9 w-20 shrink-0 animate-pulse rounded-full border border-catalog-line bg-catalog-soft/60"
                   />
                 ))}
               </div>
@@ -249,7 +249,7 @@ export function RoutesList() {
                 {Array.from({ length: 4 }, (_, index) => (
                   <div
                     key={index}
-                    className="h-16 animate-pulse rounded-card border border-catalog-line bg-white/10"
+                    className="h-16 animate-pulse rounded-card border border-catalog-line/60 bg-catalog-soft/60"
                   />
                 ))}
               </div>
@@ -257,7 +257,7 @@ export function RoutesList() {
                 {Array.from({ length: 3 }, (_, index) => (
                   <div
                     key={index}
-                    className="h-32 animate-pulse rounded-card border border-catalog-line bg-white/10"
+                    className="h-32 animate-pulse rounded-card border border-catalog-line/60 bg-catalog-soft/60"
                   />
                 ))}
               </div>
@@ -266,12 +266,12 @@ export function RoutesList() {
         )}
         {state.status === 'error' && (
           <div className="flex flex-col items-start gap-3">
-            <p role="alert" className="rounded-panel bg-white px-4 py-2.5 text-small font-bold text-danger-strong shadow-float">
+            <p role="alert" className="text-small font-semibold text-danger-strong">
               {t('routes.error')}
             </p>
             <button
               type="button"
-              className="rounded-full bg-white px-4 py-2 text-small font-bold text-catalog-dark shadow-catalog-card transition hover:bg-white/95"
+              className="rounded-full bg-catalog-teal px-4 py-2 text-small font-bold text-on-accent shadow-raised"
               onClick={() => {
                 setState({ status: 'loading' });
                 setAttempt((attempts) => attempts + 1);
@@ -283,11 +283,11 @@ export function RoutesList() {
         )}
         {state.status === 'ready' && state.routes.length === 0 && (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center">
-            <span className="mb-2 grid size-16 place-items-center rounded-full bg-catalog-soft text-catalog-dark">
+            <span className="mb-2 grid size-16 place-items-center rounded-panel bg-catalog-soft text-catalog-dark">
               <RouteIcon size={30} aria-hidden="true" />
             </span>
-            <p className="font-display text-heading font-bold text-white">{t('routes.empty')}</p>
-            <p className="max-w-[280px] text-small text-catalog-soft">{t('routes.emptyDesc')}</p>
+            <p className="font-display text-heading font-bold text-ink">{t('routes.empty')}</p>
+            <p className="max-w-[280px] text-small text-muted">{t('routes.emptyDesc')}</p>
           </div>
         )}
         {state.status === 'ready' && state.routes.length > 0 && (
@@ -329,26 +329,26 @@ export function RoutesList() {
                           setFilter((current) => (current === item.targetFilter ? 'all' : item.targetFilter!));
                         }
                       }}
-                      className={`flex items-center gap-2.5 rounded-card border p-3 text-left shadow-catalog-card transition ${
+                      className={`flex items-center gap-2.5 rounded-card border p-3 text-left text-ink shadow-catalog-card transition ${
                         active
-                          ? 'border-white bg-white/90 text-catalog-night'
-                          : 'border-catalog-line route-card-bg text-white hover:brightness-105'
+                          ? 'border-catalog-teal bg-catalog-soft'
+                          : 'border-catalog-line/70 bg-surface hover:bg-catalog-soft/50'
                       }`}
                     >
-                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-catalog-soft text-catalog-dark" aria-hidden="true">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-control bg-catalog-soft text-catalog-dark" aria-hidden="true">
                         <Icon size={18} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate text-small font-bold ${active ? 'text-catalog-night' : 'text-white'}`}>
+                        <span className="block truncate text-small font-bold text-ink">
                           {item.title}
                         </span>
-                        <span className={`block text-caption ${active ? 'text-catalog-dark' : 'text-catalog-soft'}`}>
+                        <span className="block text-caption text-muted">
                           {item.count}
                         </span>
                       </span>
                       <ChevronRight
                         size={16}
-                        className={`shrink-0 ${active ? 'text-catalog-dark' : 'text-catalog-soft'}`}
+                        className="shrink-0 text-catalog-dark"
                         aria-hidden="true"
                       />
                     </button>
@@ -362,7 +362,7 @@ export function RoutesList() {
             <section aria-label={t('routes.section.mine')}>
               <RouteSectionLabel>{t('routes.section.mine')}</RouteSectionLabel>
               {mine.length === 0 ? (
-                <p className="mt-2 text-small text-catalog-soft">{t('routes.section.mineEmpty')}</p>
+                <p className="mt-2 text-small text-muted">{t('routes.section.mineEmpty')}</p>
               ) : (
                 <ul className="mt-2 flex flex-col gap-3">
                   {mine.map((route) => (
@@ -381,7 +381,7 @@ export function RoutesList() {
               <button
                 type="button"
                 onClick={() => setShowThemeFilter((open) => !open)}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 text-small font-semibold text-white transition hover:bg-white/20 active:scale-[0.97]"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-catalog-line bg-catalog-soft/70 px-3.5 text-small font-semibold text-catalog-dark transition hover:bg-catalog-soft active:scale-[0.97]"
               >
                 <SlidersHorizontal size={16} aria-hidden="true" />
                 {t('routes.filter.button')}
@@ -404,7 +404,7 @@ export function RoutesList() {
               </div>
             )}
             {visibleCatalog.length === 0 ? (
-              <p className="mt-2 text-small text-catalog-soft">{t('routes.empty')}</p>
+              <p className="mt-2 text-small text-muted">{t('routes.empty')}</p>
             ) : (
               <ul className="mt-2 flex flex-col gap-3">
                 {visibleCatalog.map((route) => (
@@ -419,7 +419,7 @@ export function RoutesList() {
                 <button
                   type="button"
                   onClick={() => setVisibleCount((count) => count + INITIAL_VISIBLE)}
-                  className="flex min-h-12 w-full items-center justify-center rounded-full bg-white/90 px-5 text-small font-bold text-catalog-dark shadow-catalog-card transition hover:bg-white active:scale-[0.98]"
+                  className="flex min-h-12 w-full items-center justify-center rounded-full bg-catalog-teal px-5 text-small font-bold text-on-accent shadow-raised transition active:scale-[0.98]"
                 >
                   {t('routes.showMore')}
                 </button>

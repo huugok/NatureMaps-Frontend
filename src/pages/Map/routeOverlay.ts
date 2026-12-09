@@ -76,7 +76,7 @@ export function createRouteStartIcon(): L.DivIcon {
   });
 }
 
-/** Icono del punto de fin (rutas lineales): rombo en turquesa profundo. */
+/** Icono del punto de fin (rutas lineales): rombo lila diferenciado del inicio. */
 export function createRouteEndIcon(): L.DivIcon {
   return L.divIcon({
     className: 'route-end-icon',
