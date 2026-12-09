@@ -10,10 +10,12 @@ import { Page } from '../../components/Page';
 import { useApp } from '../../context/useApp';
 import { useAuth } from '../../context/useAuth';
 import { formatDistance, formatDuration } from '../../i18n/format';
-import { getFloweringSpecies, getSpeciesDetail } from '../../services/ficha';
+import { getAllSpeciesList, getSpeciesDetail } from '../../services/ficha';
+import type { FichaListItem } from '../../services/ficha';
 import { routeStore } from '../../services/offlineRouteStorage';
 import { fetchRouteDetail, fetchRouteList } from '../../services/routes';
 import type { RouteShape, RouteSummary, RouteTheme } from '../../services/routes';
+import type { Language } from '../../types/language';
 
 type ListState = { status: 'loading' } | { status: 'ready'; routes: RouteSummary[] } | { status: 'error' };
 type CatalogFilter = 'all' | 'corta' | 'media' | 'larga' | 'mine' | 'recommended';
@@ -22,6 +24,17 @@ const INITIAL_VISIBLE = 6;
 const THEMES: RouteTheme[] = ['botanica', 'cultural', 'mixta', 'sponsor'];
 
 let savedScrollTop = 0;
+const inFlightSpeciesPool = new Map<Language, Promise<FichaListItem[]>>();
+
+function loadSpeciesPool(lang: Language): Promise<FichaListItem[]> {
+  const existing = inFlightSpeciesPool.get(lang);
+  if (existing) return existing;
+  const request = getAllSpeciesList(lang).finally(() => {
+    inFlightSpeciesPool.delete(lang);
+  });
+  inFlightSpeciesPool.set(lang, request);
+  return request;
+}
 
 function pickPhoto(pool: readonly string[], seed: number, failed: ReadonlySet<string>): string | null {
   if (pool.length === 0) return null;
@@ -179,14 +192,19 @@ export function RoutesList() {
   useEffect(() => {
     if (state.status !== 'ready') return;
     let cancelled = false;
-    void getFloweringSpecies(new Date().getMonth() + 1, lang)
+    void loadSpeciesPool(lang)
       .then((species) => {
         if (cancelled) return;
         const urls: string[] = [];
+        const seen = new Set<string>();
         for (const item of species) {
-          if (item.image?.url) {
-            speciesPhotosRef.current.set(item.id, item.image.url);
-            if (!urls.includes(item.image.url)) urls.push(item.image.url);
+          const url = item.image?.url;
+          if (url) {
+            speciesPhotosRef.current.set(item.id, url);
+            if (!seen.has(url)) {
+              seen.add(url);
+              urls.push(url);
+            }
           }
         }
         setPhotoPool(urls);

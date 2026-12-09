@@ -319,8 +319,16 @@ test.describe('Creación manual de rutas y catálogo (E2E)', () => {
     expect(cssRules).toMatch(/\.route-pressable:active\s*\{[^}]*scale\(0\.97\)/);
     expect(cssRules).toMatch(/@media \(hover: hover\) and \(pointer: fine\)/);
 
-    await expect(firstRouteCard.locator('[data-card-media="route"] img')).toBeVisible();
-  await page.screenshot({ path: `${SCREENSHOT_DIR}/catalogo-rutas.png`, fullPage: true });
+    const loadedImgs = [
+      firstRouteCard.locator('[data-card-media="route"] img'),
+      firstCollection.locator('[data-card-media="collection"] img'),
+      page.getByRole('button', { name: 'Monumentos del casco antiguo' }).locator('[data-card-media="route"] img'),
+    ];
+    for (const img of loadedImgs) {
+      await expect(img).toBeVisible({ timeout: 30_000 });
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
+    }
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/catalogo-rutas.png`, fullPage: true });
   });
 
   test('Preview en edición compartida cierra el bucle en circular y deja abierto en lineal', async ({ page }) => {
