@@ -22,10 +22,16 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'npm run dev:snapshot',
+      command: 'node scripts/e2e/valhalla-stub.mjs',
+      url: 'http://127.0.0.1:4100/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 15_000,
+    },
+    {
+      command: 'VALHALLA_URL=http://127.0.0.1:4100 npm run dev:snapshot',
       cwd: '../NatureMaps-Backend',
       url: 'http://localhost:3000/health',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
     },
     {
