@@ -273,7 +273,7 @@ test.describe('Creación manual de rutas y catálogo (E2E)', () => {
     await expect(reloadedStops.nth(1)).toContainText(stopA);
     await expect(reloadedStops.nth(2)).toContainText(endName);
 
-    // Catálogo /rutas: fondo claro, Mis rutas, Recomendadas, Colecciones, chips, Filtrar y descargas al final
+    // Catálogo /rutas: fondo claro, carrusel horizontal, imagen lateral a altura completa y descargas al final
     await page.goto('/rutas');
     await expect(page.locator('.route-page-bg')).toHaveCount(0);
     await expect(page.locator('.route-card-bg')).toHaveCount(0);
@@ -283,7 +283,44 @@ test.describe('Creación manual de rutas y catálogo (E2E)', () => {
     await expect(page.getByText('Colecciones')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Filtrar' })).toBeVisible();
 
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/catalogo-rutas.png`, fullPage: true });
+    const carousel = page.getByTestId('routes-collections-carousel');
+    await expect(carousel).toBeVisible();
+    const carouselStyles = await carousel.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        scrollSnapType: style.scrollSnapType,
+        touchAction: style.touchAction,
+        scrollbarWidth: style.scrollbarWidth,
+      };
+    });
+    expect(carouselStyles.scrollSnapType).toContain('x');
+    expect(carouselStyles.scrollSnapType).toContain('mandatory');
+    expect(carouselStyles.touchAction).toBe('pan-y');
+    expect(carouselStyles.scrollbarWidth).toBe('none');
+
+    const firstCollection = carousel.getByRole('button').first();
+    const colCardBox = await firstCollection.boundingBox();
+    const colMediaBox = await firstCollection.locator('[data-card-media="collection"]').boundingBox();
+    expect(colCardBox).not.toBeNull();
+    expect(colMediaBox).not.toBeNull();
+    expect(colMediaBox!.height).toBeGreaterThanOrEqual(colCardBox!.height - 4);
+
+    const firstRouteCard = page.getByRole('region', { name: 'Mis rutas' }).getByRole('button', { name: routeName });
+    const routeCardBox = await firstRouteCard.boundingBox();
+    const routeMediaBox = await firstRouteCard.locator('[data-card-media="route"]').boundingBox();
+    expect(routeCardBox).not.toBeNull();
+    expect(routeMediaBox).not.toBeNull();
+    expect(routeMediaBox!.height).toBeGreaterThanOrEqual(routeCardBox!.height - 4);
+
+    const cssRules = readFileSync('src/index.css', 'utf8');
+    expect(cssRules).toMatch(/\.route-card-media\s*\{[^}]*-webkit-mask-image:\s*linear-gradient\(to right/);
+    expect(cssRules).toMatch(/\.route-card-media\s*\{[^}]*mask-image:\s*linear-gradient\(to right/);
+    expect(cssRules).toMatch(/\.route-carousel::-webkit-scrollbar\s*\{[^}]*display:\s*none/);
+    expect(cssRules).toMatch(/\.route-pressable:active\s*\{[^}]*scale\(0\.97\)/);
+    expect(cssRules).toMatch(/@media \(hover: hover\) and \(pointer: fine\)/);
+
+    await expect(firstRouteCard.locator('[data-card-media="route"] img')).toBeVisible();
+  await page.screenshot({ path: `${SCREENSHOT_DIR}/catalogo-rutas.png`, fullPage: true });
   });
 
   test('Preview en edición compartida cierra el bucle en circular y deja abierto en lineal', async ({ page }) => {

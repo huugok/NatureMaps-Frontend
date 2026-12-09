@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders, TEST_TEACHER } from '../../test/renderWithProviders'
 import { savedRoute } from '../../test/routeOfflineFixtures'
 import { createMemoryRouteStore, notifyRouteDownloads, setOfflineRouteStore } from '../../services/offlineRouteStorage'
@@ -15,12 +15,26 @@ vi.mock('../../services/routes', async (importOriginal) => {
   return {
     ...actual,
     fetchRouteList: vi.fn(),
+    fetchRouteDetail: vi.fn(),
   }
 })
 
-import { fetchRouteList } from '../../services/routes'
+vi.mock('../../services/ficha', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/ficha')>()
+  return {
+    ...actual,
+    getFloweringSpecies: vi.fn(),
+    getSpeciesDetail: vi.fn(),
+  }
+})
+
+import { getFloweringSpecies, getSpeciesDetail } from '../../services/ficha'
+import { fetchRouteDetail, fetchRouteList } from '../../services/routes'
 
 const mockFetchRouteList = vi.mocked(fetchRouteList)
+const mockFetchRouteDetail = vi.mocked(fetchRouteDetail)
+const mockGetFloweringSpecies = vi.mocked(getFloweringSpecies)
+const mockGetSpeciesDetail = vi.mocked(getSpeciesDetail)
 
 function route(overrides: Partial<RouteSummary> = {}): RouteSummary {
   return {
@@ -39,6 +53,13 @@ function route(overrides: Partial<RouteSummary> = {}): RouteSummary {
     ...overrides,
   }
 }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockGetFloweringSpecies.mockResolvedValue([])
+  mockFetchRouteDetail.mockRejectedValue(new Error('not found'))
+  mockGetSpeciesDetail.mockRejectedValue(new Error('not found'))
+})
 
 afterEach(() => setOfflineRouteStore())
 
@@ -257,5 +278,199 @@ describe('RoutesList', () => {
     const downloads = screen.getByTestId('routes-downloads-section')
     expect(Boolean(main.compareDocumentPosition(downloads) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
     expect(downloads).toHaveClass('pb-[calc(7rem+env(safe-area-inset-bottom))]')
+  })
+
+  it('pinta imagen de borde izquierdo a altura completa en colecciones y rutas (con difuminado derecho) y cae al icono si falla la carga', async () => {
+    const baseRoute = route({ id: 1, name: 'Paseo con foto' })
+    mockGetFloweringSpecies.mockResolvedValueOnce([
+      {
+        id: 1,
+        scientificName: 'Phoenix canariensis',
+        names: [],
+        content: null,
+        profile: null,
+        enrichment: null,
+        image: { url: 'https://example.test/palmera.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
+      },
+    ])
+    mockFetchRouteList.mockResolvedValue([baseRoute])
+    mockFetchRouteDetail.mockResolvedValueOnce({
+      ...baseRoute,
+      stops: [{ kind: 'planta', id: 101, name: 'Palmera', latitude: 39.47, longitude: -0.37, speciesId: 1 }],
+      path: [],
+    })
+
+    const { container } = renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+    const routeCard = await screen.findByRole('button', { name: 'Paseo con foto' })
+    const routeMedia = routeCard.querySelector('[data-card-media="route"]') as HTMLElement
+    expect(routeMedia).toHaveClass('self-stretch', 'rounded-l-card', 'route-card-media', 'bg-catalog-soft', 'text-catalog-dark')
+
+    await waitFor(() => expect(routeMedia.querySelector('img')).not.toBeNull())
+    const routeImg = routeMedia.querySelector('img') as HTMLImageElement
+    expect(routeImg).toHaveClass('h-full', 'w-full', 'object-cover')
+
+    const carousel = screen.getByTestId('routes-collections-carousel')
+    const collectionMedia = carousel.querySelector('[data-card-media="collection"]') as HTMLElement
+    expect(collectionMedia).toHaveClass('self-stretch', 'rounded-l-card')
+    expect(collectionMedia).not.toHaveClass('route-card-media')
+    expect(collectionMedia.querySelector('img')).toHaveClass('h-full', 'w-full', 'object-cover')
+
+    // Fallback determinista al fallar la carga de la imagen -> icono placeholder exacto sin <img> roto
+    fireEvent.error(routeImg)
+    await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(0))
+    expect(routeMedia.querySelector('svg')).not.toBeNull()
+  })
+
+  it('prioriza la foto de la primera parada planta en el orden guardado de la ruta', async () => {
+    const mixta = route({ id: 12, name: 'Historia y flora', theme: 'mixta' })
+    mockGetFloweringSpecies.mockResolvedValueOnce([
+      {
+        id: 7,
+        scientificName: 'Citrus aurantium',
+        names: [],
+        content: null,
+        profile: null,
+        enrichment: null,
+        image: { url: 'https://example.test/pool-naranjo.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
+      },
+    ])
+    mockFetchRouteList.mockResolvedValue([mixta])
+    mockFetchRouteDetail.mockResolvedValueOnce({
+      ...mixta,
+      stops: [
+        { kind: 'poi', id: 1, name: 'Museo', latitude: 39.47, longitude: -0.37, speciesId: null },
+        { kind: 'planta', id: 2, name: 'Almez', latitude: 39.471, longitude: -0.371, speciesId: 14 },
+        { kind: 'planta', id: 3, name: 'Olivo', latitude: 39.472, longitude: -0.372, speciesId: 99 },
+      ],
+      path: [],
+    })
+    mockGetSpeciesDetail.mockImplementation(async (speciesId) => ({
+      id: speciesId,
+      scientificName: speciesId === 14 ? 'Celtis australis' : 'Olea europaea',
+      names: [],
+      content: null,
+      profile: null,
+      enrichment: null,
+      image: {
+        url: speciesId === 14 ? 'https://example.test/almez-14.jpg' : 'https://example.test/olivo-99.jpg',
+        sourceUrl: '',
+        author: '',
+        license: '',
+        licenseUrl: '',
+        attribution: '',
+      },
+      locations: { total: 0, returned: 0, nextAfterId: null, items: [] },
+    }))
+
+    renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+    const card = await screen.findByRole('button', { name: 'Historia y flora' })
+    await waitFor(() => {
+      expect(card.querySelector('img')).toHaveAttribute('src', 'https://example.test/almez-14.jpg')
+    })
+
+    expect(mockFetchRouteDetail).toHaveBeenCalledTimes(1)
+    expect(mockFetchRouteDetail).toHaveBeenCalledWith(12, expect.any(AbortSignal))
+    expect(mockGetSpeciesDetail).toHaveBeenCalledTimes(1)
+    expect(mockGetSpeciesDetail).toHaveBeenCalledWith(14, 'es')
+    expect(mockGetSpeciesDetail).not.toHaveBeenCalledWith(99, expect.anything())
+  })
+
+  it('usa imagen aleatoria estable de la BD en rutas solo POI y cae al icono placeholder si no hay foto disponible', async () => {
+    const culturalRoute = route({ id: 2, name: 'Solo POIs cultural', theme: 'cultural' })
+    const sponsorPoiRoute = route({ id: 3, name: 'Sponsor solo POIs', theme: 'sponsor' })
+    mockGetFloweringSpecies.mockResolvedValue([
+      {
+        id: 10,
+        scientificName: 'Especie A',
+        names: [],
+        content: null,
+        profile: null,
+        enrichment: null,
+        image: { url: 'https://example.test/pool-a.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
+      },
+      {
+        id: 11,
+        scientificName: 'Especie B',
+        names: [],
+        content: null,
+        profile: null,
+        enrichment: null,
+        image: { url: 'https://example.test/pool-b.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
+      },
+    ])
+    mockFetchRouteList.mockResolvedValue([culturalRoute, sponsorPoiRoute])
+    mockFetchRouteDetail.mockResolvedValue({
+      ...sponsorPoiRoute,
+      stops: [{ kind: 'poi', id: 5, name: 'Patio', latitude: 39.47, longitude: -0.37, speciesId: null }],
+      path: [],
+    })
+
+    const firstRender = renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+    const culturalCard1 = await screen.findByRole('button', { name: 'Solo POIs cultural' })
+    const sponsorCard1 = screen.getByRole('button', { name: 'Sponsor solo POIs' })
+    await waitFor(() => {
+      expect(culturalCard1.querySelector('img')).not.toBeNull()
+      expect(sponsorCard1.querySelector('img')).not.toBeNull()
+    })
+    const culturalSrc1 = culturalCard1.querySelector('img')!.getAttribute('src')
+    const sponsorSrc1 = sponsorCard1.querySelector('img')!.getAttribute('src')
+    expect(mockFetchRouteDetail).not.toHaveBeenCalledWith(2, expect.anything())
+    expect(mockGetSpeciesDetail).not.toHaveBeenCalled()
+    firstRender.unmount()
+
+    const secondRender = renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+    const culturalCard2 = await screen.findByRole('button', { name: 'Solo POIs cultural' })
+    const sponsorCard2 = screen.getByRole('button', { name: 'Sponsor solo POIs' })
+    await waitFor(() => {
+      expect(culturalCard2.querySelector('img')).toHaveAttribute('src', culturalSrc1!)
+      expect(sponsorCard2.querySelector('img')).toHaveAttribute('src', sponsorSrc1!)
+    })
+    secondRender.unmount()
+
+    // Sin imágenes disponibles -> placeholder ThemeThumbIcon exacto
+    mockGetFloweringSpecies.mockResolvedValue([])
+    renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+    const noPhotoCard = await screen.findByRole('button', { name: 'Solo POIs cultural' })
+    const mediaBox = noPhotoCard.querySelector('[data-card-media="route"]') as HTMLElement
+    expect(mediaBox).toHaveClass('bg-catalog-soft', 'text-catalog-dark')
+    expect(mediaBox.querySelector('img')).toBeNull()
+    expect(mediaBox.querySelector('svg')).not.toBeNull()
+  })
+
+  it('muestra colecciones en carrusel horizontal con scroll snap y maneja textos largos sin layout shift ni roturas', async () => {
+    const longName = 'Itinerario botánico por los jardines históricos del Túria y alamedas centenarias de València capital'
+    let resolveRoutes!: (value: RouteSummary[]) => void
+    mockFetchRouteList.mockReturnValueOnce(new Promise<RouteSummary[]>((resolve) => {
+      resolveRoutes = resolve
+    }))
+
+    renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+    const skeleton = screen.getByTestId('routes-loading-skeleton')
+    const skeletonCollection = skeleton.children[1]!.firstElementChild as HTMLElement
+    const skeletonCard = skeleton.children[2]!.firstElementChild as HTMLElement
+    expect(skeletonCollection).toHaveClass('h-20', 'w-48', 'shrink-0')
+    expect(skeletonCard).toHaveClass('h-36')
+
+    resolveRoutes([
+      route({
+        id: 10,
+        name: longName,
+        description: 'Descripción extensa de prueba para comprobar el recorte limpio en dos líneas sin deformar la tarjeta.',
+        stopsCount: 128,
+        distanceMeters: 14500,
+      }),
+    ])
+    const card = await screen.findByRole('button', { name: longName })
+    expect(card).toHaveClass('min-h-36', 'route-pressable', 'route-card-hover')
+    expect(card.querySelector('.tabular-nums')).not.toBeNull()
+
+    const carousel = screen.getByTestId('routes-collections-carousel')
+    expect(carousel).toHaveClass('route-carousel')
+    expect(carousel).not.toHaveClass('grid-cols-2')
+    const collectionButtons = within(carousel).getAllByRole('button')
+    expect(collectionButtons.length).toBeGreaterThanOrEqual(2)
+    for (const btn of collectionButtons) {
+      expect(btn).toHaveClass('route-carousel__item', 'h-20', 'w-48', 'shrink-0', 'focus-visible:ring-2')
+    }
   })
 })

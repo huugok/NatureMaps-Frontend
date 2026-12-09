@@ -10,8 +10,9 @@ import { Page } from '../../components/Page';
 import { useApp } from '../../context/useApp';
 import { useAuth } from '../../context/useAuth';
 import { formatDistance, formatDuration } from '../../i18n/format';
+import { getFloweringSpecies, getSpeciesDetail } from '../../services/ficha';
 import { routeStore } from '../../services/offlineRouteStorage';
-import { fetchRouteList } from '../../services/routes';
+import { fetchRouteDetail, fetchRouteList } from '../../services/routes';
 import type { RouteShape, RouteSummary, RouteTheme } from '../../services/routes';
 
 type ListState = { status: 'loading' } | { status: 'ready'; routes: RouteSummary[] } | { status: 'error' };
@@ -22,6 +23,15 @@ const THEMES: RouteTheme[] = ['botanica', 'cultural', 'mixta', 'sponsor'];
 
 let savedScrollTop = 0;
 
+function pickPhoto(pool: readonly string[], seed: number, failed: ReadonlySet<string>): string | null {
+  if (pool.length === 0) return null;
+  for (let offset = 0; offset < pool.length; offset += 1) {
+    const candidate = pool[(Math.abs(seed) + offset) % pool.length]!;
+    if (!failed.has(candidate)) return candidate;
+  }
+  return null;
+}
+
 function themeIcon(theme: RouteTheme) {
   if (theme === 'botanica') return Trees;
   if (theme === 'cultural') return Landmark;
@@ -31,7 +41,7 @@ function themeIcon(theme: RouteTheme) {
 
 function RouteBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex self-start rounded-full border border-catalog-line/70 bg-catalog-soft px-2.5 py-0.5 text-caption font-bold tracking-wide text-catalog-dark">
+    <span className="inline-flex shrink-0 self-start whitespace-nowrap rounded-full border border-catalog-line/70 bg-catalog-soft px-2.5 py-0.5 text-caption font-bold tracking-wide text-catalog-dark">
       {children}
     </span>
   );
@@ -43,10 +53,10 @@ function FilterPill({ active, onClick, children }: { active: boolean; onClick: (
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-3.25 py-1.75 text-small font-medium transition-transform active:scale-95 ${
+      className={`route-carousel__item route-pressable inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-3.25 py-1.75 text-small font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal ${
         active
           ? 'border-catalog-teal bg-catalog-teal text-on-accent shadow-catalog-card'
-          : 'border-catalog-line bg-surface text-catalog-dark hover:bg-catalog-soft'
+          : 'route-card-hover border-catalog-line bg-surface text-catalog-dark'
       }`}
     >
       {children}
@@ -68,42 +78,71 @@ function ShapeBadge({ shape }: { shape: RouteShape }) {
   return <RouteBadge>{shape === 'circular' ? t('routes.shape.circular') : t('routes.shape.lineal')}</RouteBadge>;
 }
 
-function RouteCard({ route, available, onOpen }: { route: RouteSummary; available: boolean; onOpen: (route: RouteSummary) => void }) {
+function RouteCard({
+  route,
+  available,
+  photoUrl,
+  onPhotoError,
+  onOpen,
+}: {
+  route: RouteSummary;
+  available: boolean;
+  photoUrl: string | null;
+  onPhotoError: (url: string) => void;
+  onOpen: (route: RouteSummary) => void;
+}) {
   const { t, lang } = useApp();
   const ThumbIcon = themeIcon(route.theme);
 
   return (
     <button
       type="button"
-      className="flex w-full items-start gap-3 rounded-card border border-catalog-line/70 bg-surface p-3.5 text-left text-ink shadow-catalog-card transition-transform active:scale-[0.99]"
+      className="route-pressable route-card-hover flex min-h-36 w-full items-stretch overflow-hidden rounded-card border border-catalog-line/70 bg-surface text-left text-ink shadow-catalog-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
       onClick={() => onOpen(route)}
       aria-label={route.name}
     >
       <span
-        aria-hidden="true"
-        className="grid size-16 shrink-0 place-items-center rounded-control bg-catalog-soft text-catalog-dark"
+        data-card-media="route"
+        className="route-card-media relative w-28 shrink-0 self-stretch overflow-hidden rounded-l-card bg-catalog-soft text-catalog-dark"
       >
-        <ThumbIcon size={24} strokeWidth={1.8} />
+        {photoUrl ? (
+          <img
+            src={photoUrl}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            onError={() => onPhotoError(photoUrl)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <span aria-hidden="true" className="grid h-full w-full place-items-center">
+            <ThumbIcon size={28} strokeWidth={1.8} />
+          </span>
+        )}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-start justify-between gap-2">
-          <span className="font-display text-body font-bold text-ink text-balance break-words">{route.name}</span>
-          <ShapeBadge shape={route.shape} />
+      <span className="flex min-w-0 flex-1 flex-col justify-between py-3.5 pr-3.5 pl-2.5">
+        <span>
+          <span className="flex items-start justify-between gap-2">
+            <span className="line-clamp-2 font-display text-body font-bold text-ink text-balance break-words">{route.name}</span>
+            <ShapeBadge shape={route.shape} />
+          </span>
+          <span className="mt-1 block line-clamp-2 text-small text-muted text-pretty break-words">{route.description}</span>
         </span>
-        <span className="mt-1 block line-clamp-2 text-small text-muted text-pretty break-words">{route.description}</span>
-        <span className="mt-2 flex flex-wrap items-center gap-1.5 text-caption text-muted">
-          <span>{formatDistance(route.distanceMeters, lang)}</span>
-          <span aria-hidden="true">·</span>
-          <span>{formatDuration(route.durationSeconds, lang)}</span>
-          <span aria-hidden="true">·</span>
-          <span>{t('routes.stopsCount', { n: route.stopsCount })}</span>
-        </span>
-        <span className="mt-2 flex flex-wrap gap-1.5">
-          <ThemeBadge theme={route.theme} />
-          {available && <RouteBadge>{t('routeOffline.available')}</RouteBadge>}
-        </span>
-        <span className="mt-2.5 block h-1.5 w-full overflow-hidden rounded-full bg-catalog-soft" aria-hidden="true">
-          <span className="block h-full w-0 rounded-full bg-catalog-teal" />
+        <span>
+          <span className="mt-2 flex flex-wrap items-center gap-1.5 text-caption tabular-nums text-muted">
+            <span>{formatDistance(route.distanceMeters, lang)}</span>
+            <span aria-hidden="true">·</span>
+            <span>{formatDuration(route.durationSeconds, lang)}</span>
+            <span aria-hidden="true">·</span>
+            <span>{t('routes.stopsCount', { n: route.stopsCount })}</span>
+          </span>
+          <span className="mt-2 flex flex-wrap gap-1.5">
+            <ThemeBadge theme={route.theme} />
+            {available && <RouteBadge>{t('routeOffline.available')}</RouteBadge>}
+          </span>
+          <span className="mt-2.5 block h-1.5 w-full overflow-hidden rounded-full bg-catalog-soft" aria-hidden="true">
+            <span className="block h-full w-0 rounded-full bg-catalog-teal" />
+          </span>
         </span>
       </span>
     </button>
@@ -111,7 +150,7 @@ function RouteCard({ route, available, onOpen }: { route: RouteSummary; availabl
 }
 
 export function RoutesList() {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [state, setState] = useState<ListState>({ status: 'loading' });
@@ -121,6 +160,44 @@ export function RoutesList() {
   const [themeFilter, setThemeFilter] = useState<RouteTheme | null>(null);
   const [showThemeFilter, setShowThemeFilter] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+  const [photoPool, setPhotoPool] = useState<string[]>([]);
+  const [failedPhotos, setFailedPhotos] = useState<Set<string>>(() => new Set());
+  const [routePhotos, setRoutePhotos] = useState<Record<number, string | null | 'fallback'>>({});
+  const resolvedRoutesRef = useRef<Set<number>>(new Set());
+  const speciesPhotosRef = useRef<Map<number, string | null>>(new Map());
+  const speciesRequestsRef = useRef<Map<number, Promise<string | null>>>(new Map());
+
+  const handlePhotoError = (url: string) => {
+    setFailedPhotos((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (state.status !== 'ready') return;
+    let cancelled = false;
+    void getFloweringSpecies(new Date().getMonth() + 1, lang)
+      .then((species) => {
+        if (cancelled) return;
+        const urls: string[] = [];
+        for (const item of species) {
+          if (item.image?.url) {
+            speciesPhotosRef.current.set(item.id, item.image.url);
+            if (!urls.includes(item.image.url)) urls.push(item.image.url);
+          }
+        }
+        setPhotoPool(urls);
+      })
+      .catch(() => {
+        if (!cancelled) setPhotoPool([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang, state.status]);
 
   useEffect(() => {
     let active = true;
@@ -203,7 +280,87 @@ export function RoutesList() {
 
   const isDefaultView = filter === 'all' && themeFilter === null;
   const catalogRoutes = isDefaultView ? recommended : filteredRoutes;
-  const visibleCatalog = catalogRoutes.slice(0, visibleCount);
+  const visibleCatalog = useMemo(() => catalogRoutes.slice(0, visibleCount), [catalogRoutes, visibleCount]);
+
+  const visiblePlantRouteKey = useMemo(() => {
+    const ids = new Set<number>();
+    for (const route of mine) {
+      if (route.theme !== 'cultural') ids.add(route.id);
+    }
+    for (const route of visibleCatalog) {
+      if (route.theme !== 'cultural') ids.add(route.id);
+    }
+    return [...ids].join(',');
+  }, [mine, visibleCatalog]);
+
+  useEffect(() => {
+    if (state.status !== 'ready' || !visiblePlantRouteKey) return;
+    const pendingIds = visiblePlantRouteKey
+      .split(',')
+      .map(Number)
+      .filter((id) => !resolvedRoutesRef.current.has(id));
+    if (pendingIds.length === 0) return;
+
+    let cancelled = false;
+    const controller = new AbortController();
+
+    const resolveSpeciesPhoto = (speciesId: number): Promise<string | null> => {
+      if (speciesPhotosRef.current.has(speciesId)) {
+        return Promise.resolve(speciesPhotosRef.current.get(speciesId) ?? null);
+      }
+      const inFlight = speciesRequestsRef.current.get(speciesId);
+      if (inFlight) return inFlight;
+
+      const request = getSpeciesDetail(speciesId, lang)
+        .then((detail) => {
+          const url = detail.image?.url ?? null;
+          speciesPhotosRef.current.set(speciesId, url);
+          return url;
+        })
+        .catch(() => null)
+        .finally(() => {
+          speciesRequestsRef.current.delete(speciesId);
+        });
+      speciesRequestsRef.current.set(speciesId, request);
+      return request;
+    };
+
+    void (async () => {
+      for (const id of pendingIds) {
+        if (cancelled) return;
+        let value: string | null | 'fallback' = null;
+        try {
+          const detail = await fetchRouteDetail(id, controller.signal);
+          if (cancelled) return;
+          const firstPlant = detail.stops.find((stop) => stop.kind === 'planta' && stop.speciesId !== null);
+          if (!firstPlant || firstPlant.speciesId === null) {
+            value = 'fallback';
+          } else {
+            value = await resolveSpeciesPhoto(firstPlant.speciesId);
+          }
+        } catch {
+          if (cancelled) return;
+          value = null;
+        }
+        if (cancelled) return;
+        resolvedRoutesRef.current.add(id);
+        setRoutePhotos((prev) => (prev[id] === value ? prev : { ...prev, [id]: value }));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [lang, state.status, visiblePlantRouteKey]);
+
+  const resolveRoutePhoto = (route: RouteSummary): string | null => {
+    if (route.theme === 'cultural') return pickPhoto(photoPool, route.id, failedPhotos);
+    const resolved = routePhotos[route.id];
+    if (resolved === 'fallback') return pickPhoto(photoPool, route.id, failedPhotos);
+    if (typeof resolved === 'string' && !failedPhotos.has(resolved)) return resolved;
+    return null;
+  };
 
   const filterChips: Array<{ id: CatalogFilter; label: string }> = [
     { id: 'all', label: t('routes.filter.all') },
@@ -223,7 +380,7 @@ export function RoutesList() {
       actions={
         <Link
           to="/rutas/nueva"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-catalog-teal px-4 text-small font-bold text-on-accent shadow-raised transition active:scale-[0.97]"
+          className="route-pressable inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-catalog-teal px-4 text-small font-bold text-on-accent shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
         >
           <Plus size={16} aria-hidden="true" />
           {t('routes.create.cta')}
@@ -237,7 +394,7 @@ export function RoutesList() {
               {t('routes.loading')}
             </p>
             <div data-testid="routes-loading-skeleton" aria-hidden="true" className="flex flex-col gap-5">
-              <div className="flex gap-2 overflow-hidden pb-1">
+              <div className="flex gap-2 overflow-hidden py-1">
                 {Array.from({ length: 4 }, (_, index) => (
                   <span
                     key={index}
@@ -245,11 +402,11 @@ export function RoutesList() {
                   />
                 ))}
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {Array.from({ length: 4 }, (_, index) => (
+              <div className="flex gap-2.5 overflow-hidden py-1">
+                {Array.from({ length: 3 }, (_, index) => (
                   <div
                     key={index}
-                    className="h-16 animate-pulse rounded-card border border-catalog-line/60 bg-catalog-soft/60"
+                    className="h-20 w-48 shrink-0 animate-pulse rounded-card border border-catalog-line/60 bg-catalog-soft/60"
                   />
                 ))}
               </div>
@@ -257,7 +414,7 @@ export function RoutesList() {
                 {Array.from({ length: 3 }, (_, index) => (
                   <div
                     key={index}
-                    className="h-32 animate-pulse rounded-card border border-catalog-line/60 bg-catalog-soft/60"
+                    className="h-36 animate-pulse rounded-card border border-catalog-line/60 bg-catalog-soft/60"
                   />
                 ))}
               </div>
@@ -271,8 +428,10 @@ export function RoutesList() {
             </p>
             <button
               type="button"
-              className="rounded-full bg-catalog-teal px-4 py-2 text-small font-bold text-on-accent shadow-raised"
+              className="route-pressable rounded-full bg-catalog-teal px-4 py-2 text-small font-bold text-on-accent shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
               onClick={() => {
+                resolvedRoutesRef.current.clear();
+                setRoutePhotos({});
                 setState({ status: 'loading' });
                 setAttempt((attempts) => attempts + 1);
               }}
@@ -292,7 +451,7 @@ export function RoutesList() {
         )}
         {state.status === 'ready' && state.routes.length > 0 && (
           <div ref={listRef} className="flex flex-col gap-5">
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="route-carousel flex gap-2 px-0.5 py-1">
             {filterChips.map((chip) => (
               <FilterPill
                 key={chip.id}
@@ -311,14 +470,16 @@ export function RoutesList() {
           {collections.length > 0 && (
             <section aria-label={t('routes.collections.title')}>
               <RouteSectionLabel>{t('routes.collections.title')}</RouteSectionLabel>
-              <div className="mt-2 grid grid-cols-2 gap-2.5">
-                {collections.map((item) => {
+              <div data-testid="routes-collections-carousel" className="route-carousel mt-2 flex gap-2.5 px-0.5 py-1">
+                {collections.map((item, idx) => {
                   const Icon = item.theme ? themeIcon(item.theme) : Compass;
                   const active = (item.theme && themeFilter === item.theme) || (item.targetFilter && filter === item.targetFilter);
+                  const collectionPhoto = pickPhoto(photoPool, idx * 3 + 1, failedPhotos);
                   return (
                     <button
                       key={item.id}
                       type="button"
+                      aria-pressed={Boolean(active)}
                       onClick={() => {
                         setVisibleCount(INITIAL_VISIBLE);
                         if (item.theme) {
@@ -329,28 +490,46 @@ export function RoutesList() {
                           setFilter((current) => (current === item.targetFilter ? 'all' : item.targetFilter!));
                         }
                       }}
-                      className={`flex items-center gap-2.5 rounded-card border p-3 text-left text-ink shadow-catalog-card transition ${
+                      className={`route-carousel__item route-pressable flex h-20 w-48 shrink-0 items-stretch overflow-hidden rounded-card border text-left text-ink shadow-catalog-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal ${
                         active
                           ? 'border-catalog-teal bg-catalog-soft'
-                          : 'border-catalog-line/70 bg-surface hover:bg-catalog-soft/50'
+                          : 'route-card-hover border-catalog-line/70 bg-surface'
                       }`}
                     >
-                      <span className="grid size-10 shrink-0 place-items-center rounded-control bg-catalog-soft text-catalog-dark" aria-hidden="true">
-                        <Icon size={18} />
+                      <span
+                        data-card-media="collection"
+                        className="relative w-16 shrink-0 self-stretch overflow-hidden rounded-l-card bg-catalog-soft text-catalog-dark"
+                      >
+                        {collectionPhoto ? (
+                          <img
+                            src={collectionPhoto}
+                            alt=""
+                            aria-hidden="true"
+                            loading="lazy"
+                            onError={() => handlePhotoError(collectionPhoto)}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span aria-hidden="true" className="grid h-full w-full place-items-center">
+                            <Icon size={20} />
+                          </span>
+                        )}
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-small font-bold text-ink">
-                          {item.title}
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5 px-2.5 py-2">
+                        <span className="min-w-0 flex-1">
+                          <span title={item.title} className="block truncate text-small font-bold text-ink">
+                            {item.title}
+                          </span>
+                          <span className="block text-caption tabular-nums text-muted">
+                            {item.count}
+                          </span>
                         </span>
-                        <span className="block text-caption text-muted">
-                          {item.count}
-                        </span>
+                        <ChevronRight
+                          size={16}
+                          className="shrink-0 text-catalog-dark"
+                          aria-hidden="true"
+                        />
                       </span>
-                      <ChevronRight
-                        size={16}
-                        className="shrink-0 text-catalog-dark"
-                        aria-hidden="true"
-                      />
                     </button>
                   );
                 })}
@@ -367,7 +546,13 @@ export function RoutesList() {
                 <ul className="mt-2 flex flex-col gap-3">
                   {mine.map((route) => (
                     <li key={route.id}>
-                      <RouteCard route={route} available={downloaded.has(route.id)} onOpen={openRoute} />
+                      <RouteCard
+                        route={route}
+                        available={downloaded.has(route.id)}
+                        photoUrl={resolveRoutePhoto(route)}
+                        onPhotoError={handlePhotoError}
+                        onOpen={openRoute}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -381,7 +566,7 @@ export function RoutesList() {
               <button
                 type="button"
                 onClick={() => setShowThemeFilter((open) => !open)}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-catalog-line bg-catalog-soft/70 px-3.5 text-small font-semibold text-catalog-dark transition hover:bg-catalog-soft active:scale-[0.97]"
+                className="route-pressable route-card-hover inline-flex min-h-10 items-center gap-1.5 rounded-full border border-catalog-line bg-catalog-soft/70 px-3.5 text-small font-semibold text-catalog-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
               >
                 <SlidersHorizontal size={16} aria-hidden="true" />
                 {t('routes.filter.button')}
@@ -409,7 +594,13 @@ export function RoutesList() {
               <ul className="mt-2 flex flex-col gap-3">
                 {visibleCatalog.map((route) => (
                   <li key={route.id}>
-                    <RouteCard route={route} available={downloaded.has(route.id)} onOpen={openRoute} />
+                    <RouteCard
+                      route={route}
+                      available={downloaded.has(route.id)}
+                      photoUrl={resolveRoutePhoto(route)}
+                      onPhotoError={handlePhotoError}
+                      onOpen={openRoute}
+                    />
                   </li>
                 ))}
               </ul>
@@ -419,7 +610,7 @@ export function RoutesList() {
                 <button
                   type="button"
                   onClick={() => setVisibleCount((count) => count + INITIAL_VISIBLE)}
-                  className="flex min-h-12 w-full items-center justify-center rounded-full bg-catalog-teal px-5 text-small font-bold text-on-accent shadow-raised transition active:scale-[0.98]"
+                  className="route-pressable flex min-h-12 w-full items-center justify-center rounded-full bg-catalog-teal px-5 text-small font-bold text-on-accent shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
                 >
                   {t('routes.showMore')}
                 </button>
