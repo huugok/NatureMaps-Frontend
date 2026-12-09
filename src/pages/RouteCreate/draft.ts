@@ -1,21 +1,30 @@
-import type { RouteStop, RouteTheme } from '../../services/routes';
+import type { RouteDetail, RoutePoint, RouteShape, RouteStop, RouteTheme } from '../../services/routes';
 
 export const MAX_ROUTE_STOPS = 25;
 const SAME_COORD_EPS = 1e-6;
 
 export interface RouteDraft {
   name: string;
-  start: RouteStop | null;
-  end: RouteStop | null;
   stops: RouteStop[];
   description: string;
   theme: RouteTheme | null;
+  shape: RouteShape;
 }
 
-export type BlockReason = 'name' | 'points' | 'maxStops' | 'duplicateAdjacent' | null;
+export type BlockReason = 'name' | 'description' | 'points' | 'maxStops' | 'duplicateAdjacent' | null;
 
 export function createEmptyDraft(): RouteDraft {
-  return { name: '', start: null, end: null, stops: [], description: '', theme: null };
+  return { name: '', stops: [], description: '', theme: null, shape: 'lineal' };
+}
+
+export function draftFromRoute(route: RouteDetail): RouteDraft {
+  return {
+    name: route.name,
+    stops: [...route.stops],
+    description: route.description,
+    theme: route.theme,
+    shape: route.shape,
+  };
 }
 
 export function stopKey(stop: Pick<RouteStop, 'kind' | 'id'>): string {
@@ -23,11 +32,14 @@ export function stopKey(stop: Pick<RouteStop, 'kind' | 'id'>): string {
 }
 
 export function routePoints(draft: RouteDraft): RouteStop[] {
-  return [
-    ...(draft.start ? [draft.start] : []),
-    ...draft.stops,
-    ...(draft.end ? [draft.end] : []),
-  ];
+  return draft.stops;
+}
+
+/** Trazado en línea recta para vista previa sin llamar a Valhalla. */
+export function previewPathFor(points: readonly RouteStop[], shape: RouteShape): RoutePoint[] {
+  if (points.length < 2) return [];
+  const coords = points.map(({ latitude, longitude }) => ({ latitude, longitude }));
+  return shape === 'circular' ? [...coords, coords[0]!] : coords;
 }
 
 export function hasDuplicateAdjacentCoords(points: readonly RouteStop[]): boolean {
@@ -44,21 +56,35 @@ export function hasDuplicateAdjacentCoords(points: readonly RouteStop[]): boolea
   return false;
 }
 
-export function blockReason(draft: RouteDraft): BlockReason {
+export function blockReason(draft: RouteDraft, options: { requireDescription?: boolean } = {}): BlockReason {
   if (!draft.name.trim()) return 'name';
-  const points = routePoints(draft);
-  if (!draft.start || !draft.end || points.length < 2) return 'points';
-  if (points.length > MAX_ROUTE_STOPS) return 'maxStops';
-  if (hasDuplicateAdjacentCoords(points)) return 'duplicateAdjacent';
+  if (options.requireDescription && !draft.description.trim()) return 'description';
+  if (draft.stops.length < 2) return 'points';
+  if (draft.stops.length > MAX_ROUTE_STOPS) return 'maxStops';
+  if (hasDuplicateAdjacentCoords(draft.stops)) return 'duplicateAdjacent';
   return null;
 }
 
+/** Rellena Inicio, luego Fin, y las siguientes las inserta antes del Fin. */
 export function addPoint(draft: RouteDraft, point: RouteStop): RouteDraft {
   const key = stopKey(point);
-  if (routePoints(draft).some((existing) => stopKey(existing) === key)) return draft;
-  if (!draft.start) return { ...draft, start: point };
-  if (!draft.end) return { ...draft, end: point };
-  return { ...draft, stops: [...draft.stops, point] };
+  if (draft.stops.some((existing) => stopKey(existing) === key)) return draft;
+  if (draft.stops.length < 2) {
+    return { ...draft, stops: [...draft.stops, point] };
+  }
+  return {
+    ...draft,
+    stops: [...draft.stops.slice(0, -1), point, draft.stops[draft.stops.length - 1]!],
+  };
+}
+
+export function replacePoint(draft: RouteDraft, index: number, point: RouteStop): RouteDraft {
+  if (index < 0 || index >= draft.stops.length) return draft;
+  const key = stopKey(point);
+  if (draft.stops.some((existing, i) => i !== index && stopKey(existing) === key)) return draft;
+  const next = [...draft.stops];
+  next[index] = point;
+  return { ...draft, stops: next };
 }
 
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {

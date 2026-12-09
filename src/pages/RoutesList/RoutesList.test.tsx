@@ -76,9 +76,10 @@ describe('RoutesList', () => {
     renderWithProviders(<RoutesList />, { route: '/rutas' })
 
     expect(await screen.findByText('Azahar y sombra del Carmen')).toBeInTheDocument()
+    const recommended = screen.getByRole('region', { name: 'Recomendadas' })
     expect(screen.getByText('Monumentos del casco antiguo')).toBeInTheDocument()
-    expect(screen.getByText('Botánica')).toBeInTheDocument()
-    expect(screen.getByText('Cultural')).toBeInTheDocument()
+    expect(within(recommended).getByText('Botánica')).toBeInTheDocument()
+    expect(within(recommended).getByText('Cultural')).toBeInTheDocument()
     // La forma también se distingue: anillo o recta.
     expect(screen.getByText('Circular')).toBeInTheDocument()
     expect(screen.getByText('Lineal')).toBeInTheDocument()
@@ -159,5 +160,37 @@ describe('RoutesList', () => {
     expect(within(mineSection).queryByText('Ruta recomendada')).toBeNull()
     expect(within(recommendedSection).getByText('Ruta recomendada')).toBeInTheDocument()
     expect(within(recommendedSection).queryByText('Mi paseo')).toBeNull()
+  })
+
+  it('filtra por chips, colecciones, botón Filtrar y pagina con Ver más', async () => {
+    const user = userEvent.setup()
+    mockFetchRouteList.mockResolvedValue([
+      route({ id: 1, name: 'Corta botánica', theme: 'botanica', lengthCategory: 'corta' }),
+      route({ id: 2, name: 'Larga cultural', theme: 'cultural', lengthCategory: 'larga' }),
+      route({ id: 3, name: 'Ruta 3', theme: 'mixta', lengthCategory: 'media' }),
+      route({ id: 4, name: 'Ruta 4', theme: 'botanica', lengthCategory: 'corta' }),
+      route({ id: 5, name: 'Ruta 5', theme: 'botanica', lengthCategory: 'corta' }),
+      route({ id: 6, name: 'Ruta 6', theme: 'botanica', lengthCategory: 'corta' }),
+      route({ id: 7, name: 'Ruta 7 extra', theme: 'cultural', lengthCategory: 'larga' }),
+    ])
+
+    renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+
+    expect(await screen.findByText('Colecciones')).toBeInTheDocument()
+    expect(screen.getByText('Corta botánica')).toBeInTheDocument()
+    expect(screen.queryByText('Ruta 7 extra')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Ver más' }))
+    expect(screen.getByText('Ruta 7 extra')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Largas' }))
+    expect(screen.getByText('Larga cultural')).toBeInTheDocument()
+    expect(screen.queryByText('Corta botánica')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Todo' }))
+    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
+    await user.click(screen.getByRole('button', { name: 'Cultural' }))
+    expect(screen.getByText('Larga cultural')).toBeInTheDocument()
+    expect(screen.queryByText('Corta botánica')).toBeNull()
   })
 })

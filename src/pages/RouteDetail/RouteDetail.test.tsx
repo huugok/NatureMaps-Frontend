@@ -196,8 +196,8 @@ describe('RouteDetail', () => {
     await screen.findByRole('heading', { name: 'Historia bajo los árboles' })
     // Plantas abren ficha; POIs y patrocinadores también responden al toque
     // para mostrar su etiqueta. Se busca el handler que llama a onOpenStop.
+    await waitFor(() => expect(leaflet.created.some((instance) => instance.on.mock.calls.length > 0)).toBe(true))
     const withClick = leaflet.created.filter((instance) => instance.on.mock.calls.length > 0)
-    expect(withClick.length).toBeGreaterThanOrEqual(1)
     const handlers = withClick.flatMap((instance) => instance.on.mock.calls.map((call) => call[1] as () => void))
     const clickHandler = handlers.find((handler) => {
       onOpenStop.mockClear()

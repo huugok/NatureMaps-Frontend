@@ -1,3 +1,4 @@
+// Merge con NM-20 (#62): priorizar la UI y tokens de esta rama en la cabecera y el editor.
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Footprints, MapPin, Route as RouteIcon } from 'lucide-react';
@@ -134,16 +135,20 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
       back
       flush
     >
-      <div className="h-64 shrink-0 border-y border-line">
-        <RouteMap route={route} onOpenStop={onOpenStop} />
-      </div>
+      {!editing && (
+        <div className="h-64 shrink-0 border-y border-line">
+          <RouteMap route={route} onOpenStop={onOpenStop} />
+        </div>
+      )}
       {editing ? (
-        <RouteEditor
-          route={route}
-          onSaved={(updated) => { setState({ status: 'ready', route: updated }); setEditing(false); setNotice(t('routes.saved')); }}
-          onDeleted={() => navigate('/rutas')}
-          onCancel={() => setEditing(false)}
-        />
+        <div className="px-4 py-4">
+          <RouteEditor
+            route={route}
+            onSaved={(updated) => { setState({ status: 'ready', route: updated }); setEditing(false); setNotice(t('routes.saved')); }}
+            onDeleted={() => navigate('/rutas')}
+            onCancel={() => setEditing(false)}
+          />
+        </div>
       ) : (
       <div className="flex flex-1 flex-col gap-4 px-4 py-4">
         <div className="flex flex-wrap gap-2">

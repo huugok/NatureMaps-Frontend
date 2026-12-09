@@ -26,8 +26,7 @@ vi.mock('../../services/routes', async (importOriginal) => {
   };
 });
 
-// Leaflet simulado (como en RouteDetail.test.tsx) para no exigir canvas real en jsdom.
-vi.mock('leaflet', () => {
+const leafletMock = vi.hoisted(() => {
   const map = { on: vi.fn(), off: vi.fn(), remove: vi.fn(), setView: vi.fn(), fitBounds: vi.fn() };
   const chain = {
     addTo: vi.fn(function (this: unknown) { return this; }),
@@ -36,17 +35,23 @@ vi.mock('leaflet', () => {
     remove: vi.fn(),
   };
   return {
-    default: {
-      map: vi.fn(() => map),
-      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
-      polyline: vi.fn(() => chain),
-      layerGroup: vi.fn(() => chain),
-      marker: vi.fn(() => chain),
-      divIcon: vi.fn(() => ({})),
-      latLngBounds: vi.fn(() => ({ pad: () => ({}) })),
-    },
+    map,
+    polyline: vi.fn(() => chain),
+    chain,
   };
 });
+
+vi.mock('leaflet', () => ({
+  default: {
+    map: vi.fn(() => leafletMock.map),
+    tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+    polyline: leafletMock.polyline,
+    layerGroup: vi.fn(() => leafletMock.chain),
+    marker: vi.fn(() => leafletMock.chain),
+    divIcon: vi.fn(() => ({})),
+    latLngBounds: vi.fn(() => ({ pad: () => ({}) })),
+  },
+}));
 
 const mockPois = vi.mocked(fetchNearbyPois);
 const mockTrees = vi.mocked(fetchNearbyTrees);
@@ -77,10 +82,10 @@ beforeEach(() => {
   ]);
   mockTrees.mockResolvedValue({
     center: { latitude: 39.4699, longitude: -0.3763 },
-    radius: 1500,
+    radius: 10000,
     returned: 2,
     total: 2,
-    limit: 1000,
+    limit: 2000,
     language: 'es',
     cached: false,
     trees: [
@@ -108,22 +113,29 @@ describe('RouteCreate', () => {
     expect(saveBtn).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Añade inicio y fin: la ruta necesita al menos 2 puntos.');
 
-    await user.click(screen.getByRole('button', { name: 'Elegir inicio' }));
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
+    expect(screen.getByTestId('route-picker-sheet')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: /Torres de Serranos/ }));
     expect(saveBtn).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: 'Elegir fin' }));
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
     await user.click(await screen.findByRole('button', { name: /Palau de la Música/ }));
     expect(saveBtn).toBeEnabled();
     expect(screen.queryByRole('status')).toBeNull();
 
+    // La preview dibuja la recta entre los 2 puntos en vivo sin cerrar bucle (lineal).
+    await waitFor(() => expect(leafletMock.polyline).toHaveBeenCalledWith(
+      [[39.4792, -0.3762], [39.4661, -0.3605]],
+      expect.anything(),
+    ));
+
     // Al eliminar uno de los 2 puntos vuelve a bloquearse.
-    await user.click(screen.getByRole('button', { name: 'Quitar Fin' }));
+    await user.click(screen.getByRole('button', { name: 'Quitar parada Palau de la Música' }));
     expect(saveBtn).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Añade inicio y fin: la ruta necesita al menos 2 puntos.');
   });
 
-  it('PA (b): diferencia inicio/fin, reordena por drag y botones, renumera al quitar y persiste orden al reabrir', async () => {
+  it('PA (b): diferencia Inicio/Fin, reordena por drag y botones, renumera al quitar y persiste orden al reabrir', async () => {
     const user = userEvent.setup();
     const savedDetail: RouteDetailData = {
       id: 42,
@@ -156,57 +168,56 @@ describe('RouteCreate', () => {
 
     await user.type(screen.getByLabelText('Nombre de la ruta'), 'Del río al Palau');
 
-    const startSlot = screen.getByTestId('route-start-slot');
-    const endSlot = screen.getByTestId('route-end-slot');
-    expect(startSlot).toHaveTextContent('Inicio');
-    expect(endSlot).toHaveTextContent('Fin');
-
-    await user.click(within(startSlot).getByRole('button', { name: 'Elegir inicio' }));
+    // Añadir Inicio (Torres) y Fin (Palau) desde el panel inferior
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
     await user.click(await screen.findByRole('button', { name: /Torres de Serranos/ }));
-    expect(startSlot).toHaveTextContent('Torres de Serranos');
-
-    await user.click(within(endSlot).getByRole('button', { name: 'Elegir fin' }));
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
     await user.click(await screen.findByRole('button', { name: /Palau de la Música/ }));
-    expect(endSlot).toHaveTextContent('Palau de la Música');
 
-    // Añadir Naranjo amargo y Jacaranda como paradas intermedias
+    // Añadir Naranjo amargo y Jacaranda (se insertan entre Inicio y Fin)
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
     await user.click(await screen.findByRole('button', { name: /Naranjo amargo/ }));
-
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
     await user.type(screen.getByLabelText('Buscar lugar o planta'), 'jacaranda');
     await user.click(await screen.findByRole('button', { name: /Jacaranda/ }));
 
     const stopsRegion = screen.getByRole('region', { name: 'Paradas del recorrido' });
     let items = within(stopsRegion).getAllByRole('listitem');
-    expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent('1Naranjo amargo');
-    expect(items[1]).toHaveTextContent('2Jacaranda');
+    expect(items).toHaveLength(4);
+    expect(items[0]).toHaveTextContent('InicioTorres de Serranos');
+    expect(items[1]).toHaveTextContent('1Naranjo amargo');
+    expect(items[2]).toHaveTextContent('2Jacaranda');
+    expect(items[3]).toHaveTextContent('FinPalau de la Música');
+    expect(items[0]!.querySelector('[data-stop-role="start"]')).not.toBeNull();
+    expect(items[3]!.querySelector('[data-stop-role="end"]')).not.toBeNull();
 
-    // Arrastrar Jacaranda (índice 1) por encima de Naranjo amargo (índice 0) mediante Pointer Events
-    items[0]!.getBoundingClientRect = () => ({ top: 0, bottom: 40, height: 40, left: 0, right: 300, width: 300, x: 0, y: 0, toJSON: () => ({}) });
-    items[1]!.getBoundingClientRect = () => ({ top: 40, bottom: 80, height: 40, left: 0, right: 300, width: 300, x: 0, y: 40, toJSON: () => ({}) });
+    // Arrastrar Jacaranda (índice 2) antes de Naranjo amargo (índice 1) por Pointer Events
+    const rects = [0, 40, 80, 120];
+    items.forEach((el, idx) => {
+      const top = rects[idx]!;
+      el.getBoundingClientRect = () => ({ top, bottom: top + 40, height: 40, left: 0, right: 300, width: 300, x: 0, y: top, toJSON: () => ({}) });
+    });
     const dragHandle = screen.getByRole('button', { name: 'Arrastrar Jacaranda' });
-    fireEvent.pointerDown(dragHandle, { pointerId: 1, clientY: 60 });
-    fireEvent.pointerMove(dragHandle, { pointerId: 1, clientY: 10 });
-    fireEvent.pointerUp(dragHandle, { pointerId: 1, clientY: 10 });
+    fireEvent.pointerDown(dragHandle, { pointerId: 1, clientY: 100 });
+    fireEvent.pointerMove(dragHandle, { pointerId: 1, clientY: 50 });
+    fireEvent.pointerUp(dragHandle, { pointerId: 1, clientY: 50 });
 
     items = within(stopsRegion).getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent('1Jacaranda');
-    expect(items[1]).toHaveTextContent('2Naranjo amargo');
+    expect(items[1]).toHaveTextContent('1Jacaranda');
+    expect(items[2]).toHaveTextContent('2Naranjo amargo');
 
-    // También comprobar reordenación accesible con botón Subir (vuelve Naranjo arriba y Jacaranda abajo)
+    // Reordenar también con botón accesible Subir Naranjo amargo
     await user.click(screen.getByRole('button', { name: 'Subir Naranjo amargo' }));
     items = within(stopsRegion).getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent('1Naranjo amargo');
-    expect(items[1]).toHaveTextContent('2Jacaranda');
+    expect(items[1]).toHaveTextContent('1Naranjo amargo');
+    expect(items[2]).toHaveTextContent('2Jacaranda');
 
-    // Volver a subir Jacaranda y luego eliminar Jacaranda -> Naranjo renumera a 1
-    await user.click(screen.getByRole('button', { name: 'Subir Jacaranda' }));
+    // Eliminar Jacaranda y verificar orden [Torres, Naranjo, Palau]
     await user.click(screen.getByRole('button', { name: 'Quitar parada Jacaranda' }));
     items = within(stopsRegion).getAllByRole('listitem');
-    expect(items).toHaveLength(1);
-    expect(items[0]).toHaveTextContent('1Naranjo amargo');
+    expect(items).toHaveLength(3);
+    expect(items[1]).toHaveTextContent('1Naranjo amargo');
+    expect(items[2]).toHaveTextContent('FinPalau de la Música');
 
     await user.click(screen.getByRole('button', { name: 'Guardar ruta' }));
     await waitFor(() => expect(mockCreateRoute).toHaveBeenCalledTimes(1));
@@ -221,10 +232,9 @@ describe('RouteCreate', () => {
       ],
     });
 
-    // Navegó a la ficha /rutas/42 con el orden exacto
     expect(await screen.findByRole('heading', { name: 'Del río al Palau' })).toBeInTheDocument();
 
-    // Simular cierre y reapertura de la app cargando /rutas/42 desde el backend
+    // Simular cierre y reapertura cargando /rutas/42
     view.unmount();
     render(
       <MemoryRouter initialEntries={['/rutas/42']}>
@@ -245,14 +255,42 @@ describe('RouteCreate', () => {
     ]);
   });
 
+  it('permite buscar entre más de 20 candidatas sin recorte artificial', async () => {
+    const user = userEvent.setup();
+    mockTrees.mockResolvedValue({
+      center: { latitude: 39.4699, longitude: -0.3763 },
+      radius: 10000,
+      returned: 30,
+      total: 30,
+      limit: 2000,
+      language: 'es',
+      cached: false,
+      trees: Array.from({ length: 30 }, (_, i) => ({
+        id: 500 + i,
+        speciesId: 12,
+        displayName: `Árbol ${i + 1}`,
+        scientificName: null,
+        commonName: `Árbol ${i + 1}`,
+        latitude: 39.46 + i / 1000,
+        longitude: -0.37,
+        distance: 100 + i * 50,
+      })),
+    });
+
+    renderCreate();
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
+    await user.type(screen.getByLabelText('Buscar lugar o planta'), 'Árbol 29');
+    expect(await screen.findByRole('button', { name: /Árbol 29/ })).toBeInTheDocument();
+  });
+
   it('mapea errores 409, 401, 502 y sin conexión sin perder el borrador', async () => {
     const user = userEvent.setup();
     renderCreate();
 
     await user.type(screen.getByLabelText('Nombre de la ruta'), 'Duplicada');
-    await user.click(screen.getByRole('button', { name: 'Elegir inicio' }));
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
     await user.click(await screen.findByRole('button', { name: /Torres de Serranos/ }));
-    await user.click(screen.getByRole('button', { name: 'Elegir fin' }));
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
     await user.click(await screen.findByRole('button', { name: /Palau de la Música/ }));
 
     mockCreateRoute.mockRejectedValueOnce(Object.assign(new Error('Ya existe'), { status: 409 }));

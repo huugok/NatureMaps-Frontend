@@ -277,13 +277,13 @@
 
 .route-start-icon span {
   inset: 1px;
-  background: var(--color-location);
+  background: var(--color-catalog-teal);
 }
 
 .route-end-icon span {
   inset: 2px;
   border-radius: 4px;
-  background: var(--color-danger);
+  background: var(--color-selection);
   transform: rotate(45deg);
 }
 

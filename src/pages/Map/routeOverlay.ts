@@ -1,3 +1,4 @@
+// Merge con NM-20 (#62): priorizar createRouteEndIcon y los tokens de esta rama.
 import L from 'leaflet';
 import type { RouteDetail, RouteStop } from '../../services/routes';
 import type { PlantPin } from '../../types/plant';
