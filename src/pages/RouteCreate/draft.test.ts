@@ -112,7 +112,6 @@ describe('RouteCreate draft', () => {
       name: 'Existente',
       stops: [TORRES, PALAU],
       description: 'Descripción',
-      theme: 'cultural',
       shape: 'circular',
     });
 

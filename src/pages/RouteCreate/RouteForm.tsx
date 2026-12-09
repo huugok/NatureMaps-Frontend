@@ -1,9 +1,8 @@
 // Merge con NM-20 (#62): priorizar la UI y tokens de esta rama.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, X } from 'lucide-react';
 import { useLocationPermission } from '../../components/Location';
-import { Input } from '../../components/ui/Input';
 import { SectionLabel } from '../../components/ui/SectionLabel';
 import { useApp } from '../../context/useApp';
 import { formatDistance } from '../../i18n/format';
@@ -11,7 +10,7 @@ import { fetchNearbyTrees } from '../../services/nearby';
 import { isUnreachable } from '../../services/offlineError';
 import { fetchNearbyPois } from '../../services/pois';
 import { createRoute, removeRoute, saveRoute } from '../../services/routes';
-import type { RouteDetail, RouteStop, RouteTheme } from '../../services/routes';
+import type { RouteDetail, RouteStop } from '../../services/routes';
 import { fetchSponsors } from '../../services/sponsors';
 import { RouteMap } from '../RouteDetail/RouteMap';
 import {
@@ -39,11 +38,6 @@ type PickerState = { kind: 'add' } | { kind: 'replace'; index: number } | null;
 
 const DEFAULT_ANCHOR = { latitude: 39.4699, longitude: -0.3763 };
 const INITIAL_CANDIDATES_PAGE = 100;
-const THEMES: RouteTheme[] = ['botanica', 'cultural', 'mixta', 'sponsor'];
-
-function normalizeSearch(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-}
 
 function metersBetween(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
   const dLat = (b.latitude - a.latitude) * 111_320;
@@ -63,22 +57,20 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
 
   const [draft, setDraft] = useState(() => (initialRoute ? draftFromRoute(initialRoute) : createEmptyDraft()));
   const [picker, setPicker] = useState<PickerState>(null);
-  const [search, setSearch] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_CANDIDATES_PAGE);
   const [candidates, setCandidates] = useState<RouteStop[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  // Ancla fija al abrir el formulario: editar o quitar paradas no recarga el catálogo.
+  const [anchor] = useState(() => initialRoute?.start ?? position ?? DEFAULT_ANCHOR);
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
   const dragRef = useRef<{ pointerId: number; index: number } | null>(null);
-  // Ancla fija al abrir el formulario: editar o quitar paradas no recarga el catálogo.
-  const anchorRef = useRef(initialRoute?.start ?? position ?? DEFAULT_ANCHOR);
 
   useEffect(() => {
     const controller = new AbortController();
-    const anchor = anchorRef.current;
     void (async () => {
       const [poisRes, treesRes, sponsorsRes] = await Promise.allSettled([
         fetchNearbyPois({ latitude: anchor.latitude, longitude: anchor.longitude, radius: 10_000, limit: 1000, lang }, controller.signal),
@@ -131,7 +123,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
       setCandidates(merged);
     })();
     return () => controller.abort();
-  }, [lang]);
+  }, [anchor, lang]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -141,7 +133,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
     }
   }, [confirmDelete]);
 
-  const effectiveTheme = draft.theme ?? themeFor(draft.stops);
+  const effectiveTheme = themeFor(draft.stops);
   const reason = blockReason(draft, { requireDescription: mode === 'edit' });
   const previewPath = useMemo(() => previewPathFor(draft.stops, draft.shape), [draft.stops, draft.shape]);
 
@@ -164,23 +156,19 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
     path: previewPath,
   }), [draft.description, draft.name, draft.shape, draft.stops, effectiveTheme, initialRoute, previewPath, t]);
 
-  const matches = useMemo(() => {
+  const available = useMemo(() => {
     const excludeIdx = picker?.kind === 'replace' ? picker.index : -1;
     const chosen = new Set(
       draft.stops
         .filter((_, index) => index !== excludeIdx)
         .map((stop) => stopKey(stop)),
     );
-    const query = normalizeSearch(search);
-    return candidates
-      .filter((candidate) => !chosen.has(stopKey(candidate)))
-      .filter((candidate) => !query || normalizeSearch(candidate.name).includes(query));
-  }, [candidates, draft.stops, picker, search]);
+    return candidates.filter((candidate) => !chosen.has(stopKey(candidate)));
+  }, [candidates, draft.stops, picker]);
 
-  const visibleMatches = search.trim() ? matches : matches.slice(0, visibleLimit);
+  const visibleMatches = available.slice(0, visibleLimit);
 
   function openPicker(next: Exclude<PickerState, null>) {
-    setSearch('');
     setVisibleLimit(INITIAL_CANDIDATES_PAGE);
     setPicker(next);
   }
@@ -192,7 +180,6 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
       return addPoint(current, candidate);
     });
     setPicker(null);
-    setSearch('');
   }
 
   function handleDragStart(event: ReactPointerEvent<HTMLButtonElement>, index: number) {
@@ -328,22 +315,6 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
           className="min-h-12 rounded-full border-2 border-catalog-teal bg-surface px-4 text-body text-ink focus:outline-none focus:ring-2 focus:ring-catalog-teal/30"
         />
 
-        <label className="text-caption font-semibold text-muted" htmlFor="route-form-theme">
-          {t('routes.editTheme')}
-        </label>
-        <select
-          id="route-form-theme"
-          value={effectiveTheme}
-          onChange={(event) => setDraft((current) => ({ ...current, theme: event.target.value as RouteTheme }))}
-          className="min-h-11 rounded-card border border-catalog-line bg-surface px-3 text-body text-ink"
-        >
-          {THEMES.map((value) => (
-            <option key={value} value={value}>
-              {t(`routes.theme.${value}`)}
-            </option>
-          ))}
-        </select>
-
         <label className="text-caption font-semibold text-muted" htmlFor="route-form-desc">
           {t('routes.editDescription')}
         </label>
@@ -473,15 +444,8 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
               <X size={18} aria-hidden="true" />
             </button>
           </div>
-          <Input
-            icon={Search}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('routes.create.search')}
-            aria-label={t('routes.create.search')}
-          />
           {visibleMatches.length === 0 ? (
-            <p className="text-caption text-muted">{t('routes.create.noResults')}</p>
+            <p className="text-caption text-muted">{t('routes.stopHint')}</p>
           ) : (
             <ul className="flex flex-1 flex-col gap-1.5 overflow-y-auto pb-2">
               {visibleMatches.map((candidate) => (
@@ -493,12 +457,12 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                   >
                     <span className="min-w-0 flex-1 truncate font-semibold">{candidate.name}</span>
                     <span className="shrink-0 text-caption text-muted">
-                      {stopKindLabel(candidate.kind, t)} · {formatDistance(metersBetween(anchorRef.current, candidate), lang)}
+                      {stopKindLabel(candidate.kind, t)} · {formatDistance(metersBetween(anchor, candidate), lang)}
                     </span>
                   </button>
                 </li>
               ))}
-              {!search.trim() && matches.length > visibleLimit && (
+              {available.length > visibleLimit && (
                 <li>
                   <button
                     type="button"

@@ -101,9 +101,11 @@ afterEach(() => {
 });
 
 describe('RouteCreate', () => {
-  it('PA (a): bloquea Guardar vacía y con solo nombre, habilita con nombre + 2 puntos y rebloquea al quitar uno', async () => {
+  it('PA (a): sin selector de Tema, bloquea Guardar vacía/solo nombre, habilita con 2 puntos y rebloquea al quitar uno', async () => {
     const user = userEvent.setup();
     renderCreate();
+
+    expect(screen.queryByLabelText('Tema')).toBeNull();
 
     const saveBtn = screen.getByRole('button', { name: 'Guardar ruta' });
     expect(saveBtn).toBeDisabled();
@@ -114,12 +116,13 @@ describe('RouteCreate', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Añade inicio y fin: la ruta necesita al menos 2 puntos.');
 
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
-    expect(screen.getByTestId('route-picker-sheet')).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: /Torres de Serranos/ }));
+    const sheet = screen.getByTestId('route-picker-sheet');
+    expect(within(sheet).queryByRole('textbox')).toBeNull();
+    await user.click(await within(sheet).findByRole('button', { name: /Torres de Serranos/ }));
     expect(saveBtn).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
-    await user.click(await screen.findByRole('button', { name: /Palau de la Música/ }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Palau de la Música/ }));
     expect(saveBtn).toBeEnabled();
     expect(screen.queryByRole('status')).toBeNull();
 
@@ -133,6 +136,34 @@ describe('RouteCreate', () => {
     await user.click(screen.getByRole('button', { name: 'Quitar parada Palau de la Música' }));
     expect(saveBtn).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Añade inicio y fin: la ruta necesita al menos 2 puntos.');
+
+    // Con 2 POI, el tema enviado al backend se calcula automáticamente como 'cultural'.
+    const culturalRoute: RouteDetailData = {
+      id: 99,
+      name: 'Paseo de prueba',
+      theme: 'cultural',
+      shape: 'lineal',
+      lengthCategory: 'corta',
+      distanceMeters: 1500,
+      durationSeconds: 1200,
+      start: { latitude: 39.4792, longitude: -0.3762 },
+      description: 'Ruta personal con 2 puntos.',
+      stopsCount: 2,
+      userId: TEST_TEACHER.id,
+      origin: 'Usuario',
+      stops: [
+        { kind: 'poi', id: 13, name: 'Torres de Serranos', latitude: 39.4792, longitude: -0.3762, speciesId: null },
+        { kind: 'poi', id: 223, name: 'Palau de la Música', latitude: 39.4661, longitude: -0.3605, speciesId: null },
+      ],
+      path: [{ latitude: 39.4792, longitude: -0.3762 }, { latitude: 39.4661, longitude: -0.3605 }],
+    };
+    mockCreateRoute.mockResolvedValueOnce(culturalRoute);
+    mockFetchRouteDetail.mockResolvedValueOnce(culturalRoute);
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Palau de la Música/ }));
+    await user.click(saveBtn);
+    await waitFor(() => expect(mockCreateRoute).toHaveBeenCalledWith(expect.objectContaining({ theme: 'cultural' })));
+    expect(await screen.findByRole('heading', { name: 'Paseo de prueba' })).toBeInTheDocument();
   });
 
   it('PA (b): diferencia Inicio/Fin, reordena por drag y botones, renumera al quitar y persiste orden al reabrir', async () => {
@@ -168,18 +199,17 @@ describe('RouteCreate', () => {
 
     await user.type(screen.getByLabelText('Nombre de la ruta'), 'Del río al Palau');
 
-    // Añadir Inicio (Torres) y Fin (Palau) desde el panel inferior
+    // Añadir Inicio (Torres) y Fin (Palau) desde el panel inferior sin buscador
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
-    await user.click(await screen.findByRole('button', { name: /Torres de Serranos/ }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Torres de Serranos/ }));
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
-    await user.click(await screen.findByRole('button', { name: /Palau de la Música/ }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Palau de la Música/ }));
 
     // Añadir Naranjo amargo y Jacaranda (se insertan entre Inicio y Fin)
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
-    await user.click(await screen.findByRole('button', { name: /Naranjo amargo/ }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Naranjo amargo/ }));
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
-    await user.type(screen.getByLabelText('Buscar lugar o planta'), 'jacaranda');
-    await user.click(await screen.findByRole('button', { name: /Jacaranda/ }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Jacaranda/ }));
 
     const stopsRegion = screen.getByRole('region', { name: 'Paradas del recorrido' });
     let items = within(stopsRegion).getAllByRole('listitem');
@@ -212,7 +242,7 @@ describe('RouteCreate', () => {
     expect(items[1]).toHaveTextContent('1Naranjo amargo');
     expect(items[2]).toHaveTextContent('2Jacaranda');
 
-    // Eliminar Jacaranda y verificar orden [Torres, Naranjo, Palau]
+    // Eliminar Jacaranda y comprobar que el tema automático es 'mixta'
     await user.click(screen.getByRole('button', { name: 'Quitar parada Jacaranda' }));
     items = within(stopsRegion).getAllByRole('listitem');
     expect(items).toHaveLength(3);
@@ -255,17 +285,18 @@ describe('RouteCreate', () => {
     ]);
   });
 
-  it('permite buscar entre más de 20 candidatas sin recorte artificial', async () => {
+  it('el panel inferior muestra todas las candidatas sin buscador y pagina con Ver más', async () => {
     const user = userEvent.setup();
+    mockPois.mockResolvedValue([]);
     mockTrees.mockResolvedValue({
       center: { latitude: 39.4699, longitude: -0.3763 },
       radius: 10000,
-      returned: 30,
-      total: 30,
+      returned: 105,
+      total: 105,
       limit: 2000,
       language: 'es',
       cached: false,
-      trees: Array.from({ length: 30 }, (_, i) => ({
+      trees: Array.from({ length: 105 }, (_, i) => ({
         id: 500 + i,
         speciesId: 12,
         displayName: `Árbol ${i + 1}`,
@@ -279,8 +310,15 @@ describe('RouteCreate', () => {
 
     renderCreate();
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
-    await user.type(screen.getByLabelText('Buscar lugar o planta'), 'Árbol 29');
-    expect(await screen.findByRole('button', { name: /Árbol 29/ })).toBeInTheDocument();
+    const sheet = screen.getByTestId('route-picker-sheet');
+    expect(within(sheet).queryByRole('textbox')).toBeNull();
+    expect(await within(sheet).findByRole('button', { name: /^Árbol 10planta/ })).toBeInTheDocument();
+    expect(within(sheet).getAllByRole('listitem')).toHaveLength(101); // 100 candidatas + botón Ver más
+    expect(within(sheet).queryByRole('button', { name: /^Árbol 105planta/ })).toBeNull();
+
+    await user.click(within(sheet).getByRole('button', { name: 'Ver más' }));
+    expect(await within(sheet).findByRole('button', { name: /^Árbol 105planta/ })).toBeInTheDocument();
+    expect(within(sheet).getAllByRole('listitem')).toHaveLength(105);
   });
 
   it('mapea errores 409, 401, 502 y sin conexión sin perder el borrador', async () => {
@@ -289,9 +327,9 @@ describe('RouteCreate', () => {
 
     await user.type(screen.getByLabelText('Nombre de la ruta'), 'Duplicada');
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
-    await user.click(await screen.findByRole('button', { name: /Torres de Serranos/ }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Torres de Serranos/ }));
     await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
-    await user.click(await screen.findByRole('button', { name: /Palau de la Música/ }));
+    await user.click(await within(screen.getByTestId('route-picker-sheet')).findByRole('button', { name: /Palau de la Música/ }));
 
     mockCreateRoute.mockRejectedValueOnce(Object.assign(new Error('Ya existe'), { status: 409 }));
     await user.click(screen.getByRole('button', { name: 'Guardar ruta' }));

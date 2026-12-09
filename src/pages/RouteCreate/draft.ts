@@ -7,14 +7,13 @@ export interface RouteDraft {
   name: string;
   stops: RouteStop[];
   description: string;
-  theme: RouteTheme | null;
   shape: RouteShape;
 }
 
 export type BlockReason = 'name' | 'description' | 'points' | 'maxStops' | 'duplicateAdjacent' | null;
 
 export function createEmptyDraft(): RouteDraft {
-  return { name: '', stops: [], description: '', theme: null, shape: 'lineal' };
+  return { name: '', stops: [], description: '', shape: 'lineal' };
 }
 
 export function draftFromRoute(route: RouteDetail): RouteDraft {
@@ -22,7 +21,6 @@ export function draftFromRoute(route: RouteDetail): RouteDraft {
     name: route.name,
     stops: [...route.stops],
     description: route.description,
-    theme: route.theme,
     shape: route.shape,
   };
 }

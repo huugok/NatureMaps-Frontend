@@ -31,7 +31,7 @@ export default defineConfig({
       command: 'VALHALLA_URL=http://127.0.0.1:4100 npm run dev:snapshot',
       cwd: '../NatureMaps-Backend',
       url: 'http://localhost:3000/health',
-      reuseExistingServer: false,
+      reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
     {

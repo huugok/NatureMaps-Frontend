@@ -115,10 +115,11 @@ describe('RouteEditor (formulario compartido)', () => {
     expect(onSaved).not.toHaveBeenCalled()
   })
 
-  it('guarda con nombre/descripción recortados y notifica la ruta devuelta', async () => {
+  it('guarda con nombre/descripción recortados, calcula el tema desde las paradas y no muestra selector Tema', async () => {
     const user = userEvent.setup()
     const { onSaved } = renderEditor()
-    const updated = { ...route, name: 'Otra ruta' }
+    expect(screen.queryByLabelText('Tema')).toBeNull()
+    const updated = { ...route, name: 'Otra ruta', theme: 'mixta' as const }
     mockSave.mockResolvedValue(updated)
 
     await user.clear(screen.getByLabelText('Nombre de la ruta'))
@@ -126,7 +127,7 @@ describe('RouteEditor (formulario compartido)', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() => expect(mockSave).toHaveBeenCalledWith(7, expect.objectContaining({
-      name: 'Otra ruta', description: 'Una ruta propia.', theme: 'botanica',
+      name: 'Otra ruta', description: 'Una ruta propia.', theme: 'mixta',
     })))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated))
   })
