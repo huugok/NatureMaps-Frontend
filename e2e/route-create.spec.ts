@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 const SCREENSHOT_DIR = 'artifacts/playwright';
@@ -119,7 +119,7 @@ test.describe('Creación manual de rutas y catálogo (E2E)', () => {
     const stopA = await pickByText('Ciruelo rojo');
     const stopB = await pickByText('Granado');
 
-    // Estética: píldora Inicio turquesa distinta de píldora Fin lila, asas y papeleras
+    // Estética: píldora Inicio turquesa distinta de píldora Fin turquesa profundo, asas y papeleras
     const stopsRegion = page.getByRole('region', { name: 'Paradas del recorrido' });
     const items = stopsRegion.getByRole('listitem');
     await expect(items).toHaveCount(4);
@@ -128,9 +128,17 @@ test.describe('Creación manual de rutas y catálogo (E2E)', () => {
     const endBadge = items.nth(3).locator('[data-stop-role="end"]');
     await expect(startBadge).toHaveText('Inicio');
     await expect(endBadge).toHaveText('Fin');
+    await expect(startBadge).toHaveClass(/bg-catalog-teal/);
+    await expect(endBadge).toHaveClass(/bg-catalog-night/);
     const startBg = await startBadge.evaluate((el) => getComputedStyle(el).backgroundColor);
     const endBg = await endBadge.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(startBg).not.toBe(endBg);
+
+    const css = readFileSync('src/index.css', 'utf8');
+    expect(css).toMatch(/\.route-start-icon span\s*\{[^}]*background:\s*var\(--color-catalog-teal\)/);
+    expect(css).toMatch(/\.route-end-icon span\s*\{[^}]*background:\s*var\(--color-catalog-night\)/);
+    expect(css).not.toMatch(/\.route-end-icon span\s*\{[^}]*var\(--color-(selection|night)\)/);
+    expect(css).toMatch(/\.route-stop__number\s*\{[^}]*background:\s*var\(--color-catalog-dark\)/);
 
     // Preview en vivo: polilínea dibujada en Leaflet sin cerrar el bucle (lineal) ni llamar a Valhalla
     const previewSvgPath = page.locator('.leaflet-overlay-pane svg path');
@@ -179,8 +187,10 @@ test.describe('Creación manual de rutas y catálogo (E2E)', () => {
     await expect(reloadedStops.nth(1)).toContainText(stopA);
     await expect(reloadedStops.nth(2)).toContainText(endName);
 
-    // Catálogo /rutas: Mis rutas, Recomendadas, Colecciones, chips y Filtrar
+    // Catálogo /rutas: Mis rutas, Recomendadas, Colecciones, chips, Filtrar y paleta turquesa
     await page.goto('/rutas');
+    await expect(page.locator('.route-page-bg')).toBeVisible();
+    await expect(page.locator('.route-card-bg').first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mis rutas' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Mis rutas' })).toContainText(routeName);
     await expect(page.getByText('Colecciones')).toBeVisible();

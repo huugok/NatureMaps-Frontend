@@ -11,7 +11,9 @@ export function RouteCreate() {
     <Page
       title={t('routes.create.title')}
       back
-      backClassName="bg-catalog-soft text-catalog-dark"
+      settings={false}
+      backClassName="border border-white/25 bg-white/10 text-white shadow-none hover:bg-white/20"
+      className="route-page-bg text-white"
     >
       <RouteForm
         mode="create"

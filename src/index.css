@@ -23,6 +23,8 @@
   /* Acentos turquesa del rediseño del catálogo y su navegación. */
   --color-catalog-teal: oklch(0.66 0.11 200);
   --color-catalog-dark: oklch(0.48 0.095 205);
+  --color-catalog-mid: oklch(0.42 0.085 202);
+  --color-catalog-deep: oklch(0.36 0.075 202);
   --color-catalog-night: oklch(0.22 0.045 200);
   --color-catalog-soft: oklch(0.96 0.035 185);
   --color-catalog-line: oklch(0.84 0.075 185);
@@ -251,9 +253,9 @@
   background: var(--color-place);
 }
 
-/* Puntos de las paradas de una ruta (ficha de ruta y mapa principal): los POIs
-   son un punto de la paleta y el inicio un círculo azul; las plantas usan el
-   icono de hoja del mapa. */
+/* Puntos de las paradas de una ruta (ficha de ruta y mapa principal): el inicio
+   es un círculo turquesa, el fin un rombo turquesa profundo y los POIs un punto
+   de la paleta; las plantas usan el icono de hoja del mapa. */
 .route-stop-icon,
 .route-start-icon,
 .route-end-icon {
@@ -283,7 +285,7 @@
 .route-end-icon span {
   inset: 2px;
   border-radius: 4px;
-  background: var(--color-selection);
+  background: var(--color-catalog-night);
   transform: rotate(45deg);
 }
 
@@ -308,7 +310,7 @@
   padding: 0 3px;
   border: 2px solid var(--color-surface);
   border-radius: 9999px;
-  background: var(--color-ink);
+  background: var(--color-catalog-dark);
   color: var(--color-surface);
   font-family: var(--font-sans);
   font-size: 11px;
@@ -828,4 +830,18 @@
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(closest-side, rgb(0 50 60 / 0.42), rgb(0 50 60 / 0.22) 55%, transparent);
+}
+
+/* Fondos degradados turquesa (familia .auth-bg) calibrados para contraste AA (>= 4.5:1)
+   con texto blanco, catalog-soft y controles glass white/10 en las pantallas de rutas. */
+.route-page-bg {
+  background:
+    radial-gradient(ellipse 75% 20% at 50% 0%, color-mix(in oklch, var(--color-catalog-teal) 22%, transparent) 0%, transparent 78%),
+    linear-gradient(180deg, var(--color-catalog-mid) 0%, var(--color-catalog-deep) 58%, var(--color-catalog-night) 100%);
+}
+
+.route-card-bg {
+  background:
+    radial-gradient(ellipse 80% 38% at 15% 0%, color-mix(in oklch, var(--color-catalog-teal) 20%, transparent) 0%, transparent 72%),
+    linear-gradient(160deg, var(--color-catalog-dark) 0%, var(--color-catalog-deep) 100%);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import L from 'leaflet'
-import { addRouteOverlay, createNumberedStopIcon, createRouteEndIcon } from './routeOverlay'
+import { ROUTE_LINE_COLOR, addRouteOverlay, createNumberedStopIcon, createRouteEndIcon, createRouteStartIcon } from './routeOverlay'
 import type { RouteDetail, RouteStop } from '../../services/routes'
 
 const base: RouteStop = {
@@ -58,5 +58,12 @@ describe('createNumberedStopIcon', () => {
     expect(markerSpy.mock.calls.some((call) => call[1]?.icon?.options?.className === 'route-start-icon')).toBe(true)
     expect(markerSpy.mock.calls.some((call) => call[1]?.icon?.options?.className === 'route-end-icon')).toBe(false)
     markerSpy.mockRestore()
+  })
+
+  it('usa tokens turquesa en ROUTE_LINE_COLOR y clases CSS dedicadas para inicio y fin', () => {
+    expect(ROUTE_LINE_COLOR).toBe('var(--color-catalog-dark)')
+    expect(ROUTE_LINE_COLOR).not.toMatch(/^#/)
+    expect(createRouteStartIcon().options.className).toBe('route-start-icon')
+    expect(createRouteEndIcon().options.className).toBe('route-end-icon')
   })
 })

@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, X } from 'lucide-react';
 import { useLocationPermission } from '../../components/Location';
-import { SectionLabel } from '../../components/ui/SectionLabel';
 import { useApp } from '../../context/useApp';
 import { formatDistance } from '../../i18n/format';
 import { fetchNearbyTrees } from '../../services/nearby';
@@ -283,51 +282,55 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
             : '';
 
   return (
-    <div className="flex flex-col gap-4 pb-28">
+    <div className={mode === 'edit' ? 'route-page-bg flex flex-col gap-4 rounded-panel p-4 pb-28 text-white' : 'flex flex-col gap-4 pb-28'}>
       {(draft.stops.length >= 1 || mode === 'edit') && (
         <section aria-label={t('routes.preview')} className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <SectionLabel>{t('routes.preview')}</SectionLabel>
+            <p className="mt-2 text-caption font-bold uppercase tracking-wider text-catalog-soft">{t('routes.preview')}</p>
             {draft.shape === 'circular' && draft.stops.length >= 2 && (
-              <span className="rounded-full bg-catalog-soft px-2.5 py-0.5 text-caption font-bold text-catalog-dark">
+              <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-caption font-bold text-catalog-dark">
                 {t('routes.create.circularClosed')}
               </span>
             )}
           </div>
-          <div className="h-52 overflow-hidden rounded-card border border-catalog-line">
+          <div className="h-52 overflow-hidden rounded-card border border-catalog-line shadow-catalog-card">
             <RouteMap route={previewRoute} />
           </div>
-          <p className="text-caption text-muted">{t('routes.previewHint')}</p>
+          <p className="text-caption text-catalog-soft">{t('routes.previewHint')}</p>
         </section>
       )}
 
-      <div className="flex flex-col gap-2">
-        <label className="text-caption font-semibold text-muted" htmlFor="route-form-name">
-          {t('routes.editName')}
-        </label>
-        <input
-          id="route-form-name"
-          value={draft.name}
-          onChange={(event) => {
-            setSubmitError('');
-            setDraft((current) => ({ ...current, name: event.target.value }));
-          }}
-          className="min-h-12 rounded-full border-2 border-catalog-teal bg-surface px-4 text-body text-ink focus:outline-none focus:ring-2 focus:ring-catalog-teal/30"
-        />
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col rounded-[32px] border border-catalog-line bg-white/90 px-4 py-2.5 text-catalog-dark shadow-catalog-card focus-within:ring-2 focus-within:ring-white">
+          <label className="text-caption font-bold uppercase tracking-wide text-catalog-dark" htmlFor="route-form-name">
+            {t('routes.editName')}
+          </label>
+          <input
+            id="route-form-name"
+            value={draft.name}
+            onChange={(event) => {
+              setSubmitError('');
+              setDraft((current) => ({ ...current, name: event.target.value }));
+            }}
+            className="min-h-8 w-full border-none bg-transparent p-0 text-body text-ink outline-none placeholder:text-muted"
+          />
+        </div>
 
-        <label className="text-caption font-semibold text-muted" htmlFor="route-form-desc">
-          {t('routes.editDescription')}
-        </label>
-        <textarea
-          id="route-form-desc"
-          value={draft.description}
-          onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))}
-          className="min-h-20 rounded-card border border-catalog-line bg-surface p-3 text-body text-ink"
-        />
+        <div className="flex flex-col rounded-card border border-catalog-line bg-white/90 px-4 py-2.5 text-catalog-dark shadow-catalog-card focus-within:ring-2 focus-within:ring-white">
+          <label className="text-caption font-bold uppercase tracking-wide text-catalog-dark" htmlFor="route-form-desc">
+            {t('routes.editDescription')}
+          </label>
+          <textarea
+            id="route-form-desc"
+            value={draft.description}
+            onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))}
+            className="min-h-16 w-full border-none bg-transparent p-0 text-body text-ink outline-none placeholder:text-muted"
+          />
+        </div>
       </div>
 
       <section aria-label={t('routes.stopsList')}>
-        <SectionLabel>{t('routes.create.pointsLabel')}</SectionLabel>
+        <p className="mt-2 text-caption font-bold uppercase tracking-wider text-catalog-soft">{t('routes.create.pointsLabel')}</p>
         {draft.stops.length > 0 && (
           <ol className="mt-2 flex flex-col gap-2">
             {draft.stops.map((stop, index) => {
@@ -337,7 +340,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                 <li
                   key={stopKey(stop)}
                   ref={(element) => { itemRefs.current[index] = element; }}
-                  className="flex items-center gap-2 rounded-card border border-line bg-surface px-2.5 py-2.5 shadow-catalog-card"
+                  className="flex items-center gap-2 rounded-card border border-catalog-line bg-white/90 px-2.5 py-2.5 text-catalog-dark shadow-catalog-card"
                 >
                   <button
                     type="button"
@@ -347,7 +350,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                     onPointerMove={handleDragMove}
                     onPointerUp={handleDragEnd}
                     onPointerCancel={handleDragEnd}
-                    className="grid min-h-11 min-w-8 cursor-grab place-items-center text-muted active:cursor-grabbing"
+                    className="grid min-h-11 min-w-8 cursor-grab place-items-center text-catalog-dark active:cursor-grabbing"
                   >
                     <GripVertical size={16} aria-hidden="true" />
                   </button>
@@ -355,21 +358,21 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                   {isStart ? (
                     <span
                       data-stop-role="start"
-                      className="shrink-0 rounded-full bg-catalog-teal px-2.5 py-0.5 text-caption font-bold text-on-accent"
+                      className="shrink-0 rounded-full bg-catalog-teal px-2.5 py-0.5 text-caption font-bold text-catalog-night"
                     >
                       {t('routes.create.start')}
                     </span>
                   ) : isEnd ? (
                     <span
                       data-stop-role="end"
-                      className="shrink-0 rounded-full bg-selection px-2.5 py-0.5 text-caption font-bold text-on-accent"
+                      className="shrink-0 rounded-full bg-catalog-night px-2.5 py-0.5 text-caption font-bold text-white"
                     >
                       {t('routes.create.end')}
                     </span>
                   ) : (
                     <span
                       data-stop-role="intermediate"
-                      className="grid size-6 shrink-0 place-items-center rounded-full bg-catalog-teal text-caption font-bold text-on-accent"
+                      className="grid size-6 shrink-0 place-items-center rounded-full bg-catalog-teal text-caption font-bold text-catalog-night"
                     >
                       {index}
                     </span>
@@ -380,8 +383,8 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                     onClick={() => openPicker({ kind: 'replace', index })}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <span className="block truncate text-small font-bold text-ink">{stop.name}</span>
-                    <span className="block text-caption text-muted">{stopKindLabel(stop.kind, t)}</span>
+                    <span className="block truncate text-small font-bold text-catalog-night">{stop.name}</span>
+                    <span className="block text-caption text-catalog-dark">{stopKindLabel(stop.kind, t)}</span>
                   </button>
 
                   <button
@@ -389,7 +392,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                     disabled={index === 0}
                     onClick={() => setDraft((current) => ({ ...current, stops: moveItem(current.stops, index, index - 1) }))}
                     aria-label={t('routes.create.moveUp', { name: stop.name })}
-                    className="min-h-11 px-1 text-muted disabled:opacity-30"
+                    className="min-h-11 px-1 text-catalog-dark disabled:opacity-30"
                   >
                     <ArrowUp size={15} aria-hidden="true" />
                   </button>
@@ -398,7 +401,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                     disabled={index === draft.stops.length - 1}
                     onClick={() => setDraft((current) => ({ ...current, stops: moveItem(current.stops, index, index + 1) }))}
                     aria-label={t('routes.create.moveDown', { name: stop.name })}
-                    className="min-h-11 px-1 text-muted disabled:opacity-30"
+                    className="min-h-11 px-1 text-catalog-dark disabled:opacity-30"
                   >
                     <ArrowDown size={15} aria-hidden="true" />
                   </button>
@@ -406,7 +409,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                     type="button"
                     onClick={() => setDraft((current) => removeStop(current, index))}
                     aria-label={`${t('routes.removeStop')} ${stop.name}`}
-                    className="grid min-h-11 min-w-9 place-items-center text-danger"
+                    className="grid min-h-11 min-w-9 place-items-center text-danger-strong"
                   >
                     <Trash2 size={16} aria-hidden="true" />
                   </button>
@@ -419,7 +422,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
         <button
           type="button"
           onClick={() => openPicker({ kind: 'add' })}
-          className="mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-card border-2 border-dashed border-catalog-line bg-catalog-soft/60 px-4 text-small font-semibold text-catalog-dark transition-colors hover:bg-catalog-soft"
+          className="mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 text-small font-bold text-white transition hover:bg-white/20 active:scale-[0.98]"
         >
           <Plus size={18} aria-hidden="true" />
           {t('routes.addStop')}
@@ -430,22 +433,22 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
         <section
           data-testid="route-picker-sheet"
           aria-label={t('routes.create.pickTitle')}
-          className="fixed inset-x-0 bottom-0 z-[1200] mx-auto flex max-h-[55vh] max-w-md flex-col gap-3 rounded-t-panel border-t border-catalog-line bg-surface p-4 shadow-float"
+          className="fixed inset-x-0 bottom-0 z-[1200] mx-auto flex max-h-[55vh] max-w-md flex-col gap-3 rounded-t-panel border-t border-catalog-line route-card-bg p-4 text-white shadow-float"
         >
-          <div className="mx-auto h-1.5 w-10 rounded-full bg-line-strong" aria-hidden="true" />
+          <div className="mx-auto h-1.5 w-10 rounded-full bg-white/40" aria-hidden="true" />
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-heading font-semibold text-ink">{t('routes.create.pickTitle')}</h2>
+            <h2 className="font-display text-heading font-semibold text-white">{t('routes.create.pickTitle')}</h2>
             <button
               type="button"
               onClick={() => setPicker(null)}
               aria-label={t('routes.create.closePicker')}
-              className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink"
+              className="grid size-11 place-items-center rounded-full border border-white/25 bg-white/10 text-white transition hover:bg-white/20"
             >
               <X size={18} aria-hidden="true" />
             </button>
           </div>
           {visibleMatches.length === 0 ? (
-            <p className="text-caption text-muted">{t('routes.stopHint')}</p>
+            <p className="text-caption text-catalog-soft">{t('routes.stopHint')}</p>
           ) : (
             <ul className="flex flex-1 flex-col gap-1.5 overflow-y-auto pb-2">
               {visibleMatches.map((candidate) => (
@@ -453,10 +456,10 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                   <button
                     type="button"
                     onClick={() => handlePick(candidate)}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-line bg-surface px-3 py-2 text-left text-small text-ink hover:bg-catalog-soft"
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-full border border-catalog-line bg-white/90 px-4 py-2 text-left text-small text-catalog-night transition hover:bg-white"
                   >
-                    <span className="min-w-0 flex-1 truncate font-semibold">{candidate.name}</span>
-                    <span className="shrink-0 text-caption text-muted">
+                    <span className="min-w-0 flex-1 truncate font-semibold text-catalog-night">{candidate.name}</span>
+                    <span className="shrink-0 text-caption text-catalog-dark">
                       {stopKindLabel(candidate.kind, t)} · {formatDistance(metersBetween(anchor, candidate), lang)}
                     </span>
                   </button>
@@ -467,7 +470,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
                   <button
                     type="button"
                     onClick={() => setVisibleLimit((limit) => limit + INITIAL_CANDIDATES_PAGE)}
-                    className="min-h-11 w-full rounded-control bg-catalog-soft px-3 text-small font-semibold text-catalog-dark"
+                    className="min-h-11 w-full rounded-full border border-white/25 bg-white/10 px-4 text-small font-bold text-white transition hover:bg-white/20"
                   >
                     {t('routes.showMore')}
                   </button>
@@ -480,12 +483,12 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
 
       <div className="flex flex-col gap-2">
         {reason !== null && (
-          <p id="route-form-status" role="status" className="text-caption text-muted">
+          <p id="route-form-status" role="status" className="text-caption font-semibold text-catalog-soft">
             {blockMessage}
           </p>
         )}
         {submitError && (
-          <p role="alert" className="text-small font-semibold text-danger">
+          <p role="alert" className="rounded-panel bg-white px-4 py-2.5 text-small font-bold text-danger-strong shadow-float">
             {submitError}
           </p>
         )}
@@ -494,7 +497,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
           disabled={reason !== null || saving}
           aria-describedby={reason !== null ? 'route-form-status' : undefined}
           onClick={handleSave}
-          className="min-h-12 w-full rounded-full bg-catalog-teal px-5 text-small font-bold text-on-accent shadow-raised transition active:scale-[0.98] disabled:pointer-events-none disabled:bg-line disabled:text-muted-2 disabled:shadow-none"
+          className="min-h-12 w-full rounded-full bg-white px-5 text-small font-bold text-catalog-dark shadow-catalog-card transition hover:bg-white/95 active:scale-[0.98] disabled:pointer-events-none disabled:border disabled:border-white/25 disabled:bg-white/10 disabled:text-catalog-soft disabled:shadow-none"
         >
           {saving ? t('routes.create.saving') : mode === 'create' ? t('routes.create.save') : t('routes.save')}
         </button>
@@ -505,7 +508,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
               <button
                 type="button"
                 onClick={onCancel}
-                className="min-h-11 rounded-full bg-surface px-4 text-small font-semibold text-catalog-dark shadow-raised"
+                className="min-h-11 rounded-full border border-white/25 bg-white/10 px-4 text-small font-bold text-white transition hover:bg-white/20"
               >
                 {t('routes.cancel')}
               </button>
@@ -513,7 +516,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-small font-semibold text-danger shadow-raised"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/90 px-4 text-small font-bold text-danger-strong shadow-catalog-card transition hover:bg-white"
             >
               <Trash2 size={15} aria-hidden="true" />
               {t('routes.delete')}
@@ -531,25 +534,25 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
             setConfirmDelete(false);
           }}
           onClose={() => setConfirmDelete(false)}
-          className="w-full max-w-sm rounded-card bg-surface p-5 shadow-float backdrop:bg-ink/40"
+          className="w-full max-w-sm rounded-panel border border-catalog-line bg-white p-5 text-catalog-night shadow-float backdrop:bg-catalog-night/60"
         >
-          <h2 id="delete-route-title" className="font-display text-heading font-semibold text-ink">
+          <h2 id="delete-route-title" className="font-display text-heading font-semibold text-catalog-night">
             {t('routes.confirmDelete')}
           </h2>
-          <p className="mt-2 text-small text-muted">{initialRoute.name}</p>
+          <p className="mt-2 text-small text-catalog-dark">{initialRoute.name}</p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"
               disabled={saving}
               onClick={handleDelete}
-              className="min-h-11 rounded-full bg-danger px-4 text-small font-bold text-on-accent disabled:opacity-60"
+              className="min-h-11 rounded-full bg-danger-strong px-4 text-small font-bold text-white disabled:opacity-60"
             >
               {t('routes.confirm')}
             </button>
             <button
               type="button"
               onClick={() => setConfirmDelete(false)}
-              className="min-h-11 rounded-full bg-surface-2 px-4 text-small font-semibold text-ink"
+              className="min-h-11 rounded-full border border-catalog-line bg-catalog-soft px-4 text-small font-bold text-catalog-dark"
             >
               {t('routes.cancel')}
             </button>

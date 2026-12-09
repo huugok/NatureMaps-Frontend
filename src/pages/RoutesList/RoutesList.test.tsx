@@ -193,4 +193,33 @@ describe('RoutesList', () => {
     expect(screen.getByText('Larga cultural')).toBeInTheDocument()
     expect(screen.queryByText('Corta botánica')).toBeNull()
   })
+
+  it('usa la paleta turquesa y blanca de acceso en fondo, tarjetas, chips y CTA sin verde dehesa ni lila', async () => {
+    const user = userEvent.setup()
+    mockFetchRouteList.mockResolvedValue([
+      route({ id: 1, name: 'Paseo turquesa', theme: 'botanica', lengthCategory: 'corta' }),
+    ])
+
+    const { container } = renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+    await screen.findByText('Paseo turquesa')
+
+    const pageRoot = container.firstElementChild as HTMLElement
+    expect(pageRoot).toHaveClass('route-page-bg', 'text-white')
+
+    const cta = screen.getByRole('link', { name: 'Nueva ruta' })
+    expect(cta).toHaveClass('bg-white', 'text-catalog-dark')
+
+    const routeCard = screen.getByRole('button', { name: 'Paseo turquesa' })
+    expect(routeCard).toHaveClass('route-card-bg', 'border-catalog-line')
+
+    const allChip = screen.getByRole('button', { name: 'Todo' })
+    const shortChip = screen.getByRole('button', { name: 'Cortitas' })
+    expect(allChip).toHaveClass('bg-white', 'text-catalog-dark')
+    expect(shortChip).toHaveClass('bg-white/10', 'text-white')
+
+    await user.click(shortChip)
+    expect(shortChip).toHaveClass('bg-white', 'text-catalog-dark')
+
+    expect(container.querySelector('.bg-accent, .text-accent, .bg-accent-soft, .bg-selection')).toBeNull()
+  })
 })

@@ -14,7 +14,7 @@ import { createPlantIcon } from './plantMarkers';
 // sin interacción —su ficha llegará más adelante— pero con su nombre en el
 // atributo `title` del marcador, que el navegador muestra al pasar por encima.
 
-export const ROUTE_LINE_COLOR = '#3b7ddd';
+export const ROUTE_LINE_COLOR = 'var(--color-catalog-dark)';
 
 /** Icono de una parada de POI: punto de la paleta, sin hoja ni etiqueta. */
 export function createPoiStopIcon(): L.DivIcon {
@@ -66,7 +66,7 @@ export function createNumberedStopIcon(stop: RouteStop, index: number): L.DivIco
   });
 }
 
-/** Icono del punto de partida: círculo de marca. */
+/** Icono del punto de partida: círculo turquesa. */
 export function createRouteStartIcon(): L.DivIcon {
   return L.divIcon({
     className: 'route-start-icon',
@@ -76,7 +76,7 @@ export function createRouteStartIcon(): L.DivIcon {
   });
 }
 
-/** Icono del punto de fin (rutas lineales): rombo diferenciado del inicio. */
+/** Icono del punto de fin (rutas lineales): rombo en turquesa profundo. */
 export function createRouteEndIcon(): L.DivIcon {
   return L.divIcon({
     className: 'route-end-icon',
