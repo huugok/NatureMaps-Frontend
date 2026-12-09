@@ -230,39 +230,68 @@ export function RoutesList() {
         </Link>
       }
     >
-      {state.status === 'loading' && (
-        <p role="status" className="text-small text-catalog-soft">
-          {t('routes.loading')}
-        </p>
-      )}
-      {state.status === 'error' && (
-        <div className="flex flex-col items-start gap-3">
-          <p role="alert" className="rounded-panel bg-white px-4 py-2.5 text-small font-bold text-danger-strong shadow-float">
-            {t('routes.error')}
-          </p>
-          <button
-            type="button"
-            className="rounded-full bg-white px-4 py-2 text-small font-bold text-catalog-dark shadow-catalog-card transition hover:bg-white/95"
-            onClick={() => {
-              setState({ status: 'loading' });
-              setAttempt((attempts) => attempts + 1);
-            }}
-          >
-            {t('routes.retry')}
-          </button>
-        </div>
-      )}
-      {state.status === 'ready' && state.routes.length === 0 && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center">
-          <span className="mb-2 grid size-16 place-items-center rounded-full bg-catalog-soft text-catalog-dark">
-            <RouteIcon size={30} aria-hidden="true" />
-          </span>
-          <p className="font-display text-heading font-bold text-white">{t('routes.empty')}</p>
-          <p className="max-w-[280px] text-small text-catalog-soft">{t('routes.emptyDesc')}</p>
-        </div>
-      )}
-      {state.status === 'ready' && state.routes.length > 0 && (
-        <div ref={listRef} className="flex flex-col gap-5 pb-24">
+      <div data-testid="routes-main" className="flex min-h-[60vh] flex-1 flex-col gap-5">
+        {state.status === 'loading' && (
+          <>
+            <p role="status" className="text-small text-catalog-soft">
+              {t('routes.loading')}
+            </p>
+            <div data-testid="routes-loading-skeleton" aria-hidden="true" className="flex flex-col gap-5">
+              <div className="flex gap-2 overflow-hidden pb-1">
+                {Array.from({ length: 4 }, (_, index) => (
+                  <span
+                    key={index}
+                    className="h-9 w-20 shrink-0 animate-pulse rounded-full border border-white/25 bg-white/10"
+                  />
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {Array.from({ length: 4 }, (_, index) => (
+                  <div
+                    key={index}
+                    className="h-16 animate-pulse rounded-card border border-catalog-line bg-white/10"
+                  />
+                ))}
+              </div>
+              <div className="flex flex-col gap-3">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <div
+                    key={index}
+                    className="h-32 animate-pulse rounded-card border border-catalog-line bg-white/10"
+                  />
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+        {state.status === 'error' && (
+          <div className="flex flex-col items-start gap-3">
+            <p role="alert" className="rounded-panel bg-white px-4 py-2.5 text-small font-bold text-danger-strong shadow-float">
+              {t('routes.error')}
+            </p>
+            <button
+              type="button"
+              className="rounded-full bg-white px-4 py-2 text-small font-bold text-catalog-dark shadow-catalog-card transition hover:bg-white/95"
+              onClick={() => {
+                setState({ status: 'loading' });
+                setAttempt((attempts) => attempts + 1);
+              }}
+            >
+              {t('routes.retry')}
+            </button>
+          </div>
+        )}
+        {state.status === 'ready' && state.routes.length === 0 && (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center">
+            <span className="mb-2 grid size-16 place-items-center rounded-full bg-catalog-soft text-catalog-dark">
+              <RouteIcon size={30} aria-hidden="true" />
+            </span>
+            <p className="font-display text-heading font-bold text-white">{t('routes.empty')}</p>
+            <p className="max-w-[280px] text-small text-catalog-soft">{t('routes.emptyDesc')}</p>
+          </div>
+        )}
+        {state.status === 'ready' && state.routes.length > 0 && (
+          <div ref={listRef} className="flex flex-col gap-5">
           <div className="flex gap-2 overflow-x-auto pb-1">
             {filterChips.map((chip) => (
               <FilterPill
@@ -397,9 +426,13 @@ export function RoutesList() {
               </div>
             )}
           </section>
-        </div>
-      )}
-      <div className="text-ink">
+          </div>
+        )}
+      </div>
+      <div
+        data-testid="routes-downloads-section"
+        className="mt-2 pt-2 pb-[calc(7rem+env(safe-area-inset-bottom))] text-ink"
+      >
         <DownloadedRoutes />
         <DownloadedZones />
       </div>

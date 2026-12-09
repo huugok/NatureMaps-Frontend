@@ -222,4 +222,38 @@ describe('RoutesList', () => {
 
     expect(container.querySelector('.bg-accent, .text-accent, .bg-accent-soft, .bg-selection')).toBeNull()
   })
+
+  it('reserva altura con placeholders al cargar y mantiene descargas al final sin solape con la barra inferior', async () => {
+    let resolveRoutes!: (value: RouteSummary[]) => void
+    mockFetchRouteList.mockReturnValueOnce(new Promise<RouteSummary[]>((resolve) => {
+      resolveRoutes = resolve
+    }))
+
+    renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+
+    const main = screen.getByTestId('routes-main')
+    const skeleton = screen.getByTestId('routes-loading-skeleton')
+    const downloads = screen.getByTestId('routes-downloads-section')
+    expect(main).toHaveClass('min-h-[60vh]')
+    expect(skeleton.children.length).toBe(3)
+    expect(Boolean(main.compareDocumentPosition(downloads) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(downloads).toHaveClass('pb-[calc(7rem+env(safe-area-inset-bottom))]')
+
+    resolveRoutes([route({ id: 1, name: 'Ruta estable' })])
+    expect(await screen.findByText('Ruta estable')).toBeInTheDocument()
+    expect(screen.queryByTestId('routes-loading-skeleton')).toBeNull()
+    expect(Boolean(main.compareDocumentPosition(downloads) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(downloads).toHaveClass('pb-[calc(7rem+env(safe-area-inset-bottom))]')
+  })
+
+  it('en estado de error mantiene el bloque de descargas debajo del contenedor principal con espacio inferior', async () => {
+    mockFetchRouteList.mockRejectedValueOnce(new Error('GET /routes → 500'))
+    renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    const main = screen.getByTestId('routes-main')
+    const downloads = screen.getByTestId('routes-downloads-section')
+    expect(Boolean(main.compareDocumentPosition(downloads) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    expect(downloads).toHaveClass('pb-[calc(7rem+env(safe-area-inset-bottom))]')
+  })
 })
