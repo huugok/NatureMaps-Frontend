@@ -1,17 +1,27 @@
+import { useEffect } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
-import { homePath } from './destination'
+import { DEFAULT_PERSONAL_MODE, homePath, PERSONAL_MODES } from './destination'
 
 /**
  * Protege la app: sin sesión se vuelve al inicio; un alumno solo ve su pantalla de
- * acceso (su modo educativo llega después); el modo educativo es solo de profesores.
+ * acceso (su modo educativo llega después); si falta modo o es inválido se asigna el
+ * modo personal guardado (o el por defecto) sin redirigir a /modo.
  */
 export function RequireAccount() {
   const { user } = useAuth()
-  const { mode } = useApp()
+  const { mode, setMode } = useApp()
+  const invalidMode = Boolean(user && user.role !== 'alumno' && (!mode || (mode === 'educativo' && user.role !== 'profesor')))
+
+  useEffect(() => {
+    if (!invalidMode || !user || user.kind !== 'user') return
+    const fallback = user.mode && PERSONAL_MODES.includes(user.mode) ? user.mode : DEFAULT_PERSONAL_MODE
+    setMode(fallback)
+  }, [invalidMode, setMode, user])
+
   if (!user || user.role === 'alumno') return <Navigate to={homePath(user, mode)} replace />
-  if (mode === 'educativo' && user.role !== 'profesor') return <Navigate to="/modo" replace />
+  if (invalidMode) return null
   return <Outlet />
 }
 

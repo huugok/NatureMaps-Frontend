@@ -57,10 +57,12 @@ export interface RouteSummary {
   start: RoutePoint;
   description: string;
   stopsCount: number;
-  /** Sin login: 0=Administración, 1=Predeterminado, 2=Usuario. */
-  userId: number;
+  /** 1 = usuario sistema «Predeterminado» (catálogo); id de cuenta en rutas propias. */
+  userId: number | null;
   /** Origen de la ruta: catálogo, administración o usuario (editable). */
   origin: 'Predeterminado' | 'Administración' | 'Usuario';
+  /** Miniatura resuelta por el backend para el catálogo; null si no hay foto. */
+  imageUrl?: string | null;
 }
 
 /** Ficha completa: añade paradas en orden y la geometría del recorrido. */
@@ -69,20 +71,40 @@ export interface RouteDetail extends RouteSummary {
   path: RoutePoint[];
 }
 
-/** Datos editables de una ruta propia (la forma no se toca). */
+/** Datos editables de una ruta propia. */
 export interface RouteEdit {
   name: string;
   theme: RouteTheme;
+  shape?: RouteShape;
   description: string;
   stops: RouteStop[];
 }
 
+let cachedRouteList: RouteSummary[] | null = null;
+
+export function getCachedRouteList(): RouteSummary[] | null {
+  return cachedRouteList;
+}
+
+export function invalidateRouteListCache(): void {
+  cachedRouteList = null;
+}
+
+export async function createRoute(route: RouteEdit): Promise<RouteDetail> {
+  const created = await apiSend<RouteDetail>('POST', '/routes', route) as RouteDetail;
+  invalidateRouteListCache();
+  return created;
+}
+
 export async function saveRoute(id: number, changes: RouteEdit): Promise<RouteDetail> {
-  return apiSend<RouteDetail>('PUT', `/routes/${id}`, changes) as Promise<RouteDetail>
+  const updated = await apiSend<RouteDetail>('PUT', `/routes/${id}`, changes) as RouteDetail;
+  invalidateRouteListCache();
+  return updated;
 }
 
 export async function removeRoute(id: number): Promise<void> {
   await apiSend<null>('DELETE', `/routes/${id}`);
+  invalidateRouteListCache();
 }
 
 /** Una ficha sin descarga completa no está disponible cuando falla la red. */
@@ -95,14 +117,29 @@ export class RouteUnavailableOfflineError extends Error {
 
 /** Solo metadatos: recordar una tarjeta no descarga su recorrido ni sus fichas. */
 function summaryOf(route: RouteSummary): RouteSummary {
-  const { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount, userId, origin } = route;
-  return { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount, userId, origin };
+  const { id, name, theme, shape, lengthCategory, distanceMeters, durationSeconds, start, description, stopsCount, userId, origin, imageUrl } = route;
+  return {
+    id,
+    name,
+    theme,
+    shape,
+    lengthCategory,
+    distanceMeters,
+    durationSeconds,
+    start,
+    description,
+    stopsCount,
+    userId,
+    origin,
+    ...(imageUrl !== undefined ? { imageUrl } : {}),
+  };
 }
 
 /** Listado del catálogo, ordenado por distancia (corta → larga). */
 export async function fetchRouteList(signal?: AbortSignal): Promise<RouteSummary[]> {
   try {
     const data = await apiGet<{ total: number; routes: RouteSummary[] }>('/routes', signal);
+    cachedRouteList = data.routes;
     await routeStore().saveCatalog(data.routes.map(summaryOf)).catch(() => undefined);
     return data.routes;
   } catch (error) {
@@ -112,7 +149,9 @@ export async function fetchRouteList(signal?: AbortSignal): Promise<RouteSummary
     const routes = new Map(catalog.map((route) => [route.id, route]));
     for (const record of records) routes.set(record.routeId, summaryOf(record.packet.route));
     if (routes.size === 0) throw error;
-    return [...routes.values()].sort((a, b) => a.distanceMeters - b.distanceMeters);
+    const sorted = [...routes.values()].sort((a, b) => a.distanceMeters - b.distanceMeters);
+    cachedRouteList = sorted;
+    return sorted;
   }
 }
 

@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 .env
 *.pmtiles
+artifacts/
+playwright-report/
+test-results/
