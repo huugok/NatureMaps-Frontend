@@ -15,28 +15,12 @@ vi.mock('../../services/routes', async (importOriginal) => {
   return {
     ...actual,
     fetchRouteList: vi.fn(),
-    fetchRouteDetail: vi.fn(),
   }
 })
 
-vi.mock('../../services/ficha', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../services/ficha')>()
-  return {
-    ...actual,
-    getAllSpeciesList: vi.fn(),
-    getFloweringSpecies: vi.fn(),
-    getSpeciesDetail: vi.fn(),
-  }
-})
-
-import { getAllSpeciesList, getFloweringSpecies, getSpeciesDetail } from '../../services/ficha'
-import { fetchRouteDetail, fetchRouteList } from '../../services/routes'
+import { fetchRouteList, invalidateRouteListCache } from '../../services/routes'
 
 const mockFetchRouteList = vi.mocked(fetchRouteList)
-const mockFetchRouteDetail = vi.mocked(fetchRouteDetail)
-const mockGetAllSpeciesList = vi.mocked(getAllSpeciesList)
-const mockGetFloweringSpecies = vi.mocked(getFloweringSpecies)
-const mockGetSpeciesDetail = vi.mocked(getSpeciesDetail)
 
 function route(overrides: Partial<RouteSummary> = {}): RouteSummary {
   return {
@@ -58,10 +42,7 @@ function route(overrides: Partial<RouteSummary> = {}): RouteSummary {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockGetAllSpeciesList.mockResolvedValue([])
-  mockGetFloweringSpecies.mockResolvedValue([])
-  mockFetchRouteDetail.mockRejectedValue(new Error('not found'))
-  mockGetSpeciesDetail.mockRejectedValue(new Error('not found'))
+  invalidateRouteListCache()
 })
 
 afterEach(() => setOfflineRouteStore())
@@ -284,42 +265,17 @@ describe('RoutesList', () => {
   })
 
   it('pinta imagen de borde izquierdo a altura completa en colecciones y rutas (con difuminado derecho) y cae al icono si falla la carga', async () => {
-    const baseRoute = route({ id: 1, name: 'Paseo con foto' })
-    mockGetAllSpeciesList.mockResolvedValueOnce([
-      {
-        id: 1,
-        scientificName: 'Phoenix canariensis',
-        names: [],
-        content: null,
-        profile: null,
-        enrichment: null,
-        image: { url: 'https://example.test/palmera.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
-      },
-    ])
+    const baseRoute = route({ id: 1, name: 'Paseo con foto', imageUrl: 'https://example.test/palmera.jpg' })
     mockFetchRouteList.mockResolvedValue([baseRoute])
-    mockFetchRouteDetail.mockResolvedValueOnce({
-      ...baseRoute,
-      stops: [{ kind: 'planta', id: 101, name: 'Palmera', latitude: 39.47, longitude: -0.37, speciesId: 1 }],
-      path: [],
-    })
-    mockGetSpeciesDetail.mockResolvedValueOnce({
-      id: 1,
-      scientificName: 'Phoenix canariensis',
-      names: [],
-      content: null,
-      profile: null,
-      enrichment: null,
-      image: { url: 'https://example.test/palmera.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
-      locations: { total: 0, returned: 0, nextAfterId: null, items: [] },
-    })
 
     const { container } = renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
     const routeCard = await screen.findByRole('button', { name: 'Paseo con foto' })
     const routeMedia = routeCard.querySelector('[data-card-media="route"]') as HTMLElement
     expect(routeMedia).toHaveClass('self-stretch', 'rounded-l-card', 'route-card-media', 'bg-catalog-soft', 'text-catalog-dark')
 
-    await waitFor(() => expect(routeMedia.querySelector('img')).not.toBeNull())
     const routeImg = routeMedia.querySelector('img') as HTMLImageElement
+    expect(routeImg).not.toBeNull()
+    expect(routeImg).toHaveAttribute('src', 'https://example.test/palmera.jpg')
     expect(routeImg).toHaveClass('h-full', 'w-full', 'object-cover')
 
     const carousel = screen.getByTestId('routes-collections-carousel')
@@ -334,139 +290,57 @@ describe('RoutesList', () => {
     expect(routeMedia.querySelector('svg')).not.toBeNull()
   })
 
-  it('prioriza la foto de la primera parada planta en el orden guardado de la ruta', async () => {
-    const mixta = route({ id: 12, name: 'Historia y flora', theme: 'mixta' })
-    mockGetAllSpeciesList.mockResolvedValueOnce([
-      {
-        id: 7,
-        scientificName: 'Citrus aurantium',
-        names: [],
-        content: null,
-        profile: null,
-        enrichment: null,
-        image: { url: 'https://example.test/pool-naranjo.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
-      },
-    ])
-    mockFetchRouteList.mockResolvedValue([mixta])
-    mockFetchRouteDetail.mockResolvedValueOnce({
-      ...mixta,
-      stops: [
-        { kind: 'poi', id: 1, name: 'Museo', latitude: 39.47, longitude: -0.37, speciesId: null },
-        { kind: 'planta', id: 2, name: 'Almez', latitude: 39.471, longitude: -0.371, speciesId: 14 },
-        { kind: 'planta', id: 3, name: 'Olivo', latitude: 39.472, longitude: -0.372, speciesId: 99 },
-      ],
-      path: [],
+  it('usa imageUrl directa de cada ruta (incluidas culturales/sponsor) y cae al icono placeholder si es null', async () => {
+    const culturalRoute = route({
+      id: 2,
+      name: 'Solo POIs cultural',
+      theme: 'cultural',
+      imageUrl: 'https://example.test/poi.jpg',
     })
-    mockGetSpeciesDetail.mockImplementation(async (speciesId) => ({
-      id: speciesId,
-      scientificName: speciesId === 14 ? 'Celtis australis' : 'Olea europaea',
-      names: [],
-      content: null,
-      profile: null,
-      enrichment: null,
-      image: {
-        url: speciesId === 14 ? 'https://example.test/almez-14.jpg' : 'https://example.test/olivo-99.jpg',
-        sourceUrl: '',
-        author: '',
-        license: '',
-        licenseUrl: '',
-        attribution: '',
-      },
-      locations: { total: 0, returned: 0, nextAfterId: null, items: [] },
-    }))
+    const sponsorPoiRoute = route({
+      id: 3,
+      name: 'Sponsor sin foto',
+      theme: 'sponsor',
+      imageUrl: null,
+    })
+    mockFetchRouteList.mockResolvedValue([culturalRoute, sponsorPoiRoute])
 
     renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
-    const card = await screen.findByRole('button', { name: 'Historia y flora' })
-    await waitFor(() => {
-      expect(card.querySelector('img')).toHaveAttribute('src', 'https://example.test/almez-14.jpg')
-    })
+    const culturalCard = await screen.findByRole('button', { name: 'Solo POIs cultural' })
+    const sponsorCard = screen.getByRole('button', { name: 'Sponsor sin foto' })
+    expect(culturalCard.querySelector('img')).toHaveAttribute('src', 'https://example.test/poi.jpg')
 
-    expect(mockFetchRouteDetail).toHaveBeenCalledTimes(1)
-    expect(mockFetchRouteDetail).toHaveBeenCalledWith(12, expect.any(AbortSignal))
-    expect(mockGetSpeciesDetail).toHaveBeenCalledTimes(1)
-    expect(mockGetSpeciesDetail).toHaveBeenCalledWith(14, 'es')
-    expect(mockGetSpeciesDetail).not.toHaveBeenCalledWith(99, expect.anything())
+    const mediaBox = sponsorCard.querySelector('[data-card-media="route"]') as HTMLElement
+    expect(mediaBox).toHaveClass('bg-catalog-soft', 'text-catalog-dark')
+    expect(mediaBox.querySelector('img')).toBeNull()
+    expect(mediaBox.querySelector('svg')).not.toBeNull()
   })
 
-  it('usa imagen aleatoria estable de la BD en rutas solo POI incluso en mes sin floración y cae al icono placeholder si no hay foto disponible', async () => {
-    const monthSpy = vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(11)
-    try {
-      const culturalRoute = route({ id: 2, name: 'Solo POIs cultural', theme: 'cultural' })
-      const sponsorPoiRoute = route({ id: 3, name: 'Sponsor solo POIs', theme: 'sponsor' })
-      mockGetFloweringSpecies.mockResolvedValue([])
-      mockGetAllSpeciesList.mockResolvedValue([
-        {
-          id: 10,
-          scientificName: 'Especie A',
-          names: [],
-          content: null,
-          profile: null,
-          enrichment: null,
-          image: { url: 'https://example.test/pool-a.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
-        },
-        {
-          id: 101,
-          scientificName: 'Especie A duplicada',
-          names: [],
-          content: null,
-          profile: null,
-          enrichment: null,
-          image: { url: 'https://example.test/pool-a.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
-        },
-        {
-          id: 11,
-          scientificName: 'Especie B',
-          names: [],
-          content: null,
-          profile: null,
-          enrichment: null,
-          image: { url: 'https://example.test/pool-b.jpg', sourceUrl: '', author: '', license: '', licenseUrl: '', attribution: '' },
-        },
-      ])
-      mockFetchRouteList.mockResolvedValue([culturalRoute, sponsorPoiRoute])
-      mockFetchRouteDetail.mockResolvedValue({
-        ...sponsorPoiRoute,
-        stops: [{ kind: 'poi', id: 5, name: 'Patio', latitude: 39.47, longitude: -0.37, speciesId: null }],
-        path: [],
-      })
+  it('al salir y volver a entrar en /rutas muestra las tarjetas e imágenes al instante desde la caché', async () => {
+    const actualRoutes = await vi.importActual<typeof import('../../services/routes')>('../../services/routes')
+    mockFetchRouteList.mockImplementationOnce(async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+        total: 1,
+        routes: [route({ id: 5, name: 'Ruta cacheada', imageUrl: 'https://example.test/cached.jpg' })],
+      }))))
+      try {
+        return await actualRoutes.fetchRouteList()
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
 
-      const firstRender = renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
-      const culturalCard1 = await screen.findByRole('button', { name: 'Solo POIs cultural' })
-      const sponsorCard1 = screen.getByRole('button', { name: 'Sponsor solo POIs' })
-      const carousel1 = screen.getByTestId('routes-collections-carousel')
-      await waitFor(() => {
-        expect(culturalCard1.querySelector('img')).not.toBeNull()
-        expect(sponsorCard1.querySelector('img')).not.toBeNull()
-        expect(carousel1.querySelector('img')).not.toBeNull()
-      })
-      const culturalSrc1 = culturalCard1.querySelector('img')!.getAttribute('src')
-      const sponsorSrc1 = sponsorCard1.querySelector('img')!.getAttribute('src')
-      expect(mockGetFloweringSpecies).not.toHaveBeenCalled()
-      expect(mockGetAllSpeciesList).toHaveBeenCalledWith('es')
-      expect(mockFetchRouteDetail).not.toHaveBeenCalledWith(2, expect.anything())
-      expect(mockGetSpeciesDetail).not.toHaveBeenCalled()
-      firstRender.unmount()
+    const firstRender = renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+    const firstCard = await screen.findByRole('button', { name: 'Ruta cacheada' })
+    expect(firstCard.querySelector('img')).toHaveAttribute('src', 'https://example.test/cached.jpg')
+    firstRender.unmount()
 
-      const secondRender = renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
-      const culturalCard2 = await screen.findByRole('button', { name: 'Solo POIs cultural' })
-      const sponsorCard2 = screen.getByRole('button', { name: 'Sponsor solo POIs' })
-      await waitFor(() => {
-        expect(culturalCard2.querySelector('img')).toHaveAttribute('src', culturalSrc1!)
-        expect(sponsorCard2.querySelector('img')).toHaveAttribute('src', sponsorSrc1!)
-      })
-      secondRender.unmount()
-
-      // Sin imágenes disponibles -> placeholder ThemeThumbIcon exacto
-      mockGetAllSpeciesList.mockResolvedValue([])
-      renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
-      const noPhotoCard = await screen.findByRole('button', { name: 'Solo POIs cultural' })
-      const mediaBox = noPhotoCard.querySelector('[data-card-media="route"]') as HTMLElement
-      expect(mediaBox).toHaveClass('bg-catalog-soft', 'text-catalog-dark')
-      expect(mediaBox.querySelector('img')).toBeNull()
-      expect(mediaBox.querySelector('svg')).not.toBeNull()
-    } finally {
-      monthSpy.mockRestore()
-    }
+    // Segunda entrada: aunque la revalidación siga pendiente, tarjetas y fotos salen al instante sin skeleton.
+    mockFetchRouteList.mockReturnValueOnce(new Promise<RouteSummary[]>(() => {}))
+    renderWithProviders(<RoutesList />, { route: '/rutas', user: TEST_TEACHER })
+    expect(screen.queryByTestId('routes-loading-skeleton')).toBeNull()
+    const instantCard = screen.getByRole('button', { name: 'Ruta cacheada' })
+    expect(instantCard.querySelector('img')).toHaveAttribute('src', 'https://example.test/cached.jpg')
   })
 
   it('muestra colecciones en carrusel horizontal con scroll snap y maneja textos largos sin layout shift ni roturas', async () => {

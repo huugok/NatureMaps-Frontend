@@ -10,12 +10,9 @@ import { Page } from '../../components/Page';
 import { useApp } from '../../context/useApp';
 import { useAuth } from '../../context/useAuth';
 import { formatDistance, formatDuration } from '../../i18n/format';
-import { getAllSpeciesList, getSpeciesDetail } from '../../services/ficha';
-import type { FichaListItem } from '../../services/ficha';
 import { routeStore } from '../../services/offlineRouteStorage';
-import { fetchRouteDetail, fetchRouteList } from '../../services/routes';
+import { fetchRouteList, getCachedRouteList, invalidateRouteListCache } from '../../services/routes';
 import type { RouteShape, RouteSummary, RouteTheme } from '../../services/routes';
-import type { Language } from '../../types/language';
 
 type ListState = { status: 'loading' } | { status: 'ready'; routes: RouteSummary[] } | { status: 'error' };
 type CatalogFilter = 'all' | 'corta' | 'media' | 'larga' | 'mine' | 'recommended';
@@ -24,17 +21,6 @@ const INITIAL_VISIBLE = 6;
 const THEMES: RouteTheme[] = ['botanica', 'cultural', 'mixta', 'sponsor'];
 
 let savedScrollTop = 0;
-const inFlightSpeciesPool = new Map<Language, Promise<FichaListItem[]>>();
-
-function loadSpeciesPool(lang: Language): Promise<FichaListItem[]> {
-  const existing = inFlightSpeciesPool.get(lang);
-  if (existing) return existing;
-  const request = getAllSpeciesList(lang).finally(() => {
-    inFlightSpeciesPool.delete(lang);
-  });
-  inFlightSpeciesPool.set(lang, request);
-  return request;
-}
 
 function pickPhoto(pool: readonly string[], seed: number, failed: ReadonlySet<string>): string | null {
   if (pool.length === 0) return null;
@@ -123,7 +109,6 @@ function RouteCard({
             src={photoUrl}
             alt=""
             aria-hidden="true"
-            loading="lazy"
             onError={() => onPhotoError(photoUrl)}
             className="h-full w-full object-cover"
           />
@@ -163,22 +148,20 @@ function RouteCard({
 }
 
 export function RoutesList() {
-  const { t, lang } = useApp();
+  const { t } = useApp();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [state, setState] = useState<ListState>({ status: 'loading' });
+  const [state, setState] = useState<ListState>(() => {
+    const cached = getCachedRouteList();
+    return cached ? { status: 'ready', routes: cached } : { status: 'loading' };
+  });
   const [attempt, setAttempt] = useState(0);
   const [downloaded, setDownloaded] = useState<Set<number>>(() => new Set());
   const [filter, setFilter] = useState<CatalogFilter>('all');
   const [themeFilter, setThemeFilter] = useState<RouteTheme | null>(null);
   const [showThemeFilter, setShowThemeFilter] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
-  const [photoPool, setPhotoPool] = useState<string[]>([]);
   const [failedPhotos, setFailedPhotos] = useState<Set<string>>(() => new Set());
-  const [routePhotos, setRoutePhotos] = useState<Record<number, string | null | 'fallback'>>({});
-  const resolvedRoutesRef = useRef<Set<number>>(new Set());
-  const speciesPhotosRef = useRef<Map<number, string | null>>(new Map());
-  const speciesRequestsRef = useRef<Map<number, Promise<string | null>>>(new Map());
 
   const handlePhotoError = (url: string) => {
     setFailedPhotos((prev) => {
@@ -188,34 +171,6 @@ export function RoutesList() {
       return next;
     });
   };
-
-  useEffect(() => {
-    if (state.status !== 'ready') return;
-    let cancelled = false;
-    void loadSpeciesPool(lang)
-      .then((species) => {
-        if (cancelled) return;
-        const urls: string[] = [];
-        const seen = new Set<string>();
-        for (const item of species) {
-          const url = item.image?.url;
-          if (url) {
-            speciesPhotosRef.current.set(item.id, url);
-            if (!seen.has(url)) {
-              seen.add(url);
-              urls.push(url);
-            }
-          }
-        }
-        setPhotoPool(urls);
-      })
-      .catch(() => {
-        if (!cancelled) setPhotoPool([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [lang, state.status]);
 
   useEffect(() => {
     let active = true;
@@ -251,7 +206,7 @@ export function RoutesList() {
         if (!cancelled) setState({ status: 'ready', routes });
       })
       .catch(() => {
-        if (!cancelled) setState({ status: 'error' });
+        if (!cancelled) setState((prev) => (prev.status === 'ready' ? prev : { status: 'error' }));
       });
     return () => {
       cancelled = true;
@@ -275,16 +230,36 @@ export function RoutesList() {
   }, [state, user]);
 
   const collections = useMemo(() => {
-    const items: Array<{ id: string; title: string; count: number; theme?: RouteTheme; targetFilter?: CatalogFilter }> = [];
+    const items: Array<{ id: string; title: string; count: number; theme?: RouteTheme; targetFilter?: CatalogFilter; photos: string[] }> = [];
+    const uniquePhotos = (routes: RouteSummary[]) => [
+      ...new Set(routes.map((route) => route.imageUrl).filter((url): url is string => typeof url === 'string' && url.length > 0)),
+    ];
+    const allPhotos = uniquePhotos(accessibleRoutes);
     if (recommended.length > 0) {
-      items.push({ id: 'recommended', title: t('routes.section.recommended'), count: recommended.length, targetFilter: 'recommended' });
+      const photos = uniquePhotos(recommended);
+      items.push({
+        id: 'recommended',
+        title: t('routes.section.recommended'),
+        count: recommended.length,
+        targetFilter: 'recommended',
+        photos: photos.length > 0 ? photos : allPhotos,
+      });
     }
     for (const theme of ['botanica', 'cultural', 'mixta'] as const) {
-      const count = accessibleRoutes.filter((route) => route.theme === theme).length;
-      if (count > 0) items.push({ id: theme, title: t(`routes.theme.${theme}`), count, theme });
+      const matching = accessibleRoutes.filter((route) => route.theme === theme);
+      if (matching.length > 0) {
+        const photos = uniquePhotos(matching);
+        items.push({
+          id: theme,
+          title: t(`routes.theme.${theme}`),
+          count: matching.length,
+          theme,
+          photos: photos.length > 0 ? photos : allPhotos,
+        });
+      }
     }
     return items;
-  }, [accessibleRoutes, recommended.length, t]);
+  }, [accessibleRoutes, recommended, t]);
 
   const filteredRoutes = useMemo(() => {
     return accessibleRoutes.filter((route) => {
@@ -300,83 +275,10 @@ export function RoutesList() {
   const catalogRoutes = isDefaultView ? recommended : filteredRoutes;
   const visibleCatalog = useMemo(() => catalogRoutes.slice(0, visibleCount), [catalogRoutes, visibleCount]);
 
-  const visiblePlantRouteKey = useMemo(() => {
-    const ids = new Set<number>();
-    for (const route of mine) {
-      if (route.theme !== 'cultural') ids.add(route.id);
-    }
-    for (const route of visibleCatalog) {
-      if (route.theme !== 'cultural') ids.add(route.id);
-    }
-    return [...ids].join(',');
-  }, [mine, visibleCatalog]);
-
-  useEffect(() => {
-    if (state.status !== 'ready' || !visiblePlantRouteKey) return;
-    const pendingIds = visiblePlantRouteKey
-      .split(',')
-      .map(Number)
-      .filter((id) => !resolvedRoutesRef.current.has(id));
-    if (pendingIds.length === 0) return;
-
-    let cancelled = false;
-    const controller = new AbortController();
-
-    const resolveSpeciesPhoto = (speciesId: number): Promise<string | null> => {
-      if (speciesPhotosRef.current.has(speciesId)) {
-        return Promise.resolve(speciesPhotosRef.current.get(speciesId) ?? null);
-      }
-      const inFlight = speciesRequestsRef.current.get(speciesId);
-      if (inFlight) return inFlight;
-
-      const request = getSpeciesDetail(speciesId, lang)
-        .then((detail) => {
-          const url = detail.image?.url ?? null;
-          speciesPhotosRef.current.set(speciesId, url);
-          return url;
-        })
-        .catch(() => null)
-        .finally(() => {
-          speciesRequestsRef.current.delete(speciesId);
-        });
-      speciesRequestsRef.current.set(speciesId, request);
-      return request;
-    };
-
-    void (async () => {
-      for (const id of pendingIds) {
-        if (cancelled) return;
-        let value: string | null | 'fallback' = null;
-        try {
-          const detail = await fetchRouteDetail(id, controller.signal);
-          if (cancelled) return;
-          const firstPlant = detail.stops.find((stop) => stop.kind === 'planta' && stop.speciesId !== null);
-          if (!firstPlant || firstPlant.speciesId === null) {
-            value = 'fallback';
-          } else {
-            value = await resolveSpeciesPhoto(firstPlant.speciesId);
-          }
-        } catch {
-          if (cancelled) return;
-          value = null;
-        }
-        if (cancelled) return;
-        resolvedRoutesRef.current.add(id);
-        setRoutePhotos((prev) => (prev[id] === value ? prev : { ...prev, [id]: value }));
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [lang, state.status, visiblePlantRouteKey]);
-
   const resolveRoutePhoto = (route: RouteSummary): string | null => {
-    if (route.theme === 'cultural') return pickPhoto(photoPool, route.id, failedPhotos);
-    const resolved = routePhotos[route.id];
-    if (resolved === 'fallback') return pickPhoto(photoPool, route.id, failedPhotos);
-    if (typeof resolved === 'string' && !failedPhotos.has(resolved)) return resolved;
+    if (typeof route.imageUrl === 'string' && route.imageUrl.length > 0 && !failedPhotos.has(route.imageUrl)) {
+      return route.imageUrl;
+    }
     return null;
   };
 
@@ -448,8 +350,7 @@ export function RoutesList() {
               type="button"
               className="route-pressable rounded-full bg-catalog-teal px-4 py-2 text-small font-bold text-on-accent shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
               onClick={() => {
-                resolvedRoutesRef.current.clear();
-                setRoutePhotos({});
+                invalidateRouteListCache();
                 setState({ status: 'loading' });
                 setAttempt((attempts) => attempts + 1);
               }}
@@ -492,7 +393,7 @@ export function RoutesList() {
                 {collections.map((item, idx) => {
                   const Icon = item.theme ? themeIcon(item.theme) : Compass;
                   const active = (item.theme && themeFilter === item.theme) || (item.targetFilter && filter === item.targetFilter);
-                  const collectionPhoto = pickPhoto(photoPool, idx * 3 + 1, failedPhotos);
+                  const collectionPhoto = pickPhoto(item.photos, idx, failedPhotos);
                   return (
                     <button
                       key={item.id}
@@ -523,7 +424,6 @@ export function RoutesList() {
                             src={collectionPhoto}
                             alt=""
                             aria-hidden="true"
-                            loading="lazy"
                             onError={() => handlePhotoError(collectionPhoto)}
                             className="h-full w-full object-cover"
                           />
