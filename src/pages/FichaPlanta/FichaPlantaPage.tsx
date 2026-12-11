@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import { NatureMapsMark } from '../../components/ui/NatureMapsMark';
 import { useApp } from '../../context/useApp';
+import { useSavedItems } from '../../hooks/useSavedItems';
 import { useLocationPermission } from '../../components/Location';
+import { plantItemKey } from '../../services/savedItems';
 import { formatDistance } from '../../i18n/format';
 import { IDENTIFICATION_NOTICE } from './constants';
 import type { FichaEspecie, FichaFuente, IdentificacionFicha } from './types';
@@ -159,8 +161,10 @@ export function FichaPlantaPage({
   onDeletePhoto,
 }: FichaPlantaPageProps) {
   const { t, lang } = useApp();
+  const { isFavorite: isSavedFavorite, toggleFavorite } = useSavedItems();
   const { status: locationStatus, position: userPosition, allow, deny, retry } = useLocationPermission();
-  const [isFavorite, setIsFavorite] = useState(false);
+  const favoriteKey = plantItemKey(species);
+  const isFavorite = isSavedFavorite('plant', favoriteKey);
   const [locationsOpen, setLocationsOpen] = useState(false);
   const [greenAreasOpen, setGreenAreasOpen] = useState(false);
   const [photoExpanded, setPhotoExpanded] = useState(false);
@@ -255,7 +259,15 @@ export function FichaPlantaPage({
   const isObservedFloweringNow = observedMonths.includes(new Date().getMonth() + 1);
 
   const handleToggleFavorite = () => {
-    setIsFavorite((current) => !current);
+    toggleFavorite({
+      kind: 'plant',
+      itemKey: favoriteKey,
+      title: species.commonName || species.scientificName,
+      subtitle: species.scientificName,
+      imageUrl: species.photoUrl ?? photos[0],
+      speciesId: species.id,
+      scientificName: species.scientificName,
+    });
     onToggleFavorite?.();
   };
 

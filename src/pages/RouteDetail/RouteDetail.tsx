@@ -1,12 +1,14 @@
 // Merge con NM-20 (#62): priorizar la UI y tokens de esta rama en la cabecera y el editor.
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Footprints, MapPin, Route as RouteIcon } from 'lucide-react';
+import { Footprints, Heart, MapPin, Route as RouteIcon } from 'lucide-react';
 import { OfflineRouteCard, SavedStopCards } from '../../components/OfflineRoute';
 import { Page } from '../../components/Page';
 import { Badge } from '../../components/ui/Badge';
 import { useApp } from '../../context/useApp';
 import { useAuth } from '../../context/useAuth';
+import { useSavedItems } from '../../hooks/useSavedItems';
+import { routeItemKey } from '../../services/savedItems';
 import { useLocationPermission } from '../../components/Location';
 import { formatDistance, formatDuration } from '../../i18n/format';
 import { fetchRouteAccess, fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes';
@@ -34,6 +36,7 @@ export interface RouteDetailProps {
 export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
   const { t, lang } = useApp();
   const { user } = useAuth();
+  const { isFavorite, toggleFavorite, recordHistory } = useSavedItems();
   const navigate = useNavigate();
   const { id } = useParams();
   const [state, setState] = useState<DetailState>({ status: 'loading' });
@@ -61,6 +64,18 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
       cancelled = true;
     };
   }, [routeId, attempt]);
+
+  useEffect(() => {
+    if (state.status !== 'ready') return;
+    recordHistory({
+      kind: 'route',
+      itemKey: routeItemKey(state.route.id),
+      title: state.route.name,
+      subtitle: state.route.theme,
+      routeId: state.route.id,
+      interaction: 'visited',
+    });
+  }, [state.status, state.status === 'ready' ? state.route.id : null, recordHistory]);
 
   // Como en Google Maps: al abrir la ficha se calcula distancia y tiempo al
   // inicio. El seguimiento en tiempo real empieza al pulsar «Ir a la ruta».
@@ -119,6 +134,8 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
   }
 
   const route = state.route;
+  const routeKey = routeItemKey(route.id);
+  const routeFavorite = isFavorite('route', routeKey);
   const theme = route.theme === 'botanica'
     ? t('routes.theme.botanica')
     : route.theme === 'cultural'
@@ -134,6 +151,29 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
       subtitle={theme}
       back
       flush
+      actions={(
+        <button
+          type="button"
+          onClick={() =>
+            toggleFavorite({
+              kind: 'route',
+              itemKey: routeKey,
+              title: route.name,
+              subtitle: theme,
+              routeId: route.id,
+            })}
+          aria-pressed={routeFavorite}
+          aria-label={routeFavorite ? t('ficha.favoriteRemove') : t('ficha.favoriteAdd')}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-catalog-dark shadow-raised transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+        >
+          <Heart
+            size={20}
+            fill={routeFavorite ? 'currentColor' : 'none'}
+            className={routeFavorite ? 'text-danger' : 'text-catalog-dark'}
+            aria-hidden="true"
+          />
+        </button>
+      )}
     >
       {!editing && (
         <div className="h-64 shrink-0 border-y border-line">
