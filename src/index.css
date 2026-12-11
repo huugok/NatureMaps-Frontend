@@ -102,6 +102,7 @@
   --shadow-catalog-card:
     0 6px 20px -4px rgb(142 192 194 / 0.28),
     0 2px 6px -1px rgb(0 0 0 / 0.04);
+  --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
@@ -439,17 +440,19 @@
   background: var(--color-place);
 }
 
-/* Puntos de las paradas de una ruta (ficha de ruta y mapa principal): los POIs
-   son un punto de la paleta y el inicio un círculo azul; las plantas usan el
-   icono de hoja del mapa. */
+/* Puntos de las paradas de una ruta (ficha de ruta y mapa principal): el inicio
+   es un círculo turquesa, el fin un rombo lila y los POIs un punto de la paleta;
+   las plantas usan el icono de hoja del mapa. */
 .route-stop-icon,
-.route-start-icon {
+.route-start-icon,
+.route-end-icon {
   background: transparent;
   border: 0;
 }
 
 .route-stop-icon span,
-.route-start-icon span {
+.route-start-icon span,
+.route-end-icon span {
   position: absolute;
   border: 2px solid var(--color-surface);
   border-radius: 9999px;
@@ -463,7 +466,14 @@
 
 .route-start-icon span {
   inset: 1px;
-  background: var(--color-location);
+  background: var(--color-catalog-teal);
+}
+
+.route-end-icon span {
+  inset: 2px;
+  border-radius: 4px;
+  background: var(--color-selection);
+  transform: rotate(45deg);
 }
 
 /* Numeración secuencial de las paradas de una ruta (PA 2856/2858). El número
@@ -487,7 +497,7 @@
   padding: 0 3px;
   border: 2px solid var(--color-surface);
   border-radius: 9999px;
-  background: var(--color-ink);
+  background: var(--color-catalog-dark);
   color: var(--color-surface);
   font-family: var(--font-sans);
   font-size: 11px;
@@ -1007,4 +1017,47 @@
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(closest-side, rgb(0 50 60 / 0.42), rgb(0 50 60 / 0.22) 55%, transparent);
+}
+
+/* Catálogo de rutas: feedback de pulsación (140ms ease-out), hover solo con puntero fino,
+   carrusel horizontal con snap y difuminado derecho de la miniatura de ruta. */
+.route-pressable {
+  transition: transform 140ms var(--ease-out-ui), background-color 140ms ease, border-color 140ms ease;
+}
+
+.route-pressable:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-pressable:active {
+    transform: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .route-card-hover:hover {
+    background-color: var(--color-catalog-soft);
+  }
+}
+
+.route-carousel {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+
+.route-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.route-carousel__item {
+  scroll-snap-align: start;
+}
+
+.route-card-media {
+  -webkit-mask-image: linear-gradient(to right, black 58%, transparent 100%);
+  mask-image: linear-gradient(to right, black 58%, transparent 100%);
 }

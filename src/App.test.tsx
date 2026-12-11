@@ -126,10 +126,10 @@ describe('rutas, pestañas y marco', () => {
     expect(screen.getByRole('button', { name: 'Empezar' })).toBeInTheDocument()
   })
 
-  it('sin modo elegido empieza en la selección de modo', () => {
+  it('sin modo elegido entra directo a inicio con el modo por defecto sin pasar por /modo', () => {
     renderWithProviders(<App />)
-    expect(screen.getByRole('heading', { name: /cómo quieres explorar valencia/i })).toBeInTheDocument()
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Hola, explorador' })).toBeInTheDocument()
+    expect(screen.getByRole('tablist')).toBeInTheDocument()
   })
 
   it('con modo elegido empieza en inicio, con la barra inferior y dentro del marco', () => {
