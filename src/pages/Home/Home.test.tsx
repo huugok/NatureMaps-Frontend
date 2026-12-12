@@ -46,11 +46,9 @@ describe('Home', () => {
     expect(screen.getByText('Ruzafa, VLC')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Paseo' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Aventura' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('link', { name: /ver el mapa/i })).toHaveAttribute('href', '/mapa')
-    expect(screen.getByRole('link', { name: /identificar una planta/i })).toHaveAttribute('href', '/escanear')
-    expect(screen.getByRole('link', { name: /explorar rutas/i })).toHaveAttribute('href', '/rutas')
-    expect(screen.getByRole('link', { name: /ficha de planta/i })).toHaveAttribute('href', '/catalogo')
+    expect(screen.getByRole('link', { name: /catálogo/i })).toHaveAttribute('href', '/catalogo')
     expect(screen.getByRole('link', { name: /descubre valència/i })).toHaveAttribute('href', '/descubre')
+    expect(screen.getByRole('link', { name: /favoritos e historial/i })).toHaveAttribute('href', '/guardados')
   })
 
   it('cambia entre paseo y aventura y adapta el contenido del Inicio', () => {

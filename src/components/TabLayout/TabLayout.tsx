@@ -7,7 +7,7 @@ import { BottomNavigation, DEFAULT_TABS } from '../BottomNavigation'
 function tabFromPath(pathname: string): TabId | null {
   // El catálogo se abre desde Inicio, pero no es una pestaña de la barra.
   // No marques Inicio como activo mientras se muestra otra pantalla.
-  if (pathname === '/catalogo') return null
+  if (pathname === '/catalogo' || pathname === '/guardados') return null
   const id = pathname.split('/')[1]
   return DEFAULT_TABS.find((tab) => tab.id === id)?.id ?? 'inicio'
 }
@@ -32,12 +32,12 @@ export function TabLayout() {
 
   return (
     <div className="relative h-full min-h-0">
-      <main ref={mainRef} className={`absolute inset-0 overflow-y-auto overscroll-contain ${pathname === '/catalogo' ? 'bg-surface' : ''}`}>
-        <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="h-full">
+      <main ref={mainRef} className={`absolute inset-0 overflow-y-auto overscroll-contain ${pathname === '/catalogo' || pathname === '/guardados' || pathname === '/inicio' ? 'bg-surface' : ''}`}>
+        <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className={pathname === '/mapa' || pathname === '/escanear' ? 'h-full' : 'min-h-full'}>
           <Outlet />
         </div>
         {pathname !== '/mapa' && pathname !== '/escanear' && (
-          <div aria-hidden="true" className="h-48 shrink-0" />
+          <div aria-hidden="true" className="h-16 shrink-0" />
         )}
       </main>
       {pathname !== '/escanear' && (

@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BookMarked,
   BookOpen,
   Cloud,
   CloudDrizzle,
@@ -10,16 +11,15 @@ import {
   CloudSnow,
   CloudSun,
   Compass,
-  Flower2,
-  MapPin,
+  Heart,
   Moon,
-  Route as RouteIcon,
   ScanLine,
   Sun,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
+import { NatureMapsMark } from '../../components/ui/NatureMapsMark'
 import { useApp } from '../../context/useApp'
 import { formatDistance, formatDuration, languageLocale, repairTextEncoding } from '../../i18n/format'
 import type { StringKey } from '../../i18n/strings'
@@ -86,17 +86,18 @@ interface QuickLinkProps {
   icon: LucideIcon
   label: string
   ariaLabel: string
+  className?: string
 }
 
-function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
+function QuickLink({ to, icon: Icon, label, ariaLabel, className = '' }: QuickLinkProps) {
   return (
     <Link
       to={to}
       aria-label={ariaLabel}
-      className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-surface px-1.5 py-2 text-caption text-hero-ink ring-1 ring-hero-mist shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-teal active:scale-[0.98]"
+      className={`home-pill-relief flex min-h-11 items-center justify-center gap-2 rounded-full px-4 py-2 text-small font-semibold text-ink transition-[transform,box-shadow,background] outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal active:scale-[0.98] ${className}`}
     >
-      <Icon size={14} strokeWidth={2} aria-hidden="true" className="text-hero-ink" />
-      <span>{label}</span>
+      <Icon size={16} strokeWidth={1.8} aria-hidden="true" className="shrink-0 text-catalog-dark" />
+      <span className="truncate">{label}</span>
     </Link>
   )
 }
@@ -396,15 +397,7 @@ export function Home() {
         </div>
       </section>
 
-      <nav aria-label={t('home.shortcuts')} className="mt-4 flex gap-1 overflow-x-auto px-3 py-1.5 scroll-pl-3">
-        <QuickLink to="/mapa" icon={MapPin} label={t('home.short.map')} ariaLabel={t('home.map')} />
-        <QuickLink to="/escanear" icon={ScanLine} label={t('home.short.scan')} ariaLabel={t('home.scan')} />
-        <QuickLink to="/rutas" icon={RouteIcon} label={t('home.short.routes')} ariaLabel={t('home.routes')} />
-        <QuickLink to="/catalogo" icon={Flower2} label={t('home.short.ficha')} ariaLabel={t('home.ficha')} />
-        <QuickLink to="/descubre" icon={BookOpen} label={t('home.short.discover')} ariaLabel={t('home.discover')} />
-      </nav>
-
-      <section className="mt-5 px-4 pb-8">
+      <section className="mt-5 px-4">
         <Link
           to="/floracion"
           aria-label={t('home.featuredAria')}
@@ -426,6 +419,22 @@ export function Home() {
           </span>
         </Link>
       </section>
+
+      <nav aria-label={t('home.shortcuts')} className="mt-5 grid grid-cols-2 gap-2.5 px-4 pb-2">
+        <QuickLink to="/catalogo" icon={BookMarked} label={t('search.title')} ariaLabel={t('search.title')} />
+        <QuickLink to="/descubre" icon={BookOpen} label={t('home.short.discover')} ariaLabel={t('home.discover')} />
+        <QuickLink
+          to="/guardados"
+          icon={Heart}
+          label={t('home.short.saved')}
+          ariaLabel={t('home.short.saved')}
+          className="col-span-2"
+        />
+      </nav>
+
+      <div aria-hidden="true" className="flex justify-center pt-5 pb-6">
+        <NatureMapsMark size={38} className="text-catalog-line" />
+      </div>
     </div>
   )
 }

@@ -1,4 +1,5 @@
-import { BookOpen, Landmark, Leaf, MapPin, Sprout, Trees } from 'lucide-react';
+import { useEffect } from 'react';
+import { BookOpen, Heart, Landmark, Leaf, MapPin, Sprout, Trees } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { OfflineZoneCard } from '../../components/OfflineZone';
 import { Page } from '../../components/Page';
@@ -8,6 +9,8 @@ import { List } from '../../components/ui/List';
 import { ListItem } from '../../components/ui/ListItem';
 import { useApp } from '../../context/useApp';
 import { useRemote } from '../../hooks/useRemote';
+import { useSavedItems } from '../../hooks/useSavedItems';
+import { greenAreaItemKey } from '../../services/savedItems';
 import { formatArea, formatCount } from '../../i18n/format';
 import { fetchGreenAreaDetail } from '../../services/greenAreas';
 import type { GreenAreaDetail } from '../../types/greenArea';
@@ -25,6 +28,20 @@ export function GreenAreaPage() {
     `${lang}|${grupo}`,
     (signal) => fetchGreenAreaDetail(grupo, lang, signal),
   );
+  const { isFavorite, toggleFavorite, recordHistory } = useSavedItems();
+
+  useEffect(() => {
+    if (state.status !== 'ready') return;
+    const areaData = state.data;
+    recordHistory({
+      kind: 'place',
+      itemKey: greenAreaItemKey(areaData.groupSlug),
+      title: areaData.name,
+      subtitle: [areaData.typology, ...areaData.neighborhoods.slice(0, 2)].filter(Boolean).join(' · ') || undefined,
+      groupSlug: areaData.groupSlug,
+      interaction: 'visited',
+    });
+  }, [state.status, state.status === 'ready' ? state.data.groupSlug : null, recordHistory]);
 
   if (state.status !== 'ready') {
     return (
@@ -39,9 +56,38 @@ export function GreenAreaPage() {
   }
 
   const area = state.data;
+  const areaKey = greenAreaItemKey(area.groupSlug);
+  const areaFavorite = isFavorite('place', areaKey);
   const subtitle = [area.typology, ...area.neighborhoods.slice(0, 2)].filter(Boolean).join(' · ');
   return (
-    <Page title={area.name} subtitle={subtitle} back>
+    <Page
+      title={area.name}
+      subtitle={subtitle}
+      back
+      actions={(
+        <button
+          type="button"
+          onClick={() =>
+            toggleFavorite({
+              kind: 'place',
+              itemKey: areaKey,
+              title: area.name,
+              subtitle: subtitle || undefined,
+              groupSlug: area.groupSlug,
+            })}
+          aria-pressed={areaFavorite}
+          aria-label={areaFavorite ? t('ficha.favoriteRemove') : t('ficha.favoriteAdd')}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-catalog-dark shadow-raised transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+        >
+          <Heart
+            size={20}
+            fill={areaFavorite ? 'currentColor' : 'none'}
+            className={areaFavorite ? 'text-danger' : 'text-catalog-dark'}
+            aria-hidden="true"
+          />
+        </button>
+      )}
+    >
       <ul className="flex flex-wrap gap-2">
         {area.areaM2 !== null && (
           <li className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-caption font-medium text-accent">

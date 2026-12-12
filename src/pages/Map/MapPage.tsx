@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ChevronDown, ChevronUp, Landmark, Leaf, LocateFixed, MapPinOff, Search, Trash2, Trees, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Heart, Landmark, Leaf, LocateFixed, MapPinOff, Search, Trash2, Trees, X } from 'lucide-react';
 import { useApp } from '../../context/useApp';
+import { useSavedItems } from '../../hooks/useSavedItems';
+import { poiItemKey } from '../../services/savedItems';
 import { LocationPermissionPrompt, useLocationPermission } from '../../components/Location';
 import { formatDistance, formatDuration, repairTextEncoding } from '../../i18n/format';
 import { effectiveNearbyRadius, fetchNearbyTrees, readNearbyRadius, saveNearbyTreesCache } from '../../services/nearby';
@@ -160,6 +162,7 @@ export interface MapPageProps {
  */
 export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const { t, lang, mode } = useApp();
+  const { isFavorite, toggleFavorite, recordHistory } = useSavedItems();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   // Ruta pintada: el parámetro `verRuta` manda al iniciarla; si ya no está
@@ -292,7 +295,19 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const [zoneLoading, setZoneLoading] = useState(false);
   const [zonePoiLoading, setZonePoiLoading] = useState(false);
   const [zoneFailed, setZoneFailed] = useState(false);
-  const [poiFicha, setPoiFicha] = useState<{name: string; distance: number} | null>(null);
+  const [poiFicha, setPoiFicha] = useState<{id?: number; name: string; distance: number; lat?: number; lon?: number} | null>(null);
+  const openPoiFicha = useCallback((poi: {id?: number; name: string; distance: number; lat?: number; lon?: number}) => {
+    setPoiFicha(poi);
+    recordHistory({
+      kind: 'place',
+      itemKey: poiItemKey(poi.name, poi.id),
+      title: poi.name,
+      subtitle: t('saved.placeVisited'),
+      latitude: poi.lat,
+      longitude: poi.lon,
+      interaction: 'visited',
+    });
+  }, [recordHistory, t]);
   const areaRequestRef = useRef<AbortController | null>(null);
   const zoneRequestRef = useRef<AbortController | null>(null);
   const lastNominatimSearchAt = useRef(0);
@@ -1641,7 +1656,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
               {pois.slice().sort((a, b) => a.distance - b.distance).slice(0, 100).map((poi)=><article key={`poi-${poi.id}`} className="border-b border-line py-2">
                 <div className="flex items-center gap-2 text-small text-ink"><Landmark size={17} className="shrink-0 text-warm-strong"/><span className="flex-1">{poi.name}</span><span className="tabular-nums text-muted">{formatDistance(poi.distance,lang)}</span></div>
                 <div className="mt-1 flex justify-end gap-2">
-                  <button type="button" onClick={() => setPoiFicha({name:poi.name,distance:poi.distance})} className="min-h-11 rounded-control px-3 text-caption text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{t('map.viewFicha')}</button>
+                  <button type="button" onClick={() => openPoiFicha({id:poi.id,name:poi.name,distance:poi.distance,lat:poi.lat,lon:poi.lon})} className="min-h-11 rounded-control px-3 text-caption text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{t('map.viewFicha')}</button>
                   <button type="button" onClick={() => locateExploreItem({latitude:poi.lat,longitude:poi.lon})} className="flex min-h-11 items-center gap-1 rounded-control px-3 text-caption font-semibold text-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><LocateFixed size={14}/>{t('map.locate')}</button>
                 </div>
               </article>)}
@@ -1660,7 +1675,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
                 {zonePois.slice().sort((a, b) => a.distance - b.distance).slice(0, 100).map((poi)=><article key={`zone-poi-${poi.id}`} className="border-b border-line py-2">
                   <div className="flex items-center gap-2 text-small text-ink"><Landmark size={17} className="shrink-0 text-warm-strong"/><span className="flex-1">{poi.name}</span><span className="tabular-nums text-muted">{formatDistance(poi.distance,lang)}</span></div>
                   <div className="mt-1 flex justify-end gap-2">
-                    <button type="button" onClick={() => setPoiFicha({name:poi.name,distance:poi.distance})} className="min-h-11 rounded-control px-3 text-caption text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{t('map.viewFicha')}</button>
+                    <button type="button" onClick={() => openPoiFicha({id:poi.id,name:poi.name,distance:poi.distance,lat:poi.lat,lon:poi.lon})} className="min-h-11 rounded-control px-3 text-caption text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{t('map.viewFicha')}</button>
                     <button type="button" onClick={() => locateExploreItem({latitude:poi.lat,longitude:poi.lon})} className="flex min-h-11 items-center gap-1 rounded-control px-3 text-caption font-semibold text-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><LocateFixed size={14}/>{t('map.locate')}</button>
                   </div>
                 </article>)}
@@ -1670,21 +1685,42 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         </div>
       </aside>
 
-      {poiFicha && (
+      {poiFicha && (() => {
+        const poiKey = poiItemKey(poiFicha.name, poiFicha.id);
+        const poiFavorite = isFavorite('place', poiKey);
+        return (
         <div className="absolute inset-0 z-[1150] grid place-items-center bg-ink/30 p-4" role="presentation">
-          <section role="dialog" aria-modal="true" aria-labelledby="poi-ficha-title" className="w-full max-w-sm rounded-card bg-surface p-5 shadow-float">
-            <div className="flex items-start justify-between gap-3">
-              <div>
+          <section role="dialog" aria-modal="true" aria-labelledby="poi-ficha-title" className="w-full max-w-sm rounded-[24px] bg-surface p-5 shadow-float ring-1 ring-black/[0.04]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <p className="text-caption uppercase tracking-wider text-muted">{t('map.poiDetails')}</p>
                 <h2 id="poi-ficha-title" className="mt-1 font-display text-heading font-semibold text-ink">{poiFicha.name}</h2>
               </div>
+              <button
+                type="button"
+                onClick={() =>
+                  toggleFavorite({
+                    kind: 'place',
+                    itemKey: poiKey,
+                    title: poiFicha.name,
+                    subtitle: t('saved.placeVisited'),
+                    latitude: poiFicha.lat,
+                    longitude: poiFicha.lon,
+                  })}
+                aria-pressed={poiFavorite}
+                aria-label={poiFavorite ? t('ficha.favoriteRemove') : t('ficha.favoriteAdd')}
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-catalog-dark hover:bg-catalog-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+              >
+                <Heart size={19} fill={poiFavorite ? 'currentColor' : 'none'} className={poiFavorite ? 'text-danger' : 'text-catalog-dark'} aria-hidden="true" />
+              </button>
               <button type="button" onClick={() => setPoiFicha(null)} aria-label={t('map.close')} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><X size={18}/></button>
             </div>
             <p className="mt-3 text-small text-muted">{t('map.poi')} · {formatDistance(poiFicha.distance, lang)}</p>
             <p className="mt-2 text-caption text-muted">{t('map.poiSource')}</p>
           </section>
         </div>
-      )}
+        );
+      })()}
 
       <div className="absolute inset-x-0 top-0 z-[1000] px-4 pt-4">
         <div className="relative w-full">
