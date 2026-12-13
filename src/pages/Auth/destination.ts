@@ -8,30 +8,31 @@ export type AuthScope = 'personal' | 'academico'
 
 /** Modos del ámbito Personal (paseantes y jugadores). El educativo es del Académico. */
 export const PERSONAL_MODES: readonly Mode[] = ['aventura', 'descubridor', 'esencial']
+export const DEFAULT_PERSONAL_MODE: Mode = 'descubridor'
 
 /**
  * A dónde va cada usuario al iniciar sesión, y con qué modo:
  *  - alumno → su pantalla de bienvenida, desde donde hace el test final;
  *  - profesor que entra por Académico → panel del profesor (modo educativo);
  *  - el resto → el modo personal guardado en su cuenta; si no tiene, el que hubiera en
- *    este dispositivo; si tampoco, la selección de modo.
+ *    este dispositivo; si tampoco, el modo personal por defecto («descubridor»).
  */
 export function signInDestination(
   user: SessionUser,
   scope: AuthScope,
   currentMode: Mode | null,
-): { path: string; mode: Mode | null } {
+): { path: string; mode: Mode } {
   if (user.role === 'alumno') return { path: '/alumno/listo', mode: 'educativo' }
   if (scope === 'academico' && user.role === 'profesor') return { path: TEACHER_HOME, mode: 'educativo' }
   if (user.mode && PERSONAL_MODES.includes(user.mode)) return { path: '/inicio', mode: user.mode }
   if (currentMode && PERSONAL_MODES.includes(currentMode)) return { path: '/inicio', mode: currentMode }
-  return { path: '/modo', mode: null }
+  return { path: '/inicio', mode: DEFAULT_PERSONAL_MODE }
 }
 
 /** Pantalla de inicio de cada usuario según su sesión y su modo (la usa la raíz «/»). */
-export function homePath(user: SessionUser | null, mode: Mode | null): string {
+export function homePath(user: SessionUser | null, mode?: Mode | null): string {
   if (!user) return '/bienvenida'
   if (user.role === 'alumno') return '/alumno/listo'
-  if (mode === 'educativo') return user.role === 'profesor' ? TEACHER_HOME : '/modo'
-  return mode ? '/inicio' : '/modo'
+  if (user.role === 'profesor' && mode === 'educativo') return TEACHER_HOME
+  return '/inicio'
 }

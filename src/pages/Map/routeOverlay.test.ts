@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { createNumberedStopIcon } from './routeOverlay'
-import type { RouteStop } from '../../services/routes'
+import { describe, expect, it, vi } from 'vitest'
+import L from 'leaflet'
+import { ROUTE_LINE_COLOR, addRouteOverlay, createNumberedStopIcon, createRouteEndIcon, createRouteStartIcon } from './routeOverlay'
+import type { RouteDetail, RouteStop } from '../../services/routes'
 
 const base: RouteStop = {
   kind: 'poi', id: 1, name: 'Museo', latitude: 39.47, longitude: -0.37, speciesId: null,
@@ -21,5 +22,48 @@ describe('createNumberedStopIcon', () => {
     const sponsor = createNumberedStopIcon({ ...base, kind: 'sponsor', businessName: 'Comercio' }, 2)
     expect(htmlOf(sponsor).querySelector('.route-stop__sponsor')?.textContent).toBe('★')
     expect(htmlOf(sponsor).querySelector('.route-stop__number')?.textContent).toBe('3')
+  })
+
+  it('createRouteEndIcon diferencia visualmente el marcador de fin', () => {
+    const endIcon = createRouteEndIcon()
+    expect(endIcon.options.className).toBe('route-end-icon')
+  })
+
+  it('addRouteOverlay pinta inicio y fin en rutas lineales y solo inicio en circulares', () => {
+    const markerSpy = vi.spyOn(L, 'marker')
+    const fakeMap = { addLayer: vi.fn() } as unknown as L.Map
+    const lineal: RouteDetail = {
+      id: 1,
+      name: 'Lineal',
+      theme: 'cultural',
+      shape: 'lineal',
+      lengthCategory: 'corta',
+      distanceMeters: 500,
+      durationSeconds: 300,
+      start: { latitude: 39.47, longitude: -0.37 },
+      description: 'desc',
+      stopsCount: 2,
+      userId: 2,
+      origin: 'Usuario',
+      stops: [base, { ...base, id: 2, name: 'Palau', latitude: 39.466, longitude: -0.36 }],
+      path: [{ latitude: 39.47, longitude: -0.37 }, { latitude: 39.466, longitude: -0.36 }],
+    }
+
+    addRouteOverlay(fakeMap, lineal)
+    expect(markerSpy.mock.calls.some((call) => call[1]?.icon?.options?.className === 'route-start-icon')).toBe(true)
+    expect(markerSpy.mock.calls.some((call) => call[1]?.icon?.options?.className === 'route-end-icon')).toBe(true)
+
+    markerSpy.mockClear()
+    addRouteOverlay(fakeMap, { ...lineal, shape: 'circular' })
+    expect(markerSpy.mock.calls.some((call) => call[1]?.icon?.options?.className === 'route-start-icon')).toBe(true)
+    expect(markerSpy.mock.calls.some((call) => call[1]?.icon?.options?.className === 'route-end-icon')).toBe(false)
+    markerSpy.mockRestore()
+  })
+
+  it('usa tokens turquesa en ROUTE_LINE_COLOR y clases CSS dedicadas para inicio y fin', () => {
+    expect(ROUTE_LINE_COLOR).toBe('var(--color-catalog-dark)')
+    expect(ROUTE_LINE_COLOR).not.toMatch(/^#/)
+    expect(createRouteStartIcon().options.className).toBe('route-start-icon')
+    expect(createRouteEndIcon().options.className).toBe('route-end-icon')
   })
 })

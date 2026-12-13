@@ -12,6 +12,7 @@ export interface AccountUser {
   name: string
   email: string
   role: 'usuario' | 'profesor'
+  isAdmin?: boolean
   /** Último modo elegido, guardado en la cuenta (null si aún no ha elegido). */
   mode?: Mode | null
 }

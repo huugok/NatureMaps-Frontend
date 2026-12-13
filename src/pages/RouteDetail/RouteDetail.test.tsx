@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProvider } from '../../context/AppContext'
+import { AuthProvider } from '../../context/AuthContext'
+import type { SessionUser } from '../../types/auth'
+import { TEST_TEACHER } from '../../test/renderWithProviders'
 import { RouteDetail } from './RouteDetail'
 import { fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes'
 import type { RouteDetail as RouteDetailData } from '../../services/routes'
@@ -113,16 +116,18 @@ function MapaDestino() {
   );
 }
 
-function renderDetail(id = '7', onOpenStop?: (stop: RouteDetailData['stops'][number]) => void) {
+function renderDetail(id = '7', onOpenStop?: (stop: RouteDetailData['stops'][number]) => void, user: SessionUser | null = null) {
   // useParams necesita la definición de ruta: el componente no se renderiza
   // colgado de App en el test, así que montamos /rutas/:id aquí.
   return render(
     <MemoryRouter initialEntries={[`/rutas/${id}`]}>
       <AppProvider>
-        <Routes>
-          <Route path="/rutas/:id" element={<RouteDetail onOpenStop={onOpenStop} />} />
-          <Route path="/mapa" element={<MapaDestino />} />
-        </Routes>
+        <AuthProvider initialUser={user}>
+          <Routes>
+            <Route path="/rutas/:id" element={<RouteDetail onOpenStop={onOpenStop} />} />
+            <Route path="/mapa" element={<MapaDestino />} />
+          </Routes>
+        </AuthProvider>
       </AppProvider>
     </MemoryRouter>,
   )
@@ -191,8 +196,8 @@ describe('RouteDetail', () => {
     await screen.findByRole('heading', { name: 'Historia bajo los árboles' })
     // Plantas abren ficha; POIs y patrocinadores también responden al toque
     // para mostrar su etiqueta. Se busca el handler que llama a onOpenStop.
+    await waitFor(() => expect(leaflet.created.some((instance) => instance.on.mock.calls.length > 0)).toBe(true))
     const withClick = leaflet.created.filter((instance) => instance.on.mock.calls.length > 0)
-    expect(withClick.length).toBeGreaterThanOrEqual(1)
     const handlers = withClick.flatMap((instance) => instance.on.mock.calls.map((call) => call[1] as () => void))
     const clickHandler = handlers.find((handler) => {
       onOpenStop.mockClear()
@@ -246,5 +251,30 @@ describe('RouteDetail', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se pudieron cargar las rutas. Comprueba tu conexión e inténtalo de nuevo.',
     )
+  })
+
+  it('muestra Editar ruta solo al dueño o a un administrador', async () => {
+    const ownRoute: RouteDetailData = { ...route, id: 12, userId: TEST_TEACHER.id, origin: 'Usuario' }
+
+    mockFetchRouteDetail.mockResolvedValueOnce(ownRoute)
+    renderDetail('12', undefined, TEST_TEACHER)
+    expect(await screen.findByRole('button', { name: 'Editar ruta' })).toBeInTheDocument()
+
+    cleanup()
+    mockFetchRouteDetail.mockResolvedValueOnce(ownRoute)
+    renderDetail('12', undefined, { ...TEST_TEACHER, id: 99 })
+    await screen.findByRole('heading', { name: route.name })
+    expect(screen.queryByRole('button', { name: 'Editar ruta' })).toBeNull()
+
+    cleanup()
+    mockFetchRouteDetail.mockResolvedValueOnce(route) // catálogo userId=1
+    renderDetail('7', undefined, TEST_TEACHER)
+    await screen.findByRole('heading', { name: route.name })
+    expect(screen.queryByRole('button', { name: 'Editar ruta' })).toBeNull()
+
+    cleanup()
+    mockFetchRouteDetail.mockResolvedValueOnce(route)
+    renderDetail('7', undefined, { ...TEST_TEACHER, id: 4, isAdmin: true })
+    expect(await screen.findByRole('button', { name: 'Editar ruta' })).toBeInTheDocument()
   })
 })

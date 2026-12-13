@@ -14,7 +14,7 @@ describe('BottomNavigation Component', () => {
     expect(screen.getByRole('tab', { name: /ver rutas/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /abrir ajustes/i })).toBeInTheDocument();
     expect(container.querySelector('nav')).not.toHaveClass('pb-[env(safe-area-inset-bottom,0px)]');
-    expect(screen.getByRole('tablist')).toHaveClass('h-16');
+    expect(screen.getByRole('tablist')).toHaveClass('h-[52px]');
     expect(screen.getByRole('tablist')).not.toHaveClass('pb-[env(safe-area-inset-bottom,0px)]');
   });
 
