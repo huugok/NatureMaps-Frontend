@@ -99,6 +99,25 @@
     0 0 0 1px rgb(0 0 0 / 0.06),
     0 1px 2px rgb(0 0 0 / 0.05),
     0 6px 16px -6px rgb(0 0 0 / 0.08);
+  /* Modo educativo: pantalla blanca con un difuminado verde arriba y módulos con contorno resaltado. */
+  --color-edu-ink: #12312f;
+  --color-edu-green: #1f7a4d;
+  --color-edu-leaf: #4cb782;
+  --color-edu-line: #8fd0a8;
+  --color-edu-soft: #e3f5ea;
+  --color-edu-mint: #cbefd9;
+  --color-edu-deep: #165c3a;
+  --color-edu-muted: #3f6b52;
+  --color-edu-track: #cde5d6;
+  --color-edu-lilac: #e4dcfa;
+  --color-edu-lilac-ink: #4b2f9e;
+  --color-edu-amber: #fcebcb;
+  --color-edu-amber-ink: #6b3e00;
+  --color-edu-rose: #fde7f0;
+  --color-edu-rose-ink: #8a2150;
+  --color-edu-blue: #e1ecfb;
+  --color-edu-blue-ink: #1f4f96;
+  --shadow-edu: 0 6px 14px rgb(31 122 77 / 0.2);
   --shadow-catalog-card:
     0 6px 20px -4px rgb(142 192 194 / 0.28),
     0 2px 6px -1px rgb(0 0 0 / 0.04);
