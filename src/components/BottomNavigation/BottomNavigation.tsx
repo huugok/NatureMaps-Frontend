@@ -92,16 +92,15 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   return (
     <nav
       aria-label={t('nav.label')}
-      className={`${positionClasses} bg-transparent px-7 select-none ${className}`}
+      className={`${positionClasses} bg-transparent px-5 select-none ${className}`}
     >
       <div
         role="tablist"
         aria-orientation="horizontal"
-        className="relative grid h-16 w-full grid-cols-5 items-center rounded-full border border-catalog-line/60 bg-surface/80 px-2 shadow-raised"
+        className="catalog-nav-glass relative grid h-[52px] w-full grid-cols-5 items-center rounded-full px-1.5"
       >
         {tabs.map((tab, index) => {
           const isActive = currentTab === tab.id;
-          const isCamera = tab.id === 'escanear';
           const Icon = tab.icon;
           const text = TAB_TEXT[tab.id];
           const label = text ? t(text.label) : tab.label;
@@ -119,16 +118,16 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               tabIndex={isActive ? 0 : -1}
               onClick={() => handleSelectTab(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, index)}
-              className={`group relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 transition duration-150 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-1 active:scale-95 cursor-pointer ${
+              className={`group relative flex flex-col items-center justify-center min-h-11 py-0.5 px-0.5 transition duration-150 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-1 active:scale-95 cursor-pointer ${
                 isActive ? 'text-catalog-dark' : 'text-catalog-teal hover:text-catalog-dark'
               }`}
             >
-              <div className={`relative flex items-center justify-center rounded-full transition-colors ${isCamera ? 'size-16 bg-catalog-teal text-on-accent' : 'size-11'}`}>
+              <div className={`relative flex items-center justify-center rounded-full transition-colors ${isActive ? 'catalog-nav-camera size-[52px] text-on-accent' : 'size-9'}`}>
                 <Icon
-                  size={isCamera ? 36 : 44}
-                  strokeWidth={isCamera ? 1.8 : 1.6}
+                  size={isActive ? 28 : 26}
+                  strokeWidth={isActive ? 1.8 : 1.6}
                   filled={isActive}
-                  className={`transition-colors duration-150 ${isCamera ? 'text-on-accent stroke-current' : isActive ? 'text-catalog-teal stroke-current' : 'text-catalog-teal stroke-current group-hover:text-catalog-dark'}`}
+                  className={`transition-colors duration-150 ${isActive ? 'text-on-accent stroke-current' : 'text-catalog-teal stroke-current group-hover:text-catalog-dark'}`}
                 />
 
                 {tab.badge !== undefined && tab.badge !== false && (
