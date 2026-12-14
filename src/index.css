@@ -1448,3 +1448,53 @@
   -webkit-backdrop-filter: blur(16px) saturate(160%);
   backdrop-filter: blur(16px) saturate(160%);
 }
+
+/* Compañero del modo aventura (el murciélago): recorre la parte baja de la pantalla de lado a lado
+   y se gira al cambiar de sentido. No bloquea toques. */
+.companion {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 7rem);
+  z-index: 1090;
+  height: 0;
+  pointer-events: none;
+}
+.companion__track {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 72px;
+  animation: companion-wander 26s ease-in-out infinite;
+}
+.companion[data-alerting='true'] .companion__track,
+.companion[data-alerting='true'] .companion__face { animation-play-state: paused; }
+.companion__face { display: block; animation: companion-face 26s steps(1) infinite; }
+.companion__img { display: block; width: 72px; height: auto; transform-origin: 50% 45%; animation: companion-flap .42s ease-in-out infinite; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.25)); }
+.companion__bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 36px;
+  translate: -50% 0;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f2a37;
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+@keyframes companion-wander {
+  0% { transform: translate(6vw, 0); }
+  25% { transform: translate(28vw, -26px); }
+  48% { transform: translate(min(52vw, 220px), -8px); }
+  52% { transform: translate(min(52vw, 220px), -8px); }
+  75% { transform: translate(28vw, -30px); }
+  100% { transform: translate(6vw, 0); }
+}
+@keyframes companion-face { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+@keyframes companion-flap { 0%, 100% { transform: scale(1, 1) rotate(-2deg); } 50% { transform: scale(0.82, 1.07) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .companion__track, .companion__face, .companion__img { animation: none; }
+  .companion__track { transform: translate(6vw, 0); }
+}

@@ -15,6 +15,7 @@ import { useAdventureFeedback } from './useAdventureFeedback'
 import { Avatar } from './Avatar'
 import { EnergyChip } from './EnergyChip'
 import { NearbyCard } from './NearbyCard'
+import { Companion } from './Companion'
 import { SeedPacks } from './SeedPacks'
 import { useNearbyTarget } from './useNearbyTarget'
 import type { NearbyNudge } from './nudges'
@@ -220,6 +221,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
         </section>
       )}
       {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
+      <Companion enabled={Boolean(state.capturesEnabled && state.profile?.guideSeen)} />
       {state.capturesEnabled && state.seeds && guide === null && <SeedPacks seeds={state.seeds} onChange={onChange} />}
 
       <GuideSection step={2} active={guide}>

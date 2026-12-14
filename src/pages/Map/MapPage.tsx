@@ -22,6 +22,7 @@ import { addGreenAreasLayer } from './greenAreasLayer';
 import { addOfflineTileLayer } from './offlineTileLayer';
 import { OfflineSavedToast, OfflineZoneCard } from '../../components/OfflineZone';
 import type { GreenAreasLayer } from './greenAreasLayer';
+import { Companion } from '../Adventure/Companion';
 import { readDiscoveredZones, subscribeDiscoveredZones } from '../Adventure/discoveredZones';
 import { addParkMarkers, clusterPlantsByPark } from './parkClusters';
 import type { GreenArea } from '../../types/greenArea';
@@ -1863,6 +1864,8 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
           )}
         </div>
       )}
+
+      {mode === 'aventura' && <Companion />}
 
       {mode === 'aventura' && greenAreasOn && zonesTotal > 0 && (
         <p role="status" data-testid="zones-counter"
