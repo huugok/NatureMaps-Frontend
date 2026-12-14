@@ -22,7 +22,6 @@ import { addGreenAreasLayer } from './greenAreasLayer';
 import { addOfflineTileLayer } from './offlineTileLayer';
 import { OfflineSavedToast, OfflineZoneCard } from '../../components/OfflineZone';
 import type { GreenAreasLayer } from './greenAreasLayer';
-import { Companion } from '../Adventure/Companion';
 import { readDiscoveredZones, subscribeDiscoveredZones } from '../Adventure/discoveredZones';
 import { addParkMarkers, clusterPlantsByPark } from './parkClusters';
 import type { GreenArea } from '../../types/greenArea';
@@ -1123,6 +1122,13 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     // Con parque (`?zona=`) lo atiende el filtro de especie del parque.
     if (selectedZone !== null) return;
     const neighborhood = searchParams.get('barrio');
+    // Punto concreto (p. ej. la planta que avisa el compañero): tras pintar la especie el mapa se
+    // centra ahí en lugar de encuadrar todos sus ejemplares de la ciudad.
+    const latRaw = searchParams.get('lat');
+    const lonRaw = searchParams.get('lon');
+    const focusPoint: L.LatLngTuple | null = latRaw !== null && lonRaw !== null && Number.isFinite(Number(latRaw)) && Number.isFinite(Number(lonRaw))
+      ? [Number(latRaw), Number(lonRaw)]
+      : null;
     const requestId = ++speciesFocusRequestRef.current;
     // El GPS puede seguir actualizando la ubicación, pero no debe recentrar el
     // mapa mientras se está mostrando la selección solicitada desde la ficha.
@@ -1131,6 +1137,8 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     // Limpiar solo verEspecie: si venía con verRuta, la ruta sigue pintada.
     const next = new URLSearchParams(searchParams);
     next.delete('verEspecie');
+    next.delete('lat');
+    next.delete('lon');
     setSearchParams(next, { replace: true });
     const speciesId = Number(verRaw);
     selectedSpeciesLayerRef.current?.remove();
@@ -1168,7 +1176,8 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         }
         const pins = groupSelectedLocations(locationPins);
         selectedSpeciesLayerRef.current = addSpeciesLocationMarkers(map, pins, onOpenPlant);
-        map.fitBounds(L.latLngBounds(locationPins.map((pin): L.LatLngTuple => [pin.latitude, pin.longitude])), { padding: [56, 56], maxZoom: 17 });
+        if (focusPoint) map.setView(focusPoint, 17);
+        else map.fitBounds(L.latLngBounds(locationPins.map((pin): L.LatLngTuple => [pin.latitude, pin.longitude])), { padding: [56, 56], maxZoom: 17 });
         setFocusLoading(false);
       })
       .catch((error) => {
@@ -1864,8 +1873,6 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
           )}
         </div>
       )}
-
-      {mode === 'aventura' && <Companion />}
 
       {mode === 'aventura' && greenAreasOn && zonesTotal > 0 && (
         <p role="status" data-testid="zones-counter"

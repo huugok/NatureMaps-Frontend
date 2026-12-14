@@ -221,7 +221,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
         </section>
       )}
       {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
-      <Companion enabled={Boolean(state.capturesEnabled && state.profile?.guideSeen)} />
+      <Companion nearby={nearby} />
       {state.capturesEnabled && state.seeds && guide === null && <SeedPacks seeds={state.seeds} onChange={onChange} />}
 
       <GuideSection step={2} active={guide}>

@@ -41,6 +41,8 @@ export function useNearbyTarget(enabled: boolean) {
         speciesId: found.target.speciesId,
         name: displayName(info.get(found.target.speciesId), found.target.scientificName, lang),
         distance: found.target.distanceMeters,
+        latitude: found.target.latitude,
+        longitude: found.target.longitude,
         direction: directionBetween(found.from, { lat: found.target.latitude, lon: found.target.longitude }),
       }
     : null

@@ -832,6 +832,30 @@ describe('MapPage', () => {
     expect(await screen.findByText(/Plátano de sombra/)).toBeInTheDocument();
   });
 
+  it('«Ver en el mapa» con ?lat&lon centra el mapa en esa planta en lugar de encuadrar toda la especie', async () => {
+    const speciesDetail = {
+      id: 3, scientificName: 'Platanus hispanica',
+      names: [{ name: 'Plátano de sombra', language: 'es' }],
+      profile: null, enrichment: null, image: null,
+      locations: {
+        total: 2, returned: 2, nextAfterId: null,
+        items: [
+          { id: 7, latitude: 39.4795, longitude: -0.3795, district: 'Ciutat Vella', neighborhood: null, source: 'VALENCIA_ARBOLADO', sourceUrl: null },
+          { id: 8, latitude: 39.4797, longitude: -0.3795, district: 'Ciutat Vella', neighborhood: null, source: 'VALENCIA_ARBOLADO', sourceUrl: null },
+        ],
+      },
+    };
+    vi.mocked(fetch).mockImplementation((async (url: string) => ({
+      ok: true,
+      json: async () => String(url).includes('/species/3') ? speciesDetail : { nextOffset: null, trees: [] },
+    })) as unknown as typeof fetch);
+
+    renderMap(<MapPage />, '/mapa?verEspecie=3&lat=39.4797&lon=-0.3795');
+
+    await waitFor(() => expect(leaflet.map.setView).toHaveBeenCalledWith([39.4797, -0.3795], 17));
+    expect(leaflet.map.fitBounds).not.toHaveBeenCalled();
+  });
+
   it('«Ver en el mapa»: avisa si la especie no tiene ejemplares en el área', async () => {
     Object.defineProperty(navigator, 'permissions', {
       configurable: true,

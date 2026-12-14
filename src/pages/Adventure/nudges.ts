@@ -9,6 +9,9 @@ export interface NearbyNudge {
   speciesId: number
   name: string
   distance: number
+  /** Dónde está el ejemplar (para llevar al mapa). */
+  latitude?: number
+  longitude?: number
   /** Punto cardinal hacia el ejemplar: 'n', 'ne', 'e', 'se', 's', 'so', 'o', 'no'. */
   direction: Direction
 }
