@@ -187,6 +187,25 @@ describe('caza con semillas', () => {
       expect(calls.some((c) => c.path === '/aventura/cerca')).toBe(false)
     })
 
+    it('en el ordenador se gira con las flechas y se anda con ↑, igual que con la brújula y los pasos del móvil', async () => {
+      stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes, 'GET /species': () => catalog })
+      renderVirtual()
+      fireEvent.click(await screen.findByRole('button', { name: 'Ruta virtual 1' }))
+      expect(screen.getByText(/ordenador/i)).toBeInTheDocument()
+      const remaining = () => Number(/(\d+)\s*pasos/.exec(document.body.textContent ?? '')?.[1])
+      const before = remaining()
+      fireEvent.keyDown(window, { key: 'ArrowUp' })
+      fireEvent.keyDown(window, { key: 'ArrowUp' })
+      expect(remaining()).toBeLessThan(before)
+      // Girar de espaldas a la planta: andar hacia delante ya no la acerca.
+      for (let i = 0; i < 30; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
+      const turned = remaining()
+      fireEvent.keyDown(window, { key: 'ArrowUp' })
+      fireEvent.keyDown(window, { key: 'ArrowUp' })
+      expect(remaining()).toBeGreaterThan(turned)
+      expect(screen.getByRole('button', { name: 'Girar a la izquierda' })).toBeInTheDocument()
+    })
+
     it('cada paso del acelerómetro avanza como un toque de «Dar un paso»', async () => {
       stubBackend({ 'GET /aventura/estado': () => makeState(5), 'GET /aventura/rutas': () => routes, 'GET /species': () => catalog })
       renderVirtual()

@@ -117,12 +117,30 @@ export function SeedHunt() {
   const swipeStart = useRef<number | null>(null)
 
   // Ruta virtual: cada paso (acelerómetro o botón) avanza media zancada hacia donde mira el móvil.
-  useEffect(() => { headingRef.current = compass.heading }, [compass.heading])
+  // En el ordenador no hay brújula ni acelerómetro: el rumbo se simula con las flechas (o los botones ◀ ▶) y
+  // se anda con ↑ (o «Dar un paso»), de modo que la ruta se ve y se recorre igual que en el móvil.
+  const desktop = virtual && compass.heading === null && typeof navigator !== 'undefined' && !navigator.maxTouchPoints
+  const [deskHeading, setDeskHeading] = useState(0)
+  const heading = compass.heading ?? (desktop ? deskHeading : null)
+  useEffect(() => { headingRef.current = heading }, [heading])
   const stepForward = useCallback(() => {
     playStepSound()
     setVirtualPos((p) => moveAlong({ latitude: p.latitude, longitude: p.longitude }, headingRef.current ?? startHeading.current, STRIDE_METERS))
   }, [])
   const steps = useSteps(virtual && virtualIdx !== null && phase === 'search', stepForward)
+  const turn = useCallback((degrees: number) => setDeskHeading((h) => (h + degrees + 360) % 360), [])
+  useEffect(() => {
+    if (!desktop || virtualIdx === null) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft' || event.key === 'a') turn(-6)
+      else if (event.key === 'ArrowRight' || event.key === 'd') turn(6)
+      else if ((event.key === 'ArrowUp' || event.key === 'w') && phase === 'search') stepForward()
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [desktop, virtualIdx, phase, turn, stepForward])
   // Foto de cada especie para la ruta virtual: cada parada se ve como su planta.
   const [photos, setPhotos] = useState<Map<number, string>>(new Map())
   useEffect(() => {
@@ -261,13 +279,13 @@ export function SeedHunt() {
 
   // Con brújula la zona se queda anclada donde está la planta: se mueve al girar el móvil y,
   // si queda fuera de la vista, una flecha indica hacia qué lado girar. Sin sensor (ordenador) queda fija.
-  const delta = compass.heading !== null && position && target ? angleDelta(bearingBetween(position, target), compass.heading) : null
+  const delta = heading !== null && position && target ? angleDelta(bearingBetween(position, target), heading) : null
   const inView = delta === null || Math.abs(delta) <= FIELD_OF_VIEW / 2
   const offsetX = delta === null ? 0 : offsetForDelta(delta, typeof window === 'undefined' ? 390 : window.innerWidth)
 
   const route = virtual ? virtualRoute : position ? nearestRoute(routes, position) : null
   const screen = { width: typeof window === 'undefined' ? 390 : window.innerWidth, height: typeof window === 'undefined' ? 844 : window.innerHeight }
-  const projected = route && position ? projectStops(route, position, compass.heading, screen, virtual ? 20 : undefined) : []
+  const projected = route && position ? projectStops(route, position, heading, screen, virtual ? 20 : undefined) : []
 
   const name = target ? displayName(info.get(target.speciesId), target.scientificName, lang) : ''
   const direction = position && target ? directionBetween({ lat: position.latitude, lon: position.longitude }, { lat: target.latitude, lon: target.longitude }) : null
@@ -345,7 +363,15 @@ export function SeedHunt() {
               {(compass.needsPermission || steps.needsPermission) && (
                 <button type="button" onClick={() => { void compass.request(); void steps.request() }} className="rounded-full border-2 border-white/80 px-4 py-1.5 text-caption font-bold active:scale-95">{t('adv.virtual.sensors')}</button>
               )}
-              <button type="button" onClick={stepForward} className="rounded-full bg-white px-6 py-3 font-bold text-[#0B4F52] active:scale-95">{t('adv.virtual.step')}</button>
+              {desktop && (
+                <div className="flex items-center gap-3">
+                  <button type="button" onClick={() => turn(-12)} aria-label={t('adv.virtual.turnLeft')} className="grid size-11 place-items-center rounded-full border-2 border-white/80 font-bold active:scale-95">◀</button>
+                  <button type="button" onClick={stepForward} className="rounded-full bg-white px-6 py-3 font-bold text-[#0B4F52] active:scale-95">{t('adv.virtual.step')}</button>
+                  <button type="button" onClick={() => turn(12)} aria-label={t('adv.virtual.turnRight')} className="grid size-11 place-items-center rounded-full border-2 border-white/80 font-bold active:scale-95">▶</button>
+                </div>
+              )}
+              {desktop && <p className="text-caption text-white/80">{t('adv.virtual.desktop')}</p>}
+              {!desktop && <button type="button" onClick={stepForward} className="rounded-full bg-white px-6 py-3 font-bold text-[#0B4F52] active:scale-95">{t('adv.virtual.step')}</button>}
             </>
           )
         )}
