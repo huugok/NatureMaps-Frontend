@@ -30,6 +30,8 @@ const screens = (
       <Route path="/alumno" element={<StudentAccessPage />} />
     </Route>
     <Route path="/alumno/listo" element={<StudentWelcomePage />} />
+    <Route path="/alumno/sesion" element={<StudentWelcomePage />} />
+    <Route path="/profesor" element={<p>Panel del Profesor</p>} />
     <Route path="/" element={<HomeRedirect />} />
     <Route element={<RequireAccount />}>
       <Route path="/inicio" element={<p>Pantalla de inicio</p>} />
@@ -102,16 +104,26 @@ describe('acceso: inicio, modo y login', () => {
     expect(prefs().mode).toBe('aventura')
   })
 
-  it('Académico: el profesor entra en el modo educativo sin sobrescribir su modo personal en BD', async () => {
+  it('Académico: el profesor con @edu.gva.es entra al Panel del Profesor sin sobrescribir su modo personal en BD', async () => {
     vi.spyOn(authService, 'login').mockResolvedValue(TEST_TEACHER)
     const updateMode = vi.spyOn(authService, 'updateMode')
     renderAt('/login/academico')
-    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profe@test.es' } })
-    fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profesor.test@edu.gva.es' } })
+    fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'Docente2026!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
-    expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(await screen.findByText('Panel del Profesor')).toBeInTheDocument()
     expect(prefs().mode).toBe('educativo')
     expect(updateMode).not.toHaveBeenCalled()
+  })
+
+  it('PA 4254: Académico rechaza correos personales (@gmail.com) con mensaje explicativo', () => {
+    const login = vi.spyOn(authService, 'login')
+    renderAt('/login/academico')
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profesor@gmail.com' } })
+    fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'Docente2026!' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/solo se permiten cuentas institucionales @edu\.gva\.es o equivalentes/i)
+    expect(login).not.toHaveBeenCalled()
   })
 
   it('profesor que alterna Académico y Personal conserva su modo personal y nunca cae a /modo', async () => {
@@ -120,17 +132,17 @@ describe('acceso: inicio, modo y login', () => {
     const updateMode = vi.spyOn(authService, 'updateMode')
 
     const academicRender = renderAt('/login/academico')
-    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profe@test.es' } })
-    fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profesor.test@edu.gva.es' } })
+    fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'Docente2026!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
-    expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(await screen.findByText('Panel del Profesor')).toBeInTheDocument()
     expect(prefs().mode).toBe('educativo')
     expect(updateMode).not.toHaveBeenCalled()
     academicRender.unmount()
 
     const personalRender = renderAt('/login/personal')
-    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profe@test.es' } })
-    fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profesor.test@edu.gva.es' } })
+    fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'Docente2026!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
     expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
     expect(prefs().mode).toBe('aventura')
@@ -140,19 +152,19 @@ describe('acceso: inicio, modo y login', () => {
     localStorage.clear()
     login.mockResolvedValueOnce({ ...TEST_TEACHER, mode: 'educativo' })
     renderAt('/login/personal')
-    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profe@test.es' } })
-    fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profesor.test@edu.gva.es' } })
+    fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'Docente2026!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
     expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
     expect(prefs().mode).toBe('descubridor')
     expect(updateMode).toHaveBeenCalledWith('descubridor')
   })
 
-  it('Académico: una cuenta que no es de profesor no entra', async () => {
-    vi.spyOn(authService, 'login').mockResolvedValue(TEST_USER)
+  it('Académico: una cuenta institucional que no es de profesor no entra', async () => {
+    vi.spyOn(authService, 'login').mockResolvedValue({ ...TEST_USER, email: 'alguien@edu.gva.es' })
     const logout = vi.spyOn(authService, 'logout').mockResolvedValue()
     renderAt('/login/academico')
-    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'paseante@test.es' } })
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'alguien@edu.gva.es' } })
     fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/no es de profesor/i)
@@ -356,16 +368,17 @@ describe('registro', () => {
     await waitFor(() => expect(JSON.parse(localStorage.getItem(authService.SESSION_STORAGE_KEY)!).mode).toBe('aventura'))
   })
 
-  it('Académico: hay que certificar que se es profesor y entra en el modo educativo', async () => {
+  it('Académico: exige correo institucional y certificar que se es profesor para ir al Panel del Profesor', async () => {
     const register = vi.spyOn(authService, 'register').mockResolvedValue(TEST_TEACHER)
     renderAt('/registro/academico')
     fill()
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profesor.test@edu.gva.es' } })
     fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/confirmar que eres profesor/i)
     fireEvent.click(screen.getByRole('checkbox', { name: /certifico que soy profesor/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-    expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
-    expect(register).toHaveBeenCalledWith(expect.objectContaining({ isTeacher: true }))
+    expect(await screen.findByText('Panel del Profesor')).toBeInTheDocument()
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ isTeacher: true, email: 'profesor.test@edu.gva.es' }))
     expect(prefs().mode).toBe('educativo')
   })
 
@@ -456,6 +469,15 @@ describe('acceso de alumnos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
     expect(screen.getByRole('alert')).toHaveTextContent(/entre 4 y 12/i)
     expect(studentLogin).not.toHaveBeenCalled()
+  })
+
+  it('PA 4254: si el docente introduce @edu.gva.es en acceso de alumnos sugiere ir al acceso de profesor', () => {
+    renderAt('/alumno')
+    fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profesor.test@edu.gva.es' } })
+    expect(screen.getByText(/cuenta institucional detectada/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /acceder como profesor/i }))
+    expect(screen.getByRole('heading', { name: /acceso del profesorado/i })).toBeInTheDocument()
+    expect(screen.getByLabelText(/correo electrónico/i)).toHaveValue('profesor.test@edu.gva.es')
   })
 
   it('un alumno no entra en el resto de la app y puede cerrar sesión', async () => {

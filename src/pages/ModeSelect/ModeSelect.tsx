@@ -29,7 +29,7 @@ export function ModeSelect() {
             onClick={() => {
               setMode(m.mode)
               rememberMode(m.mode)
-              navigate('/inicio', { replace: true })
+              navigate(m.mode === 'educativo' ? '/profesor' : '/inicio', { replace: true })
             }}
           />
         ))}
