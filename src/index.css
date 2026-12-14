@@ -1299,3 +1299,114 @@
   -webkit-mask-image: linear-gradient(to right, black 58%, transparent 100%);
   mask-image: linear-gradient(to right, black 58%, transparent 100%);
 }
+
+/* Carta botánica de la captura: marco que brilla según la rareza de la planta. */
+.botanic-card {
+  --frame: linear-gradient(145deg, #8cc7a1, #3f8a5f);
+  position: relative;
+  width: 12rem;
+  padding: 5px;
+  border-radius: 1.1rem;
+  background: var(--frame);
+  box-shadow: 0 10px 28px oklch(0.3 0.05 160 / 0.28);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.botanic-card[data-rarity='poco-comun'] {
+  --frame: linear-gradient(145deg, #7fd0d4, #29a5aa 45%, #e9d28a);
+}
+
+.botanic-card[data-rarity='rara'] {
+  --frame: conic-gradient(from 20deg, #f2d36b, #fff3c4, #d9a830, #fbe7a1, #b8892b, #f2d36b);
+  box-shadow: 0 0 0 1px #f2d36b66, 0 10px 32px #d9a83066;
+}
+
+.botanic-card-inner {
+  border-radius: 0.8rem;
+  padding: 0.6rem 0.6rem 0.7rem;
+  text-align: center;
+  background: linear-gradient(180deg, #fbf6e9, #f1e7cc);
+}
+
+.botanic-card-photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 4.2;
+  overflow: hidden;
+  border-radius: 0.55rem;
+  background: #e6dfc6;
+  box-shadow: inset 0 0 0 1px #8a6a3b40;
+}
+
+.botanic-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, oklch(1 0 0 / 0.55) 50%, transparent 62%);
+  transform: translateX(-120%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .botanic-card {
+    animation: botanic-card-in 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  }
+  .botanic-card::after {
+    animation: botanic-card-shine 3.2s ease-in-out 0.8s infinite;
+  }
+  .botanic-card[data-rarity='comun']::after {
+    animation-iteration-count: 1;
+  }
+}
+
+@keyframes botanic-card-in {
+  0% { opacity: 0; transform: translateY(18px) rotate(-3deg) scale(0.9); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes botanic-card-shine {
+  0% { transform: translateX(-120%); }
+  55%, 100% { transform: translateX(120%); }
+}
+
+/* Pétalos y flor al registrar una planta: salen del centro y se desvanecen. */
+.capture-bloom {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.capture-bloom-petal,
+.capture-bloom-spirit {
+  grid-area: 1 / 1;
+}
+
+.capture-bloom-petal {
+  border-radius: 80% 0 80% 0;
+  opacity: 0;
+  animation: capture-petal 1.9s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.capture-bloom-spirit {
+  color: #f59ab3;
+  filter: drop-shadow(0 0 10px #ffffffcc);
+  opacity: 0;
+  animation: capture-spirit 1.8s ease-out both;
+}
+
+@keyframes capture-petal {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(0.4); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1); }
+}
+
+@keyframes capture-spirit {
+  0% { opacity: 0; transform: scale(0.3) rotate(-30deg); }
+  35% { opacity: 1; transform: scale(1.25) rotate(8deg); }
+  100% { opacity: 0; transform: translateY(-40px) scale(1.5) rotate(20deg); }
+}

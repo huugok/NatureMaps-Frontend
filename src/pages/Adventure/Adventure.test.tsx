@@ -428,6 +428,20 @@ describe('modo aventura', () => {
     expect(screen.getByText('¡Nuevo logro: Cazadora!')).toBeInTheDocument()
   })
 
+  it('una planta registrada se enseña como carta botánica con su rareza y el estallido de pétalos', async () => {
+    stubBackend({
+      'GET /aventura/catalogo': () => ({
+        species: [1, 2, 3, 4, 5, 6].map((n) => ({ speciesId: n, scientificName: `Sp ${n}`, locations: n * 10, captured: false, capturedAt: null })),
+        captured: 0, total: 120, energy: { left: 5, max: 5 },
+      }),
+    })
+    const result = { status: 'registrada', speciesId: 1, xp: 15, newAchievements: [], energy: { left: 4, max: 5 }, state: makeState() }
+    renderAt({ pathname: '/aventura/captura', state: { result, name: 'Naranjo', photo: null } })
+    expect(screen.getByText('Naranjo')).toBeInTheDocument()
+    expect(screen.getByTestId('capture-bloom')).toBeInTheDocument()
+    expect(await screen.findByText('Rara en València')).toBeInTheDocument()
+  })
+
   it('sobres de semillas: aviso del primero, contador, abrir con animación y +semillas', async () => {
     const before = makeState({ capturesEnabled: true, seeds: { unlocked: true, packs: 1, seeds: 0, perHunt: 5 } })
     const after = makeState({ capturesEnabled: true, seeds: { unlocked: true, packs: 0, seeds: 8, perHunt: 5 } })

@@ -1,12 +1,17 @@
 import { CheckCircle2, Info, Leaf, Sprout, ZapOff } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
+import { getAdventureCatalog } from '../../services/adventure'
 import type { CaptureResult } from '../../services/adventure'
 import { AdventureButton, AdventureShell } from './AdventureShell'
 import { EnergyChip } from './EnergyChip'
 import { playAchievementSound, playRewardSound } from './music'
 import { achievementName } from './names'
+import { BotanicalCard } from './BotanicalCard'
+import { CaptureBloom } from './CaptureBloom'
+import { rarityOf } from './rarity'
+import type { Rarity } from './rarity'
 
 export interface CaptureResultState {
   result: CaptureResult
@@ -30,6 +35,20 @@ export function CaptureResultPage() {
   useEffect(() => { if (registered) playRewardSound() }, [registered])
   const won = (data?.result?.newAchievements.length ?? 0) > 0
   useEffect(() => { if (won) playAchievementSound(registered ? 0.8 : 0) }, [won, registered])
+  // Rareza: se calcula con el catálogo; mientras llega (o si falla) la carta sale como común.
+  const [rarity, setRarity] = useState<Rarity>('comun')
+  const speciesId = data?.result?.speciesId ?? null
+  useEffect(() => {
+    if (!registered || speciesId === null) return
+    let cancelled = false
+    getAdventureCatalog()
+      .then((catalog) => {
+        const entry = catalog.species.find((s) => s.speciesId === speciesId)
+        if (!cancelled && entry) setRarity(rarityOf(entry.locations, catalog.species.map((s) => s.locations)))
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [registered, speciesId])
   if (!data?.result) return <Navigate to="/aventura/juego" replace />
   const { result, name, photo } = data
   const Icon = ICONS[result.status]
@@ -38,7 +57,12 @@ export function CaptureResultPage() {
   return (
     <AdventureShell title={t(`adv.capture.${result.status}.title`)} back="/aventura/juego" background={result.state.profile?.applied.background}>
       <div className="adv-glass flex flex-col items-center gap-3 rounded-card p-5 text-center">
-        {photo
+        {registered ? (
+          <div className="relative flex justify-center py-2">
+            <CaptureBloom />
+            <BotanicalCard name={name} photo={photo} rarity={rarity} rarityLabel={t(`adv.rarity.${rarity}`)} />
+          </div>
+        ) : photo
           ? <img src={photo} alt="" className="size-40 rounded-card object-cover shadow-raised" />
           : <Icon size={48} aria-hidden="true" />}
         <p className="text-pretty font-bold">{t(`adv.capture.${result.status}.desc`, { name })}</p>
