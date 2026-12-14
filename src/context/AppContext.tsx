@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { dictionaries, type StringKey } from '../i18n/strings'
 import { readLanguagePreference, saveLanguagePreference } from '../services/languagePreference'
+import { DEFAULT_NEARBY_RADIUS, saveNearbyRadius } from '../services/nearby'
+import {
+  clearUserPreferences,
+  DEFAULT_USER_PREFERENCES,
+  readUserPreferences,
+  saveUserPreferences,
+} from '../services/userPreferences'
 import type { Mode } from '../types'
 import type { Language } from '../types/language'
+import type { UserPreferences } from '../services/userPreferences'
 import { AppContext, type AppState } from './state'
 
 // Estado global: modo e idioma. El modo se guarda en naturemaps:prefs; el
@@ -22,6 +30,7 @@ function loadMode(): Mode | null {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<Mode | null>(loadMode)
   const [lang, setLangState] = useState<Language>(readLanguagePreference)
+  const [preferences, setPreferences] = useState<UserPreferences>(readUserPreferences)
 
   useEffect(() => {
     try {
@@ -42,6 +51,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLangState(next)
   }, [])
 
+  const updatePreferences = useCallback((next: Partial<UserPreferences>) => {
+    setPreferences((current) => {
+      const updated = { ...current, ...next }
+      saveUserPreferences(updated)
+      return updated
+    })
+  }, [])
+
+  const resetPreferences = useCallback(() => {
+    setMode(null)
+    setLang('es')
+    setPreferences(DEFAULT_USER_PREFERENCES)
+    clearUserPreferences()
+    saveNearbyRadius(DEFAULT_NEARBY_RADIUS)
+  }, [setLang])
+
   const t = useCallback(
     (key: StringKey, vars?: Record<string, string | number>) => {
       let text = dictionaries[lang][key] ?? dictionaries.es[key] ?? key
@@ -56,8 +81,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AppState>(
-    () => ({ mode, setMode, lang, setLang, t }),
-    [mode, lang, setLang, t],
+    () => ({ mode, setMode, lang, setLang, preferences, updatePreferences, resetPreferences, t }),
+    [mode, lang, setLang, preferences, updatePreferences, resetPreferences, t],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

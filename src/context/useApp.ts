@@ -1,5 +1,6 @@
 import { useContext } from 'react'
 import { dictionaries } from '../i18n/strings'
+import { DEFAULT_USER_PREFERENCES } from '../services/userPreferences'
 import type { AppState } from './state'
 import { AppContext } from './state'
 
@@ -12,6 +13,9 @@ const fallback: AppState = {
   setMode: () => {},
   lang: 'es',
   setLang: () => {},
+  preferences: DEFAULT_USER_PREFERENCES,
+  updatePreferences: () => {},
+  resetPreferences: () => {},
   t: (key, vars) => {
     let text = dictionaries.es[key] ?? key
     if (vars) {

@@ -49,6 +49,7 @@ import {
 } from './pages/Auth';
 import { NotFound } from './pages/NotFound';
 import { RoutesList } from './pages/RoutesList';
+import { RouteCreate } from './pages/RouteCreate/RouteCreate';
 import { RouteDetail } from './pages/RouteDetail';
 import { routeStopToPlantPin } from './pages/Map/routeOverlay';
 import type { RouteStop } from './services/routes';
@@ -492,6 +493,7 @@ export default function App() {
                 }
               />
               <Route path="/rutas" element={<RoutesList />} />
+              <Route path="/rutas/nueva" element={<RouteCreate />} />
               <Route path="/floracion" element={<FloweringPlants onSelectSpecies={(item) => {
                 setFicha({ species: fichaDesdeItemLista(item, lang), identification: null });
                 getSpeciesDetail(item.id, lang)

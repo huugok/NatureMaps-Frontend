@@ -7,6 +7,7 @@ vi.setConfig({ testTimeout: 15000 });
 import '@testing-library/jest-dom/vitest';
 import { AppContext } from '../../context/state';
 import type { AppState } from '../../context/state';
+import { DEFAULT_USER_PREFERENCES } from '../../services/userPreferences';
 import { dictionaries } from '../../i18n/strings';
 import type { Mode } from '../../types';
 import { MapPage } from './MapPage';
@@ -24,6 +25,9 @@ function appStateWith(mode: Mode | null): AppState {
     setMode: () => {},
     lang: 'es',
     setLang: () => {},
+    preferences: DEFAULT_USER_PREFERENCES,
+    updatePreferences: () => {},
+    resetPreferences: () => {},
     t: (key, vars) => {
       let text = dictionaries.es[key] ?? key;
       if (vars) {
@@ -42,6 +46,7 @@ const leaflet = vi.hoisted(() => {
     off: vi.fn(),
     remove: vi.fn(),
     setView: vi.fn(),
+    invalidateSize: vi.fn(),
     flyTo: vi.fn(),
     fitBounds: vi.fn(),
     getZoom: vi.fn(() => 15),
