@@ -448,6 +448,19 @@ describe('modo aventura', () => {
     expect(await screen.findByText('Rara en València')).toBeInTheDocument()
   })
 
+  it('la carta enseña la foto del catálogo cuando la planta llega de la ruta sin foto propia', async () => {
+    stubBackend({
+      'GET /aventura/catalogo': () => ({
+        species: [{ speciesId: 1, scientificName: 'Citrus x aurantium', locations: 10, captured: true, capturedAt: null }],
+        captured: 1, total: 120, energy: { left: 5, max: 5 },
+      }),
+      'GET /species': () => ({ returned: 1, species: [{ id: 1, scientificName: 'Citrus x aurantium', names: [], image: { url: 'https://example.org/naranjo.jpg' } }] }),
+    })
+    const result = { status: 'registrada', speciesId: 1, xp: 15, newAchievements: [], energy: { left: 4, max: 5 }, state: makeState() }
+    const { container } = renderAt({ pathname: '/aventura/captura', state: { result, name: 'Naranjo', photo: null } })
+    await waitFor(() => expect(container.querySelector('.botanic-card img[src="https://example.org/naranjo.jpg"]')).not.toBeNull())
+  })
+
   it('sobres de semillas: aviso del primero, contador, abrir con animación y +semillas', async () => {
     const before = makeState({ capturesEnabled: true, seeds: { unlocked: true, packs: 1, seeds: 0, perHunt: 5 } })
     const after = makeState({ capturesEnabled: true, seeds: { unlocked: true, packs: 0, seeds: 8, perHunt: 5 } })

@@ -10,7 +10,9 @@ import { playAchievementSound, playRewardSound } from './music'
 import { achievementName } from './names'
 import { BotanicalCard } from './BotanicalCard'
 import { CaptureBloom } from './CaptureBloom'
+import { useSpeciesInfo } from './catalogNames'
 import { rarityOf } from './rarity'
+import { catalogPhoto } from './virtualRoute'
 import type { Rarity } from './rarity'
 
 export interface CaptureResultState {
@@ -37,6 +39,8 @@ export function CaptureResultPage() {
   useEffect(() => { if (won) playAchievementSound(registered ? 0.8 : 0) }, [won, registered])
   // Rareza: se calcula con el catálogo; mientras llega (o si falla) la carta sale como común.
   const [rarity, setRarity] = useState<Rarity>('comun')
+  const [scientificName, setScientificName] = useState<string | null>(null)
+  const info = useSpeciesInfo(lang)
   const speciesId = data?.result?.speciesId ?? null
   useEffect(() => {
     if (!registered || speciesId === null) return
@@ -44,13 +48,18 @@ export function CaptureResultPage() {
     getAdventureCatalog()
       .then((catalog) => {
         const entry = catalog.species.find((s) => s.speciesId === speciesId)
-        if (!cancelled && entry) setRarity(rarityOf(entry.locations, catalog.species.map((s) => s.locations)))
+        if (cancelled || !entry) return
+        setRarity(rarityOf(entry.locations, catalog.species.map((s) => s.locations)))
+        setScientificName(entry.scientificName)
       })
       .catch(() => {})
     return () => { cancelled = true }
   }, [registered, speciesId])
   if (!data?.result) return <Navigate to="/aventura/juego" replace />
-  const { result, name, photo } = data
+  const { result, name } = data
+  // Tu foto manda; si la planta llega de la ruta (sin foto tuya), se enseña la del catálogo.
+  const item = speciesId === null ? undefined : info.get(speciesId)
+  const photo = data.photo ?? (scientificName ? catalogPhoto(scientificName, item?.image?.url) : item?.image?.url) ?? null
   const Icon = ICONS[result.status]
   const form = result.state.profile?.titleForm ?? 'neutro'
 
