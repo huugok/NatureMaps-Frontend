@@ -18,6 +18,8 @@ export function authErrorMessage(
 ): string {
   if (!(error instanceof AuthError)) return t('auth.error.generic')
   if (error.status === 0) return t(typeof navigator !== 'undefined' && navigator.onLine === false ? 'auth.error.offline' : 'auth.error.network')
+  if (error.code === 'INSTITUTIONAL_EMAIL_REQUIRED') return t('auth.academic.institutionalOnly')
+  if (error.code === 'NOT_TEACHER') return t('auth.academic.notTeacher')
   if (error.status === 401) return t(unauthorizedKey)
   if (error.status === 409) return t('auth.error.emailTaken')
   if (error.status === 429) return t('auth.error.tooMany')

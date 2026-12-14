@@ -7,7 +7,7 @@ import type { AccountUser, SessionUser } from '../types/auth'
 
 /** Cuenta personal con sesión iniciada: la que usan por defecto los tests de la app. */
 export const TEST_USER: AccountUser = { kind: 'user', id: 1, name: 'Paseante', email: 'paseante@test.es', role: 'usuario' }
-export const TEST_TEACHER: AccountUser = { kind: 'user', id: 2, name: 'Profe', email: 'profe@test.es', role: 'profesor' }
+export const TEST_TEACHER: AccountUser = { kind: 'user', id: 2, name: 'Profesora Ana', email: 'profesor.test@edu.gva.es', role: 'profesor' }
 
 /**
  * Renderiza dentro de un router en memoria, del estado global de la app y de la sesión.

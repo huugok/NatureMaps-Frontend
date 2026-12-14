@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
-import { EMAIL_PATTERN, PASSWORD_MIN_LENGTH, register } from '../../services/auth'
+import { EMAIL_PATTERN, isInstitutionalTeacherEmail, PASSWORD_MIN_LENGTH, register } from '../../services/auth'
 import { AuthButton, AuthCheckbox, AuthError, AuthField } from './AuthControls'
 import { AuthLayout } from './AuthLayout'
 import { LegalSheet, type LegalDoc } from './LegalSheet'
@@ -51,6 +51,7 @@ export function RegisterPage({ scope }: RegisterPageProps) {
     if (name.trim().length === 0) errors.name = t('auth.error.required')
     if (email.trim().length === 0) errors.email = t('auth.error.required')
     else if (!EMAIL_PATTERN.test(email.trim())) errors.email = t('auth.error.emailInvalid')
+    else if (academic && !isInstitutionalTeacherEmail(email.trim())) errors.email = t('auth.academic.institutionalOnly')
     if (password.length === 0) errors.password = t('auth.error.required')
     else if (password.length < PASSWORD_MIN_LENGTH) errors.password = t('auth.error.passwordShort')
     if (confirm.length === 0) errors.confirm = t('auth.error.required')
@@ -99,7 +100,7 @@ export function RegisterPage({ scope }: RegisterPageProps) {
           name="email"
           autoComplete="email"
           inputMode="email"
-          placeholder={t('auth.emailPlaceholder')}
+          placeholder={academic ? t('auth.academic.emailPlaceholder') : t('auth.emailPlaceholder')}
           value={email}
           error={fieldErrors.email}
           onChange={(event) => {

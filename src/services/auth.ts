@@ -12,10 +12,12 @@ export const SESSION_STORAGE_KEY = 'naturemaps:session'
 /** Error de la API con su estado HTTP; `status` 0 = sin conexión con el servidor. */
 export class AuthError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  readonly code?: string
+  constructor(status: number, message: string, code?: string) {
     super(message)
     this.name = 'AuthError'
     this.status = status
+    this.code = code
   }
 }
 
@@ -32,13 +34,15 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   }
   if (!res.ok) {
     let message = `${init.method ?? 'GET'} ${path} → ${res.status}`
+    let code: string | undefined
     try {
-      const data = (await res.json()) as { error?: unknown }
+      const data = (await res.json()) as { error?: unknown; code?: unknown }
       if (typeof data.error === 'string') message = data.error
+      if (typeof data.code === 'string') code = data.code
     } catch {
       /* respuesta sin JSON */
     }
-    throw new AuthError(res.status, message)
+    throw new AuthError(res.status, message, code)
   }
   return res
 }
@@ -48,8 +52,8 @@ async function postUser(path: string, body: Record<string, unknown>): Promise<Se
   return ((await res.json()) as { user: SessionUser }).user
 }
 
-export function login(email: string, password: string): Promise<SessionUser> {
-  return postUser('/auth/login', { email, password })
+export function login(email: string, password: string, scope?: 'personal' | 'academico'): Promise<SessionUser> {
+  return postUser('/auth/login', scope ? { email, password, scope } : { email, password })
 }
 
 /** `acceptTerms`: casilla de condiciones de uso y política de privacidad (el backend la exige). */
@@ -100,8 +104,19 @@ export function storeUser(user: SessionUser | null) {
 
 /** Validaciones del formulario, las mismas que aplica el backend. */
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const INSTITUTIONAL_EMAIL_PATTERN = /@(?:[a-z0-9-]+\.)*edu(?:\.[a-z]{2,})*$|@(?:[a-z0-9-]+\.)*gva\.es$|@(?:[a-z0-9-]+\.)*(?:upv|uv|ua|uji|umh)\.es$/i
 export const PASSWORD_MIN_LENGTH = 8
 export const CLASS_CODE_PATTERN = /^[A-Z0-9]{4,12}$/
+
+export function isInstitutionalTeacherEmail(value: string): boolean {
+  return INSTITUTIONAL_EMAIL_PATTERN.test(value.trim().toLowerCase())
+}
+
+/** Devuelve el dominio con @ (ej. «@edu.gva.es») para el badge del Panel del Profesor. */
+export function emailDomainOf(value: string): string {
+  const at = value.trim().lastIndexOf('@')
+  return at >= 0 ? value.trim().slice(at).toLowerCase() : '@edu.gva.es'
+}
 
 export function normalizeClassCode(value: string): string {
   return value.replace(/[\s-]/g, '').toUpperCase()

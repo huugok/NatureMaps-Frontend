@@ -25,6 +25,16 @@ export function RequireAccount() {
   return <Outlet />
 }
 
+/** Protege las pantallas exclusivas del Panel del Profesor (/profesor/*). */
+export function RequireTeacher() {
+  const { user } = useAuth()
+  const { mode } = useApp()
+  if (!user) return <Navigate to="/bienvenida" replace />
+  if (user.role === 'alumno') return <Navigate to="/alumno/sesion" replace />
+  if (user.role !== 'profesor') return <Navigate to={homePath(user, mode)} replace />
+  return <Outlet />
+}
+
 /** Pantallas de acceso: con sesión iniciada se va directo a la pantalla de su modo. */
 export function PublicOnly() {
   const { user } = useAuth()

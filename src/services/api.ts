@@ -15,8 +15,8 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
   return res.json() as Promise<T>
 }
 
-/** Escritura genérica (POST/PUT/DELETE) con cookies y mensaje de error del backend. */
-export async function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T | null> {
+/** Escritura genérica (POST/PUT/PATCH/DELETE) con cookies y mensaje de error del backend. */
+export async function apiSend<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T | null> {
   const res = await fetch(`${API_URL}${path}`, {
     method,
     credentials: 'include',

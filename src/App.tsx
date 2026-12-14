@@ -28,11 +28,20 @@ import {
   PublicOnly,
   RegisterPage,
   RequireAccount,
+  RequireTeacher,
   ScopeSelectPage,
   StudentAccessPage,
   StudentWelcomePage,
   WelcomePage,
 } from './pages/Auth';
+import { StudentSessionPage } from './pages/StudentSession';
+import {
+  TeacherPanelPage,
+  TeacherQuizEditorPage,
+  TeacherResultsPage,
+  TeacherRoutePickerPage,
+  TeacherStudentPreviewPage,
+} from './pages/TeacherPanel';
 import { NotFound } from './pages/NotFound';
 import { RoutesList } from './pages/RoutesList';
 import { RouteCreate } from './pages/RouteCreate/RouteCreate';
@@ -412,6 +421,18 @@ export default function App() {
                 <Route path="/alumno" element={<StudentAccessPage />} />
               </Route>
               <Route path="/alumno/listo" element={<StudentWelcomePage />} />
+              <Route path="/alumno/sesion" element={<StudentSessionPage />} />
+            </Route>
+
+            {/* Panel del Profesor y gestión educativa (NM-31 · PA 4254–4257). */}
+            <Route element={<RequireTeacher />}>
+              <Route element={<FullLayout />}>
+                <Route path="/profesor" element={<TeacherPanelPage />} />
+                <Route path="/profesor/rutas" element={<TeacherRoutePickerPage />} />
+                <Route path="/profesor/test" element={<TeacherQuizEditorPage />} />
+                <Route path="/profesor/resultados" element={<TeacherResultsPage />} />
+                <Route path="/profesor/vista-alumno" element={<TeacherStudentPreviewPage />} />
+              </Route>
             </Route>
 
             <Route element={<RequireAccount />}>
