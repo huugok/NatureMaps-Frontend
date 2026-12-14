@@ -284,6 +284,44 @@ export function playAchievementSound(delay = 0, volume = 0.14) {
 }
 
 /**
+ * Destellos suaves que acompañan la pantalla de un logro mientras sigue abierta: tras la fanfarria
+ * (`after` segundos) repite un arpegio brillante y bajito cada par de segundos hasta que se llama
+ * a la función que devuelve (al cerrar la pantalla). Suena aunque la música de fondo esté en pausa.
+ */
+export function startAchievementShimmer(after = 2.4, every = 2.2, volume = 0.06): () => void {
+  const ctx = effectsContext()
+  if (!ctx) return () => {}
+  const master = ctx.createGain()
+  master.gain.value = volume
+  master.connect(ctx.destination)
+  const sparkle = () => {
+    const start = ctx.currentTime + 0.02
+    ;[[22, 0], [26, 0.14], [29, 0.28], [34, 0.42]].forEach(([semitone, at]) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.value = 440 * 2 ** (semitone / 12)
+      gain.gain.setValueAtTime(0, start + at)
+      gain.gain.linearRampToValueAtTime(1, start + at + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.001, start + at + 0.7)
+      osc.connect(gain).connect(master)
+      osc.start(start + at)
+      osc.stop(start + at + 0.75)
+    })
+  }
+  let interval: number | undefined
+  const first = window.setTimeout(() => {
+    sparkle()
+    interval = window.setInterval(sparkle, every * 1000)
+  }, after * 1000)
+  return () => {
+    window.clearTimeout(first)
+    window.clearInterval(interval)
+    master.gain.setTargetAtTime(0, ctx.currentTime, 0.05)
+  }
+}
+
+/**
  * Sonido al lanzar una semilla: un «fiu» (ruido filtrado que sube de tono) y, al caer, un «plin» brillante.
  * Corto; suena aunque la música de fondo esté en pausa.
  */

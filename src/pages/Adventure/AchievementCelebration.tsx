@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import type { TitleForm } from '../../services/adventure'
 import type { Celebration } from './adventureState'
-import { playAchievementSound } from './music'
+import { playAchievementSound, startAchievementShimmer } from './music'
 import { ACHIEVEMENT_COLORS, FROM_ADVENTURE, achievementName, rewardName } from './names'
 
 const LEAVES = [
@@ -37,8 +37,12 @@ export function AchievementCelebration({ items, form, onClose }: { items: Celebr
   const level = items.find((i) => i.kind === 'level')
   const rewards = items.filter((i) => i.kind === 'reward')
 
-  // Medio segundo después, para no pisar el sonido de recoger una misión.
-  useEffect(() => { playAchievementSound(0.5) }, [])
+  // Medio segundo después, para no pisar el sonido de recoger una misión. La pantalla se queda abierta
+  // y los destellos siguen sonando hasta que la jugadora la cierra.
+  useEffect(() => {
+    playAchievementSound(0.5)
+    return startAchievementShimmer()
+  }, [])
 
   useEffect(() => {
     primary.current?.focus()
