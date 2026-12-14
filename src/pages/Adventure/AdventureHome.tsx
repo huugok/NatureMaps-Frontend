@@ -160,7 +160,8 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       title={t('adv.home.title')}
       background={profile.applied.background}
       actions={
-        <div className="flex gap-2">
+        // Fijo arriba a la derecha, igual que el contador de semillas (que queda a su izquierda).
+        <div className="fixed right-4 top-[calc(20px+var(--app-top-inset)+env(safe-area-inset-top,0px))] z-[1100] flex gap-2">
           {(
             <button
               type="button"
