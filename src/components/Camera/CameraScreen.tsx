@@ -98,8 +98,14 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
 
     void checkExistingPermission();
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void checkExistingPermission();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
       isMounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 

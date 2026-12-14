@@ -209,6 +209,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const [rememberedZone, setRememberedZone] = useState<string | null>(null);
   // Parques cuya tarjeta de descarga el usuario ha cerrado, y aviso de «descargado».
   const [dismissedDownloads, setDismissedDownloads] = useState<string[]>([]);
+  const [dismissedLocationBanner, setDismissedLocationBanner] = useState(false);
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const closeSavedToast = useCallback(() => setSavedToast(null), []);
   // Zona resaltada (`?zona=`): su caja reúne todos los polígonos del parque y
@@ -1930,19 +1931,52 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       </button>
 
       {locationPermission === 'denied' && (
-        <button
-          type="button"
-          onClick={() => navigate('/ajustes/permisos')}
-          aria-label={t('location.retryAria')}
-          title={t('location.retryAria')}
-          className="absolute right-4 bottom-36 z-[1000] flex h-12 w-12 items-center justify-center rounded-full bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <MapPinOff size={21} aria-hidden="true" />
-        </button>
+        <>
+          {!dismissedLocationBanner && (
+            <div
+              role="status"
+              className="absolute bottom-24 left-4 right-20 z-[1000] rounded-panel bg-surface/95 p-3.5 shadow-float ring-1 ring-hero-mist backdrop-blur-md"
+            >
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-warm/15 text-warm-strong">
+                  <MapPinOff size={16} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-small font-semibold text-ink">{t('location.deniedTitle')}</p>
+                  <p className="mt-0.5 text-caption text-muted text-pretty">{t('location.deniedBanner')}</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/ajustes/permisos')}
+                    className="mt-2 inline-flex min-h-8 cursor-pointer items-center rounded-full bg-hero-teal px-3 text-caption font-semibold text-on-accent hover:brightness-95"
+                  >
+                    {t('location.openSettings')}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDismissedLocationBanner(true)}
+                  aria-label={t('map.close')}
+                  className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-surface-2"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate('/ajustes/permisos')}
+            aria-label={t('location.retryAria')}
+            title={t('location.retryAria')}
+            className="absolute right-4 bottom-36 z-[1000] flex h-12 w-12 items-center justify-center rounded-full bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <MapPinOff size={21} aria-hidden="true" />
+          </button>
+        </>
       )}
 
       {locationPermission === 'prompt' && (
-        <div className="absolute inset-0 z-[1100]">
+        <div className="absolute inset-0 z-[1200]">
           <LocationPermissionPrompt onAllow={allowLocation} onDeny={denyLocation} onBack={canGoBack ? () => navigate(-1) : undefined} />
         </div>
       )}

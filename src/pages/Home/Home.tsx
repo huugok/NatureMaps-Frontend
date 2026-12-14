@@ -15,6 +15,8 @@ import {
   Route as RouteIcon,
   ScanLine,
   Sun,
+  Compass,
+  Gamepad2,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -333,6 +335,36 @@ export function Home() {
           </span>
         </div>
       </section>
+
+      {mode === 'aventura' && (
+        <section aria-label={t('home.aventura.badge')} className="mt-4 px-4">
+          <div className="rounded-panel bg-[#eefbe0] p-4 ring-1 ring-[#144c34]/12">
+            <div className="flex items-center gap-2 text-[#144c34]">
+              <Compass size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="text-caption font-semibold uppercase tracking-wide">{t('home.aventura.badge')}</span>
+            </div>
+            <p className="mt-1.5 font-display text-heading text-ink">{t('home.aventura.title')}</p>
+            <p className="mt-1 text-small text-muted text-pretty">{t('home.aventura.desc')}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                to="/escanear"
+                className="inline-flex min-h-10 items-center gap-2 rounded-full bg-hero-teal px-4 py-2 text-small font-semibold text-on-accent shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-ink active:scale-[0.98]"
+              >
+                <ScanLine size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{t('home.aventura.cta')}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => chooseMode('aventura')}
+                className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-surface px-4 py-2 text-small font-semibold text-hero-ink ring-1 ring-hero-teal shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-ink active:scale-[0.98]"
+              >
+                <Gamepad2 size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{t('home.aventura.play')}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section aria-label={t('home.routeCarousel')} className="mt-4">
         <h2 className="px-4 font-display text-[22px] leading-snug text-ink text-balance">

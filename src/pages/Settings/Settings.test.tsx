@@ -1,35 +1,69 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readBrowserPermission } from '../../services/browserPermissions'
 import { checkHealth } from '../../services/api'
 import { renderWithProviders, TEST_TEACHER } from '../../test/renderWithProviders'
 import { Settings } from './Settings'
 
 vi.mock('../../services/api', () => ({ checkHealth: vi.fn() }))
+vi.mock('../../services/browserPermissions', () => ({
+  readBrowserPermission: vi.fn(),
+  requestBrowserPermission: vi.fn(),
+}))
 
 const onBack = vi.fn()
 
 describe('Settings', () => {
   beforeEach(() => {
     localStorage.clear()
+    vi.mocked(readBrowserPermission).mockReset()
+    vi.mocked(readBrowserPermission).mockImplementation(async (kind) =>
+      kind === 'geolocation' ? 'granted' : 'denied',
+    )
     vi.mocked(checkHealth).mockReset()
+    vi.mocked(checkHealth).mockResolvedValue(true)
   })
 
-  it('enlaza al cambio de modo y al catálogo', async () => {
-    vi.mocked(checkHealth).mockResolvedValue(true)
+  it('muestra idioma, permisos y las opciones de la app', async () => {
     renderWithProviders(<Settings language="es" onBack={onBack} />)
+
+    expect(screen.getByText('Idioma base')).toBeInTheDocument()
+    expect(screen.getByText('Permisos')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Descargas' })).toHaveAttribute('href', '/ajustes/descargas')
-    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/inicio')
     expect(screen.getByRole('link', { name: /catálogo de componentes/i })).toHaveAttribute('href', '/componentes')
-    await screen.findByText('Conectado')
+    expect(screen.getByRole('link', { name: /idioma/i })).toHaveAttribute('href', '/ajustes/idioma')
+    expect(screen.getByRole('link', { name: /gestionar permisos/i })).toHaveAttribute('href', '/ajustes/permisos')
+
+    await waitFor(() => {
+      expect(screen.getByText('Concedido')).toBeInTheDocument()
+      expect(screen.getByText('Denegado')).toBeInTheDocument()
+    })
   })
 
-  it('muestra el idioma recibido y enlaza al selector', async () => {
-    vi.mocked(checkHealth).mockResolvedValue(true)
+  it('muestra el idioma recibido y permite cambiarlo y persistirlo al instante', async () => {
     renderWithProviders(<Settings language="va" onBack={onBack} />)
-    const link = screen.getByRole('link', { name: /idioma/i })
-    expect(link).toHaveAttribute('href', '/ajustes/idioma')
-    expect(screen.getByText('Valencià')).toBeInTheDocument()
-    await screen.findByText('Conectado')
+
+    expect(screen.getByRole('link', { name: /idioma/i })).toHaveTextContent('Valencià')
+    expect(screen.getByRole('button', { name: 'Valencià' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'English' }))
+
+    expect(localStorage.getItem('naturemaps.language')).toBe('en')
+    await waitFor(() => {
+      expect(screen.getByText('Base language')).toBeInTheDocument()
+    })
+  })
+
+  it('refleja el estado real de ubicación y cámara en la sección de permisos', async () => {
+    renderWithProviders(<Settings language="es" onBack={onBack} />)
+
+    expect(screen.getByText('Ubicación')).toBeInTheDocument()
+    expect(screen.getByText('Cámara')).toBeInTheDocument()
+
+    await waitFor(() => {
+      expect(screen.getByText('Concedido')).toBeInTheDocument()
+      expect(screen.getByText('Denegado')).toBeInTheDocument()
+    })
   })
 
   it('en modo aventura Ajustes usa el fondo y los colores del juego', async () => {
@@ -65,7 +99,7 @@ describe('Settings', () => {
   it('indica si el servidor no responde', async () => {
     vi.mocked(checkHealth).mockResolvedValue(false)
     renderWithProviders(<Settings language="es" onBack={onBack} />)
-    expect(screen.getByText('Comprobando…')).toBeInTheDocument()
+    expect(screen.getAllByText('Comprobando…').length).toBeGreaterThan(0)
     expect(await screen.findByText('Sin conexión')).toBeInTheDocument()
   })
 

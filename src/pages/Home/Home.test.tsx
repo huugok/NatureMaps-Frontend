@@ -335,4 +335,12 @@ describe('Home', () => {
     renderHome()
     expect(screen.getByText('Juego aventura')).toBeInTheDocument()
   })
+
+  it('el botón «Modo juego» de la tarjeta de aventura entra en el juego', async () => {
+    setMode('aventura')
+    renderChoosing()
+    expect(screen.getByRole('link', { name: /escanear ahora/i })).toHaveAttribute('href', '/escanear')
+    fireEvent.click(screen.getByRole('button', { name: 'Modo juego' }))
+    expect(await screen.findByText(/(Intro|Juego) aventura/)).toBeInTheDocument()
+  })
 })
