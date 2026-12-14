@@ -225,6 +225,14 @@ describe('modo aventura', () => {
     expect(calls.find((c) => c.path === '/aventura/pruebas')?.body).toEqual({ action: 'ruta' })
   })
 
+  it('el panel de pruebas simula el aviso de planta cercana del compañero', async () => {
+    const state = makeState({ testTools: true })
+    stubBackend({ 'GET /aventura/estado': () => state })
+    renderAt('/aventura/juego')
+    fireEvent.click(await screen.findByRole('button', { name: 'Probar aviso de planta cercana' }))
+    expect(await screen.findByRole('button', { name: 'Llévame al mapa' }, { timeout: 7000 })).toBeInTheDocument()
+  }, 10_000)
+
   it('la caza de prueba avisa cuando el backend dice que no queda energía', async () => {
     const state = makeState({ testTools: true })
     stubBackend({

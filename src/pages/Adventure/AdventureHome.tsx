@@ -56,6 +56,8 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
   const { t, lang } = useApp()
   const { user } = useAuth()
   const navigate = useNavigate()
+  // Solo pruebas: aviso de planta cercana simulado para ver al compañero sin salir de casa.
+  const [fakeNearby, setFakeNearby] = useState<NearbyNudge | null>(null)
   const profile = state.profile!
   const form = profile.titleForm
   const [guide, setGuide] = useState<number | null>(profile.guideSeen ? null : 1)
@@ -221,7 +223,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
         </section>
       )}
       {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
-      <Companion nearby={nearby} />
+      <Companion key={fakeNearby?.speciesId ?? 'real'} nearby={fakeNearby ?? nearby} />
       {state.capturesEnabled && state.seeds && guide === null && <SeedPacks seeds={state.seeds} onChange={onChange} />}
 
       <GuideSection step={2} active={guide}>
@@ -309,7 +311,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       </GuideSection>
 
       {state.testTools && <VirtualRouteCard />}
-      {state.testTools && <TestPanel onChange={onChange} />}
+      {state.testTools && <TestPanel onChange={onChange} onFakeNearby={() => setFakeNearby({ speciesId: -Date.now() % 1_000_000_000, name: t('adv.test.nearby.name'), distance: 120, latitude: 39.4699, longitude: -0.3763, direction: 'n' })} />}
 
       {dialog && (
         <RewardDialog
@@ -435,7 +437,7 @@ function VirtualRouteCard() {
   )
 }
 
-function TestPanel({ onChange }: { onChange: (s: AdventureState) => void }) {
+function TestPanel({ onChange, onFakeNearby }: { onChange: (s: AdventureState) => void; onFakeNearby: () => void }) {
   const { t } = useApp()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -460,6 +462,7 @@ function TestPanel({ onChange }: { onChange: (s: AdventureState) => void }) {
           {t(`adv.test.${action}`)}
         </AdventureButton>
       ))}
+      <AdventureButton variant="glass" disabled={busy} onClick={onFakeNearby}>{t('adv.test.nearby')}</AdventureButton>
       {error && <p role="alert" className="font-bold text-danger">{error}</p>}
     </section>
   )
