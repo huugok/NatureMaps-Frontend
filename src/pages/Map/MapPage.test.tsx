@@ -2203,4 +2203,45 @@ describe('MapPage', () => {
     unmount();
     delete (navigator as unknown as { permissions?: unknown }).permissions;
   });
+
+  it('NM-20: resumeRoute respeta prefers-reduced-motion desactivando animate en setView', async () => {
+    saveRouteProgress({
+      routeId: 2,
+      startedAt: 1700000000000,
+      currentStop: 1,
+      discoveredStopIds: [stopProgressId(sampleRoute2.stops[0]!)],
+      completed: false,
+    });
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (
+      String(url).includes('/routes/2')
+        ? { ok: true, json: async () => sampleRoute2 }
+        : { ok: true, json: async () => ({ nextOffset: null, trees: [] }) }
+    )) as unknown as typeof fetch);
+
+    try {
+      renderMap(<MapPage />, '/mapa?verRuta=2');
+      await screen.findByRole('button', { name: 'Reanudar ruta' });
+      leaflet.map.setView.mockClear();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Reanudar ruta' }));
+      expect(leaflet.map.setView).toHaveBeenCalledWith(
+        [sampleRoute2.stops[1]!.latitude, sampleRoute2.stops[1]!.longitude],
+        16,
+        { animate: false },
+      );
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });

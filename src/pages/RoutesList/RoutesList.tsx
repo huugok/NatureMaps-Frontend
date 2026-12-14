@@ -49,7 +49,7 @@ function themeIcon(theme: RouteTheme) {
 function RouteBadge({ children, solid = false }: { children: ReactNode; solid?: boolean }) {
   return (
     <span
-      className={`inline-flex shrink-0 self-start whitespace-nowrap rounded-full border px-2.5 py-0.5 text-caption font-bold tracking-wide ${
+      className={`inline-flex shrink-0 self-start whitespace-nowrap rounded-full border px-2.5 py-0.5 text-caption font-bold tracking-wide tabular-nums ${
         solid
           ? 'border-catalog-teal bg-catalog-teal text-on-accent'
           : 'border-catalog-line/70 bg-catalog-soft text-catalog-dark'

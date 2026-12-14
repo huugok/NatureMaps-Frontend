@@ -1543,7 +1543,10 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     keepBothVisibleRef.current = false;
     const target = (!gpsSignalLost ? livePosition : null) ?? derivedProgress?.nextStop ?? activeRouteDetail?.start ?? null;
     if (!target) return;
-    map.setView([target.latitude, target.longitude], Math.max(map.getZoom(), 16), { animate: true });
+    const reduceMotion = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.setView([target.latitude, target.longitude], Math.max(map.getZoom(), 16), { animate: !reduceMotion });
   }
 
   const clearRoute = () => {
@@ -2100,7 +2103,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
                     <span>
                       {t('map.nextStop')}: {derivedProgress.nextStop?.name ?? '—'}
                     </span>
-                    <span>
+                    <span className="tabular-nums">
                       {t('map.pendingStops', { n: derivedProgress.pendingCount })}
                     </span>
                   </div>

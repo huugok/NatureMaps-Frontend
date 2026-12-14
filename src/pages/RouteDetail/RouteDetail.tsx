@@ -205,7 +205,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
                 setApproachingRouteId(route.id);
                 navigate(`/mapa?verRuta=${route.id}&irAlInicio=1`);
               }}
-              className="mt-2 min-h-11 rounded-full bg-accent px-4 text-small font-bold text-on-accent"
+              className="mt-2 min-h-11 rounded-full bg-accent px-4 text-small font-bold text-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
             >
               {t('routes.goToRoute')}
             </button>
@@ -243,7 +243,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
                   setProgress(startRouteProgress(route.id));
                   navigate(`/mapa?verRuta=${route.id}`);
                 }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
               >
                 <RotateCcw size={16} aria-hidden="true" />
                 {t('routes.restart')}
@@ -259,7 +259,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
                 else saveRouteProgress(progress);
                 navigate(`/mapa?verRuta=${route.id}`);
               }}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
             >
               <Footprints size={16} aria-hidden="true" />
               {progress ? t('map.resumeRoute') : t('routes.start')}
@@ -268,7 +268,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
         )}
         {user?.kind === 'user' && (user.isAdmin === true || (route.userId !== 1 && route.userId === user.id)) && !editing && (
           <button type="button" onClick={() => setEditing(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-small font-bold text-accent shadow-raised">
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-small font-bold text-accent shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">
             <RouteIcon size={16} aria-hidden="true" />{t('routes.edit')}
           </button>
         )}

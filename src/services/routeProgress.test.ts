@@ -164,4 +164,30 @@ describe('routeProgress', () => {
     expect(loadRouteProgress(9)?.completed).toBe(true);
     expect(loadRouteProgress(9)?.discoveredStopIds).toHaveLength(3);
   });
+
+  it('cancelRouteProgress con 0 paradas descubiertas limpia la entrada del catálogo', () => {
+    startRouteProgress(12, 100);
+    setApproachingRouteId(12);
+    expect(loadRouteProgress(12)).not.toBeNull();
+
+    cancelRouteProgress(12);
+    expect(loadActiveRouteProgress()).toBeNull();
+    expect(loadApproachingRouteId()).toBeNull();
+    expect(loadRouteProgress(12)).toBeNull();
+    expect(isRouteInProgress(12, loadAllRouteProgress(), loadApproachingRouteId())).toBe(false);
+  });
+
+  it('deriveRouteProgress completa rutas circulares con parada inicial repetida al final', () => {
+    const circularStops: RouteStop[] = [stops[0]!, stops[1]!, stops[0]!];
+    const started = startRouteProgress(15, 100);
+    const done = markStopsDiscovered(started, circularStops, [0, 1]);
+    const derived = deriveRouteProgress(done, circularStops);
+
+    expect(derived.totalStops).toBe(3);
+    expect(derived.discoveredCount).toBe(3);
+    expect(derived.pendingCount).toBe(0);
+    expect(derived.percent).toBe(100);
+    expect(derived.completed).toBe(true);
+    expect(derived.nextStop).toBeNull();
+  });
 });

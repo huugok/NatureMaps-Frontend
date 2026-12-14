@@ -251,8 +251,15 @@ export function cancelRouteProgress(routeId: number): boolean {
   let ok = true;
   if (existing && !existing.completed) {
     const map = readAllMap();
-    map[String(routeId)] = { ...existing, completed: false };
-    if (!writeAllMap(map)) ok = false;
+    if (existing.discoveredStopIds.length === 0) {
+      if (String(routeId) in map) {
+        delete map[String(routeId)];
+        if (!writeAllMap(map)) ok = false;
+      }
+    } else {
+      map[String(routeId)] = { ...existing, completed: false };
+      if (!writeAllMap(map)) ok = false;
+    }
   }
   try {
     const active = loadActiveRouteProgress();
@@ -309,7 +316,10 @@ export function deriveRouteProgress(
   }
 
   const nextStopIndex = stops.findIndex((stop) => !discoveredKeys.has(stopProgressId(stop)));
-  const discoveredCount = discoveredKeys.size;
+  const discoveredCount = stops.reduce(
+    (count, stop) => (discoveredKeys.has(stopProgressId(stop)) ? count + 1 : count),
+    0,
+  );
   const pendingCount = Math.max(0, totalStops - discoveredCount);
   const completed = totalStops > 0 ? discoveredCount >= totalStops : Boolean(progress?.completed);
   const percent = totalStops > 0 ? Math.round((discoveredCount / totalStops) * 100) : completed ? 100 : 0;
