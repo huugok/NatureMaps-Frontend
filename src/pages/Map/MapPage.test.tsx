@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
@@ -59,7 +59,6 @@ const leaflet = vi.hoisted(() => {
     invalidateSize: vi.fn(),
     flyTo: vi.fn(),
     fitBounds: vi.fn(),
-    invalidateSize: vi.fn(),
     getZoom: vi.fn(() => 15),
     getCenter: vi.fn(() => ({ lat: 39.45, lng: -0.36 })),
     getBounds: vi.fn(() => ({
@@ -1979,5 +1978,229 @@ describe('MapPage', () => {
     expect(loadRouteProgress(2)?.completed).toBe(false);
     expect(loadRouteProgress(2)?.discoveredStopIds).toEqual(['poi-201', 'poi-202']);
     expect(getPaintedRoute()).toBeNull();
+  });
+
+  const sampleRoute2 = {
+    id: 2,
+    name: 'Monumentos del casco antiguo',
+    theme: 'cultural' as const,
+    shape: 'lineal' as const,
+    lengthCategory: 'corta' as const,
+    distanceMeters: 2300,
+    durationSeconds: 1900,
+    start: { latitude: 39.471, longitude: -0.376 },
+    description: 'Recorrido cultural.',
+    stopsCount: 2,
+    userId: 1,
+    origin: 'Predeterminado' as const,
+    stops: [
+      { kind: 'poi' as const, id: 201, name: 'Parada 1', latitude: 39.471, longitude: -0.376, speciesId: null },
+      { kind: 'poi' as const, id: 202, name: 'Parada 2', latitude: 39.485, longitude: -0.395, speciesId: null },
+    ],
+    path: [
+      { latitude: 39.471, longitude: -0.376 },
+      { latitude: 39.485, longitude: -0.395 },
+    ],
+  };
+
+  it('NM-20: al completar y desmontar antes de 10 s limpia sesión y ruta pintada y al remontar /mapa no la reactiva', async () => {
+    saveRouteProgress({
+      routeId: 2,
+      startedAt: 1700000000000,
+      currentStop: 1,
+      discoveredStopIds: [stopProgressId(sampleRoute2.stops[0]!)],
+      completed: false,
+    });
+    const fetchMock = vi.fn(async (url: string) => (
+      String(url).includes('/routes/2')
+        ? { ok: true, json: async () => sampleRoute2 }
+        : { ok: true, json: async () => ({ nextOffset: null, trees: [] }) }
+    ));
+    vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch);
+
+    vi.useFakeTimers();
+    try {
+      const view = renderMap(<MapPage />, '/mapa?verRuta=2');
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      expect(screen.getByText('2 paradas · 1/2 descubiertas')).toBeInTheDocument();
+
+      const onPosition = geo.watchPosition.mock.calls[0]?.[0] as ((p: unknown) => void) | undefined;
+      act(() => onPosition?.({ coords: { latitude: 39.485, longitude: -0.395, accuracy: 10 } }));
+
+      expect(screen.getByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).toBeInTheDocument();
+      expect(loadActiveRouteProgress()).toBeNull();
+      expect(loadRouteProgress(2)?.completed).toBe(true);
+
+      view.unmount();
+      expect(getPaintedRoute()).toBeNull();
+      act(() => { vi.advanceTimersByTime(10_000); });
+
+      fetchMock.mockClear();
+      renderMap(<MapPage />, '/mapa');
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      expect(getPaintedRoute()).toBeNull();
+      expect(loadActiveRouteProgress()).toBeNull();
+      expect(screen.queryByRole('heading', { name: sampleRoute2.name })).not.toBeInTheDocument();
+      expect(screen.queryByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).not.toBeInTheDocument();
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/routes/2'))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('NM-20: abrir ?verRuta=2&irAlInicio=1 en una ruta ya completada no marca approachingRouteId', async () => {
+    saveRouteProgress({
+      routeId: 2,
+      startedAt: 1700000000000,
+      currentStop: 2,
+      discoveredStopIds: sampleRoute2.stops.map(stopProgressId),
+      completed: true,
+    });
+    finishRouteProgress(2);
+
+    const access = {
+      distanceMeters: 150,
+      durationSeconds: 110,
+      start: sampleRoute2.start,
+      path: [
+        { latitude: 39.4722, longitude: -0.376 },
+        { latitude: 39.471, longitude: -0.376 },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('/routes/2/directions')) return { ok: true, json: async () => access };
+      if (String(url).includes('/routes/2')) return { ok: true, json: async () => sampleRoute2 };
+      return { ok: true, json: async () => ({ nextOffset: null, trees: [] }) };
+    }) as unknown as typeof fetch);
+
+    withPosition(39.4722, -0.376);
+    renderMap(<MapPage />, '/mapa?verRuta=2&irAlInicio=1');
+
+    expect(await screen.findByText(/Hasta el inicio:/)).toBeInTheDocument();
+    expect(loadApproachingRouteId()).toBeNull();
+  });
+
+  it('NM-20: con señal GPS perdida, «Reanudar ruta» centra en nextStop y no en la posición obsoleta', async () => {
+    saveRouteProgress({
+      routeId: 2,
+      startedAt: 1700000000000,
+      currentStop: 1,
+      discoveredStopIds: [stopProgressId(sampleRoute2.stops[0]!)],
+      completed: false,
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (
+      String(url).includes('/routes/2')
+        ? { ok: true, json: async () => sampleRoute2 }
+        : { ok: true, json: async () => ({ nextOffset: null, trees: [] }) }
+    )) as unknown as typeof fetch);
+
+    renderMap(<MapPage />, '/mapa?verRuta=2');
+    expect(await screen.findByText('2 paradas · 1/2 descubiertas')).toBeInTheDocument();
+
+    const onPosition = geo.watchPosition.mock.calls[0]?.[0] as ((p: unknown) => void) | undefined;
+    const onError = geo.watchPosition.mock.calls[0]?.[1] as ((e: unknown) => void) | undefined;
+    act(() => onPosition?.({ coords: { latitude: 39.46, longitude: -0.36, accuracy: 15 } }));
+    act(() => onError?.({ code: 2, message: 'Position unavailable' }));
+
+    leaflet.map.setView.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Reanudar ruta' }));
+    expect(leaflet.map.setView).toHaveBeenCalledWith([39.485, -0.395], 16, { animate: true });
+  });
+
+  it('NM-20: durante «Ir a la ruta», un error de watchPosition muestra el aviso de señal GPS perdida', async () => {
+    const access = {
+      distanceMeters: 150,
+      durationSeconds: 110,
+      start: sampleRoute2.start,
+      path: [
+        { latitude: 39.4722, longitude: -0.376 },
+        { latitude: 39.471, longitude: -0.376 },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('/routes/2/directions')) return { ok: true, json: async () => access };
+      if (String(url).includes('/routes/2')) return { ok: true, json: async () => sampleRoute2 };
+      return { ok: true, json: async () => ({ nextOffset: null, trees: [] }) };
+    }) as unknown as typeof fetch);
+
+    withPosition(39.4722, -0.376);
+    renderMap(<MapPage />, '/mapa?verRuta=2&irAlInicio=1');
+    expect(await screen.findByText(/Hasta el inicio:/)).toBeInTheDocument();
+
+    const onError = geo.watchPosition.mock.calls[0]?.[1] as ((e: unknown) => void) | undefined;
+    act(() => onError?.({ code: 2, message: 'Position unavailable' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(dictionaries.es['map.signalLost']);
+  });
+
+  it('NM-20: si fetchRouteDetail falla con error de red, muestra la alerta de error de carga', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('/routes/2')) throw new Error('Network error');
+      return { ok: true, json: async () => ({ nextOffset: null, trees: [] }) };
+    }) as unknown as typeof fetch);
+
+    renderMap(<MapPage />, '/mapa?verRuta=2');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudieron cargar las rutas. Comprueba tu conexión e inténtalo de nuevo.',
+    );
+  });
+
+  it('NM-20: en Opción A, «Reanudar ruta» y «Cargando plantas…» se apilan arriba dejando libre «Explorar cerca»', async () => {
+    saveRouteProgress({
+      routeId: 2,
+      startedAt: 1700000000000,
+      currentStop: 1,
+      discoveredStopIds: [stopProgressId(sampleRoute2.stops[0]!)],
+      completed: false,
+    });
+    let releasePlants!: () => void;
+    const plantsPending = new Promise<void>((resolve) => { releasePlants = resolve; });
+    Object.defineProperty(navigator, 'permissions', {
+      value: { query: vi.fn().mockResolvedValue({ state: 'granted', onchange: null }) },
+      configurable: true,
+    });
+    geo.getCurrentPosition.mockImplementation((ok: (p: unknown) => void) => {
+      ok({ coords: { latitude: 39.471, longitude: -0.376, accuracy: 10 } });
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = new URL(String(url));
+      if (target.pathname.includes('/routes/2')) return { ok: true, json: async () => sampleRoute2 };
+      if (target.pathname.includes('/trees/nearby')) {
+        const offset = Number(target.searchParams.get('offset') ?? 0);
+        if (offset === 1) await plantsPending;
+        return {
+          ok: true,
+          json: async () => ({
+            center: { latitude: 39.471, longitude: -0.376 },
+            radius: 1000,
+            returned: offset < 2 ? 1 : 0,
+            total: 2,
+            limit: 20000,
+            language: 'es',
+            trees: offset < 2 ? [{ id: offset + 1, speciesId: 3, displayName: 'Almez', latitude: 39.4795, longitude: -0.3795, distance: 10 }] : [],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ nextOffset: null, trees: [] }) };
+    }) as unknown as typeof fetch);
+
+    const { unmount } = renderMap(<MapPage />, '/mapa?verRuta=2');
+    const stack = await screen.findByTestId('map-route-top-stack');
+    const resumeBtn = await within(stack).findByRole('button', { name: 'Reanudar ruta' });
+    const loadingBtn = await within(stack).findByRole('button', { name: /Cargando plantas/ });
+    const exploreBtn = screen.getByRole('button', { name: /Explorar cerca/ });
+
+    expect(stack).toHaveClass('flex-col');
+    expect(stack).toContainElement(resumeBtn);
+    expect(stack).toContainElement(loadingBtn);
+    expect(stack).not.toContainElement(exploreBtn);
+    expect(exploreBtn).toBeVisible();
+
+    releasePlants();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Cargando plantas/ })).not.toBeInTheDocument(), { timeout: 5000 });
+    unmount();
+    delete (navigator as unknown as { permissions?: unknown }).permissions;
   });
 });

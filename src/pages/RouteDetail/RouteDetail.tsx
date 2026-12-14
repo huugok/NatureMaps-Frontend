@@ -193,7 +193,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
             })}
           </p>
         )}
-        {access && (
+        {access && !derivedProgress?.completed && (
           <div className="rounded-card bg-surface-2 p-3 text-small text-ink">
             <p>{t('routes.accessInfo', {
               distance: formatDistance(access.distanceMeters, lang),

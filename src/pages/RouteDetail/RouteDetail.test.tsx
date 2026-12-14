@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -315,6 +315,33 @@ describe('RouteDetail', () => {
     expect(screen.getByText('Mapa principal')).toBeInTheDocument()
     expect(screen.getByText('mapa?verRuta=7&irAlInicio=1')).toBeInTheDocument()
     expect(loadApproachingRouteId()).toBe(7)
+  })
+
+  it('una ruta completada oculta «Ir a la ruta» aunque llegue la respuesta de acceso', async () => {
+    saveRouteProgress({
+      routeId: 7,
+      startedAt: 1700000000000,
+      currentStop: 2,
+      discoveredStopIds: route.stops.map(stopProgressId),
+      completed: true,
+    })
+    mockFetchRouteDetail.mockResolvedValue(route)
+    mockFetchRouteAccess.mockResolvedValue({
+      distanceMeters: 350,
+      durationSeconds: 240,
+      start: route.start,
+      path: [route.start, { latitude: 39.4702, longitude: -0.376 }],
+    })
+
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: 'Volver a realizar la ruta' })).toBeInTheDocument()
+    await waitFor(() => expect(mockFetchRouteAccess).toHaveBeenCalled())
+    await act(async () => {
+      await mockFetchRouteAccess.mock.results[0]?.value
+    })
+    expect(screen.queryByRole('button', { name: 'Ir a la ruta' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Volver a realizar la ruta' })).toBeInTheDocument()
   })
 
   it('muestra Editar ruta solo al dueño o a un administrador', async () => {

@@ -7,7 +7,7 @@ import { useApp } from '../../context/useApp';
 import { LocationPermissionPrompt, useLocationPermission } from '../../components/Location';
 import { formatDistance, formatDuration, repairTextEncoding } from '../../i18n/format';
 import { effectiveNearbyRadius, fetchNearbyTrees, readNearbyRadius, saveNearbyTreesCache } from '../../services/nearby';
-import { fetchRouteAccess, fetchRouteDetail } from '../../services/routes';
+import { RouteUnavailableOfflineError, fetchRouteAccess, fetchRouteDetail } from '../../services/routes';
 import type { RouteAccess, RouteDetail } from '../../services/routes';
 import {
   ROUTE_PROGRESS_EVENT,
@@ -212,7 +212,9 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     const initialId = paramRouteId ?? painted ?? approaching ?? (active && !active.completed ? active.routeId : null);
     return initialId !== null ? loadTrackingProgress(initialId) : null;
   });
+  const [completedBanner, setCompletedBanner] = useState<{ routeId: number; progress: RouteProgress } | null>(null);
   const [loadedRoute, setLoadedRoute] = useState<RouteDetail | null>(null);
+  const [routeLoadError, setRouteLoadError] = useState<string | null>(null);
   const [gpsSignalLost, setGpsSignalLost] = useState(false);
   const searchParamsRef = useRef(searchParams);
   useEffect(() => {
@@ -297,6 +299,10 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   useEffect(() => {
     onOpenPlantRef.current = onOpenPlant;
   }, [onOpenPlant]);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
   const [searchError, setSearchError] = useState('');
@@ -1268,6 +1274,11 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     const sync = () => {
       setApproachingStateId(loadApproachingRouteId());
       const next = routeId !== null ? loadTrackingProgress(routeId) : null;
+      if (next !== null && !next.completed) {
+        setCompletedBanner(null);
+      } else {
+        setCompletedBanner((prev) => (prev && prev.routeId !== routeId ? null : prev));
+      }
       setActiveRoute((prev) => {
         if (prev === next) return prev;
         if (
@@ -1291,10 +1302,11 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   }, [routeId]);
 
   const activeRouteDetail = loadedRoute && loadedRoute.id === routeId ? loadedRoute : null;
-  const trackingActive = activeRoute !== null && activeRoute.routeId === routeId;
+  const displayProgress = activeRoute ?? (completedBanner && completedBanner.routeId === routeId ? completedBanner.progress : null);
+  const trackingActive = displayProgress !== null && displayProgress.routeId === routeId;
   const derivedProgress = useMemo(
-    () => (trackingActive && activeRouteDetail ? deriveRouteProgress(activeRoute, activeRouteDetail.stops) : null),
-    [trackingActive, activeRoute, activeRouteDetail],
+    () => (trackingActive && activeRouteDetail ? deriveRouteProgress(displayProgress, activeRouteDetail.stops) : null),
+    [trackingActive, displayProgress, activeRouteDetail],
   );
   const stopStatesKey = derivedProgress ? derivedProgress.stopStates.join(',') : '';
   const stableStopStates = useMemo(
@@ -1308,6 +1320,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     routeAbortRef.current?.abort();
     routeAbortRef.current = null;
     setLoadedRoute(null);
+    setRouteLoadError(null);
     if (routeId === null) return;
     // La ruta manda sobre la vista: que el GPS no recentre el mapa en el
     // usuario al pintarla (el usuario sí puede arrastrar el mapa después).
@@ -1323,9 +1336,13 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         const map = mapRef.current;
         if (map) fitRouteBounds(map, route);
       })
-      .catch(() => {
-        // Si la ruta no se puede cargar, el botón «Limpiar mapa» sigue
-        // quitando el parámetro: no hay capa que quitar y no molesta.
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setRouteLoadError(
+          error instanceof RouteUnavailableOfflineError
+            ? tRef.current('routeOffline.unavailable')
+            : tRef.current('routes.error'),
+        );
       });
     return () => {
       controller.abort();
@@ -1397,6 +1414,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // Marca la ruta en estado «yendo al inicio» para que el catálogo la muestre en curso.
   useEffect(() => {
     if (!accessActive || routeId === null) return;
+    if (loadRouteProgress(routeId)?.completed === true) return;
     if (loadApproachingRouteId() !== routeId) {
       setApproachingRouteId(routeId);
     }
@@ -1476,14 +1494,23 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     saveRouteProgress(updated);
   }, [trackingActive, activeRoute, activeRouteDetail, livePosition]);
 
-  // Al completar la ruta, tras 10 s termina la sesión activa (borra solo
-  // `naturemaps:activeRoute`, conserva `completed: true` en el registro del
-  // catálogo) y sale del seguimiento limpiando mapa, tarjetas y `?verRuta`.
+  // Al completar la ruta, cierra de inmediato la sesión activa en storage
+  // (borra solo `naturemaps:activeRoute`, conserva `completed: true` en el
+  // catálogo) y mantiene el aviso visible en estado local durante 10 s.
   useEffect(() => {
     if (accessActive) return;
-    if (!trackingActive || !derivedProgress?.completed || routeId === null) return;
+    if (activeRoute === null || activeRoute.routeId !== routeId || !derivedProgress?.completed || routeId === null) return;
+    setCompletedBanner({ routeId, progress: { ...activeRoute, completed: true, percent: 100 } });
+    finishRouteProgress(routeId);
+  }, [accessActive, activeRoute, derivedProgress?.completed, routeId]);
+
+  // Tras 10 s sale del seguimiento limpiando mapa, tarjetas y `?verRuta`; si se
+  // desmonta antes, cancela el temporizador y limpia la ruta pintada si no sigue activa.
+  useEffect(() => {
+    if (!completedBanner) return;
+    const finishedId = completedBanner.routeId;
     const timer = setTimeout(() => {
-      finishRouteProgress(routeId);
+      setCompletedBanner(null);
       clearPaintedRoute();
       setActiveRoute(null);
       setSavedRouteId(null);
@@ -1495,8 +1522,17 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         setSearchParams(next, { replace: true });
       }
     }, COMPLETED_DISMISS_MS);
-    return () => clearTimeout(timer);
-  }, [accessActive, trackingActive, derivedProgress?.completed, routeId, setSearchParams]);
+    return () => {
+      clearTimeout(timer);
+      const currentActive = loadActiveRouteProgress();
+      if (
+        getPaintedRoute() === finishedId &&
+        (!currentActive || currentActive.routeId !== finishedId || currentActive.completed)
+      ) {
+        clearPaintedRoute();
+      }
+    };
+  }, [completedBanner, setSearchParams]);
 
   // «Reanudar ruta» (PA2): centra en la ubicación actual si hay GPS o en la
   // siguiente parada pendiente, conservando el progreso acumulado.
@@ -1505,7 +1541,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     if (!map) return;
     followUserRef.current = false;
     keepBothVisibleRef.current = false;
-    const target = livePosition ?? derivedProgress?.nextStop ?? activeRouteDetail?.start ?? null;
+    const target = (!gpsSignalLost ? livePosition : null) ?? derivedProgress?.nextStop ?? activeRouteDetail?.start ?? null;
     if (!target) return;
     map.setView([target.latitude, target.longitude], Math.max(map.getZoom(), 16), { animate: true });
   }
@@ -1521,8 +1557,10 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       setApproachingRouteId(null);
     }
     setApproachingStateId(null);
+    setCompletedBanner(null);
     setActiveRoute(null);
     setLoadedRoute(null);
+    setRouteLoadError(null);
     clearPaintedRoute();
     setSavedRouteId(null);
     if (searchParams.has('verRuta') || searchParams.has('irAlInicio')) {
@@ -1732,6 +1770,44 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     }).addTo(map);
   };
 
+  const trackingCardVisible = !accessActive && trackingActive && activeRouteDetail !== null && derivedProgress !== null;
+  const hasTopRouteCard = accessInfo !== null || trackingCardVisible;
+  const plantProgressContent = plantProgress ? (
+    <>
+      {showPlantToast && (
+        <span
+          key={toastKey}
+          role="status"
+          className={`rounded-full border border-line bg-surface px-3 py-2 text-caption font-semibold text-ink shadow-raised ${toastExiting ? 'plant-progress-card--leaving' : 'plant-progress-card--entering'}`}
+        >
+          {t('map.loadingPlants')}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={openPlantToast}
+        aria-label={t('map.loadingPlants')}
+        className="plant-progress-ring"
+        title={t('map.loadingPlants')}
+      >
+        <svg viewBox="0 0 36 36" className="h-7 w-7 -rotate-90" aria-hidden="true">
+          <circle cx="18" cy="18" r="15" fill="none" stroke="var(--color-surface)" strokeWidth="4" />
+          <circle
+            cx="18"
+            cy="18"
+            r="15"
+            fill="none"
+            stroke="var(--color-accent)"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray={2 * Math.PI * 15}
+            strokeDashoffset={2 * Math.PI * 15 * (1 - Math.min(1, plantProgress.loaded / Math.max(plantProgress.total, 1)))}
+          />
+        </svg>
+      </button>
+    </>
+  ) : null;
+
   return (
     <section
       className="relative h-full min-h-0 overflow-hidden bg-app"
@@ -1746,26 +1822,9 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       {/* Indicador de carga: círculo verde arriba a la derecha que se va
           completando, con una tarjeta a su izquierda que se retira en 3 s.
           No bloquea el mapa: se puede arrastrar mientras carga. */}
-      {plantProgress && (
+      {!hasTopRouteCard && plantProgressContent && (
         <div className="absolute right-4 top-20 z-[1060] flex items-center gap-2">
-          {showPlantToast && (
-            <span key={toastKey} role="status"
-              className={`rounded-full border border-line bg-surface px-3 py-2 text-caption font-semibold text-ink shadow-raised ${toastExiting ? 'plant-progress-card--leaving' : 'plant-progress-card--entering'}`}>
-              {t('map.loadingPlants')}
-            </span>
-          )}
-          <button type="button" onClick={openPlantToast}
-            aria-label={t('map.loadingPlants')}
-            className="plant-progress-ring"
-            title={t('map.loadingPlants')}>
-            <svg viewBox="0 0 36 36" className="h-7 w-7 -rotate-90" aria-hidden="true">
-              <circle cx="18" cy="18" r="15" fill="none" stroke="var(--color-surface)" strokeWidth="4" />
-              <circle cx="18" cy="18" r="15" fill="none" stroke="var(--color-accent)" strokeWidth="4"
-                strokeLinecap="round"
-                strokeDasharray={2 * Math.PI * 15}
-                strokeDashoffset={2 * Math.PI * 15 * (1 - Math.min(1, plantProgress.loaded / Math.max(plantProgress.total, 1)))} />
-            </svg>
-          </button>
+          {plantProgressContent}
         </div>
       )}
 
@@ -1968,6 +2027,11 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
                 : focusMessage}
             </p>
           )}
+          {routeLoadError && (
+            <p className="mt-2 rounded-card bg-surface p-3 text-small text-danger-strong shadow-float" role="alert">
+              {routeLoadError}
+            </p>
+          )}
           {selectedSpeciesName && (
             <div className="mt-2 flex items-center justify-between gap-2 rounded-card bg-surface px-3 py-2 shadow-float" role="status">
               <span className="min-w-0 truncate text-small text-ink">
@@ -1983,79 +2047,100 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         </div>
       </div>
 
-      {accessInfo && (
-        <div className="absolute inset-x-4 top-20 z-[1060] flex flex-col gap-2">
-          <div className="flex w-full items-center justify-between gap-2 rounded-full bg-surface px-3 py-2 shadow-raised">
-            <span className="text-small font-semibold text-ink">
-              {t('map.accessInfo', {
-                distance: formatDistance(accessRemaining ?? 0, lang),
-                duration: formatDuration(accessRemainingSeconds ?? 0, lang),
-              })}
-            </span>
-            <button type="button" onClick={cancelAccess}
-              className="min-h-11 rounded-full px-3 text-caption font-bold text-danger">
-              {t('map.cancelAccess')}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {!accessActive && trackingActive && activeRouteDetail && derivedProgress && (
-        <div className="pointer-events-auto absolute inset-x-4 top-20 z-[1055] rounded-card bg-surface p-3 shadow-raised">
-          <div className="flex items-start justify-between gap-2">
-            <h2 className="min-w-0 truncate font-display text-body font-bold text-ink">
-              {activeRouteDetail.name}
-            </h2>
-            <span className="shrink-0 text-caption font-semibold tabular-nums text-accent">
-              {t('map.routeProgress', { percent: derivedProgress.percent })}
-            </span>
-          </div>
-          <p className="mt-0.5 text-caption font-semibold tabular-nums text-ink-2">
-            {t('map.routeDiscoveredCount', {
-              total: derivedProgress.totalStops,
-              discovered: derivedProgress.discoveredCount,
-            })}
-          </p>
-          {!derivedProgress.completed && (
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-muted">
-              <span>
-                {t('map.nextStop')}: {derivedProgress.nextStop?.name ?? '—'}
-              </span>
-              <span>
-                {t('map.pendingStops', { n: derivedProgress.pendingCount })}
-              </span>
+      {hasTopRouteCard && (
+        <div data-testid="map-route-top-stack" className="pointer-events-none absolute inset-x-4 top-20 z-[1060] flex flex-col gap-2">
+          {accessInfo && (
+            <div className="pointer-events-auto flex flex-col gap-2">
+              <div className="flex w-full items-center justify-between gap-2 rounded-full bg-surface px-3 py-2 shadow-raised">
+                <span className="text-small font-semibold text-ink">
+                  {t('map.accessInfo', {
+                    distance: formatDistance(accessRemaining ?? 0, lang),
+                    duration: formatDuration(accessRemainingSeconds ?? 0, lang),
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={cancelAccess}
+                  className="min-h-11 rounded-full px-3 text-caption font-bold text-danger"
+                >
+                  {t('map.cancelAccess')}
+                </button>
+              </div>
+              {gpsSignalLost && (
+                <p
+                  role="alert"
+                  className="flex items-center gap-1.5 rounded-card bg-surface px-3 py-2 text-caption font-semibold text-danger-strong shadow-raised"
+                >
+                  <MapPinOff size={14} className="shrink-0" aria-hidden="true" />
+                  {t('map.signalLost')}
+                </p>
+              )}
             </div>
           )}
-          {gpsSignalLost && (
-            <p
-              role="alert"
-              className="mt-2 flex items-center gap-1.5 rounded-control bg-surface-2 px-2.5 py-1.5 text-caption font-semibold text-danger-strong"
-            >
-              <MapPinOff size={14} className="shrink-0" aria-hidden="true" />
-              {t('map.signalLost')}
-            </p>
-          )}
-        </div>
-      )}
 
-      {!accessActive && trackingActive && activeRouteDetail && derivedProgress && (
-        <div className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom,0px)+5.75rem)] left-4 right-20 z-[1110]">
-          {derivedProgress.completed ? (
-            <p
-              role="status"
-              className="pointer-events-auto max-w-full rounded-card border border-catalog-line bg-catalog-soft px-4 py-3 text-small leading-snug font-bold whitespace-normal break-words text-catalog-night shadow-float"
-            >
-              {t('map.routeCompleted')}
-            </p>
-          ) : (
-            <button
-              type="button"
-              onClick={resumeRoute}
-              className="pointer-events-auto inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 text-small font-bold text-on-accent shadow-float transition-[transform,background-color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <LocateFixed size={18} aria-hidden="true" />
-              {t('map.resumeRoute')}
-            </button>
+          {trackingCardVisible && activeRouteDetail && derivedProgress && (
+            <>
+              <div className="pointer-events-auto rounded-card bg-surface p-3 shadow-raised">
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="min-w-0 truncate font-display text-body font-bold text-ink">
+                    {activeRouteDetail.name}
+                  </h2>
+                  <span className="shrink-0 text-caption font-semibold tabular-nums text-accent">
+                    {t('map.routeProgress', { percent: derivedProgress.percent })}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-caption font-semibold tabular-nums text-ink-2">
+                  {t('map.routeDiscoveredCount', {
+                    total: derivedProgress.totalStops,
+                    discovered: derivedProgress.discoveredCount,
+                  })}
+                </p>
+                {!derivedProgress.completed && (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-muted">
+                    <span>
+                      {t('map.nextStop')}: {derivedProgress.nextStop?.name ?? '—'}
+                    </span>
+                    <span>
+                      {t('map.pendingStops', { n: derivedProgress.pendingCount })}
+                    </span>
+                  </div>
+                )}
+                {gpsSignalLost && (
+                  <p
+                    role="alert"
+                    className="mt-2 flex items-center gap-1.5 rounded-control bg-surface-2 px-2.5 py-1.5 text-caption font-semibold text-danger-strong"
+                  >
+                    <MapPinOff size={14} className="shrink-0" aria-hidden="true" />
+                    {t('map.signalLost')}
+                  </p>
+                )}
+              </div>
+              <div className="pointer-events-none relative z-[1110]">
+                {derivedProgress.completed ? (
+                  <p
+                    role="status"
+                    className="pointer-events-auto max-w-full rounded-card border border-catalog-line bg-catalog-soft px-4 py-3 text-small leading-snug font-bold whitespace-normal break-words text-catalog-night shadow-float"
+                  >
+                    {t('map.routeCompleted')}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={resumeRoute}
+                    className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent shadow-float transition-[transform,background-color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                  >
+                    <LocateFixed size={18} aria-hidden="true" />
+                    {t('map.resumeRoute')}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
+          {plantProgressContent && (
+            <div className="pointer-events-auto flex items-center gap-2 self-end">
+              {plantProgressContent}
+            </div>
           )}
         </div>
       )}
