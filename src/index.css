@@ -1081,6 +1081,27 @@
   background: rgb(255 255 255 / 0.7);
 }
 
+/* Pantallas de ajustes y perfil dentro del modo aventura: tarjetas de cristal y acentos turquesa. */
+.adv-skin .bg-surface {
+  background: rgb(255 255 255 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow: 0 4px 6px rgb(167 209 210 / 0.3), 0 8px 24px rgb(46 125 79 / 0.08);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.adv-skin .bg-accent-soft {
+  background: rgb(41 165 170 / 0.16);
+}
+.adv-skin .text-accent {
+  color: #0B4F52;
+}
+.adv-skin .bg-accent {
+  background: #29A5AA;
+}
+.adv-skin input[type='range'] {
+  accent-color: #29A5AA;
+}
+
 /* El logo de acceso es blanco: en el modo aventura se tiñe de turquesa oscuro. */
 .adv-logo img {
   filter: brightness(0) invert(24%) sepia(38%) saturate(1200%) hue-rotate(147deg) brightness(88%);

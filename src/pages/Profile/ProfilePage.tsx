@@ -27,7 +27,7 @@ export function ProfilePage() {
   const adventure = user.kind === 'user'
 
   return (
-    <Page title={t('profile.title')} back settings={false}>
+    <Page title={t('profile.title')} back settings={false} adventureSkin>
       <section aria-label={user.name} className="flex items-center gap-4 rounded-card bg-surface p-4 shadow-raised">
         {photo
           ? <img src={photo} alt="" className="size-16 shrink-0 rounded-full object-cover" />

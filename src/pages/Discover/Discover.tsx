@@ -1,11 +1,9 @@
-import { BookOpen } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { BookOpen, ChevronRight } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Page } from '../../components/Page';
 import { RemoteError, RemoteLoading } from '../../components/RemoteStatus';
-import { Chip } from '../../components/ui/Chip';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { List } from '../../components/ui/List';
-import { ListItem } from '../../components/ui/ListItem';
 import { useApp } from '../../context/useApp';
 import { useRemote } from '../../hooks/useRemote';
 import { fetchArticles } from '../../services/editorial';
@@ -13,6 +11,24 @@ import { EDITORIAL_TOPICS, isEditorialTopic } from '../../types/greenArea';
 import type { ArticleSummary, EditorialTopic } from '../../types/greenArea';
 
 const GROUP_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** Filtros turquesa, iguales que los de Mis rutas. */
+function TopicPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`route-pressable inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3.25 py-1.75 text-small font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal ${
+        active
+          ? 'border-catalog-teal bg-catalog-teal text-on-accent shadow-catalog-card'
+          : 'route-card-hover border-catalog-line bg-surface text-catalog-dark'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
 
 /**
  * Contenido editorial sobre la flora y las zonas verdes de València (NM-08),
@@ -53,20 +69,20 @@ export function Discover() {
     .filter((section) => section.articles.length > 0);
 
   return (
-    <Page title={t('discover.title')} subtitle={t('discover.subtitle')} back>
+    <Page title={t('discover.title')} subtitle={t('discover.subtitle')} back settings={false} className="bg-surface text-ink">
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t('discover.title')}>
-        <Chip active={topic === null} onClick={() => selectTopic(null)}>{t('discover.all')}</Chip>
+        <TopicPill active={topic === null} onClick={() => selectTopic(null)}>{t('discover.all')}</TopicPill>
         {EDITORIAL_TOPICS.map((item) => (
-          <Chip key={item} active={topic === item} onClick={() => selectTopic(item)}>
+          <TopicPill key={item} active={topic === item} onClick={() => selectTopic(item)}>
             {t(`discover.topic.${item}`)}
-          </Chip>
+          </TopicPill>
         ))}
       </div>
 
       {group !== null && (
-        <p className="flex items-center justify-between gap-3 rounded-card bg-accent-soft px-4 py-2 text-small text-ink-2">
+        <p className="flex items-center justify-between gap-3 rounded-card border border-catalog-line/70 bg-catalog-soft px-4 py-2 text-small text-ink-2">
           {t('discover.filteredByArea')}
-          <button type="button" onClick={showAll} className="min-h-11 shrink-0 font-semibold text-accent underline">
+          <button type="button" onClick={showAll} className="min-h-11 shrink-0 font-semibold text-catalog-dark underline">
             {t('discover.showAll')}
           </button>
         </p>
@@ -82,17 +98,25 @@ export function Discover() {
           <h2 id={`discover-${section.topic}`} className="mt-3 text-caption font-semibold uppercase tracking-wider text-muted">
             {t(`discover.topic.${section.topic}`)}
           </h2>
-          <List className="mt-2">
+          <ul className="mt-2 flex flex-col gap-3">
             {section.articles.map((article) => (
-              <ListItem
-                key={article.slug}
-                icon={BookOpen}
-                title={article.title}
-                subtitle={article.summary}
-                to={`/descubre/${article.slug}`}
-              />
+              <li key={article.slug}>
+                <Link
+                  to={`/descubre/${article.slug}`}
+                  className="route-pressable route-card-hover flex w-full items-center gap-3 rounded-card border border-catalog-line/70 bg-surface p-3 text-left text-ink shadow-catalog-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+                >
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-catalog-soft text-catalog-dark">
+                    <BookOpen size={20} aria-hidden="true" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-body font-semibold">{article.title}</span>
+                    <span className="text-small text-muted">{article.summary}</span>
+                  </span>
+                  <ChevronRight size={14} strokeWidth={2.4} className="shrink-0 text-catalog-teal" aria-hidden="true" />
+                </Link>
+              </li>
             ))}
-          </List>
+          </ul>
         </section>
       ))}
     </Page>

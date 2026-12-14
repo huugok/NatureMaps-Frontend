@@ -43,7 +43,7 @@ export function Settings({ language, onBack }: SettingsProps) {
   }[server]
 
   return (
-    <Page title={t('settings.title')} back onBack={onBack} settings={false}>
+    <Page title={t('settings.title')} back onBack={onBack} settings={false} adventureSkin>
       <List>
         <ListItem icon={Languages} title={t('settings.language')} subtitle={LANGUAGE_NAMES[language]} to="/ajustes/idioma" />
         <ListItem

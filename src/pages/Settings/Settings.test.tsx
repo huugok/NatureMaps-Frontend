@@ -32,11 +32,23 @@ describe('Settings', () => {
     await screen.findByText('Conectado')
   })
 
+  it('en modo aventura Ajustes usa el fondo y los colores del juego', async () => {
+    localStorage.setItem('naturemaps:prefs', JSON.stringify({ mode: 'aventura' }))
+    vi.mocked(checkHealth).mockResolvedValue(true)
+    renderWithProviders(<Settings language="es" onBack={onBack} />)
+    expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
+    expect(document.querySelector('.adv-bg .adv-skin')).not.toBeNull()
+    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/modo')
+    await screen.findByText('Conectado')
+  })
+
   it('muestra el modo actual como subtítulo', async () => {
     localStorage.setItem('naturemaps:prefs', JSON.stringify({ mode: 'educativo' }))
     vi.mocked(checkHealth).mockResolvedValue(true)
     renderWithProviders(<Settings language="es" onBack={onBack} />)
     expect(screen.getByText('Grupo escolar')).toBeInTheDocument()
+    // El modo educativo no cambia: sin el aspecto del juego.
+    expect(document.querySelector('.adv-skin')).toBeNull()
     await screen.findByText('Conectado')
   })
 

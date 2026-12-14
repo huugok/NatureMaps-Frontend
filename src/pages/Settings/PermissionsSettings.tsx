@@ -112,7 +112,7 @@ export function PermissionsSettings({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <Page title={t('settings.permissions')} back onBack={onBack} settings={false}>
+    <Page title={t('settings.permissions')} back onBack={onBack} settings={false} adventureSkin>
       <p className="text-small text-muted text-pretty">{t('settings.permissionsDescription')}</p>
       <SectionLabel>{t('settings.permissionsSection')}</SectionLabel>
       <div className="flex flex-col gap-3">
