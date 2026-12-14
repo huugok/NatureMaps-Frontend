@@ -33,6 +33,28 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
    */
   const [photo, setPhoto] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  /**
+   * Stream abierto al conceder el permiso. Se entrega a `CameraActive` en vez de
+   * cerrarlo y abrir otro: muchos móviles fallan al reabrir la cámara enseguida.
+   */
+  const grantedStreamRef = useRef<MediaStream | null>(null);
+  const requestingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  const takeGrantedStream = () => {
+    const stream = grantedStreamRef.current;
+    grantedStreamRef.current = null;
+    return stream;
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      grantedStreamRef.current?.getTracks().forEach((track) => track.stop());
+      grantedStreamRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     setPhoto(null);
@@ -59,7 +81,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           }
 
           status.onchange = () => {
-            if (!isMounted) return;
+            // Mientras se pide el permiso, el estado lo decide esa petición.
+            if (!isMounted || requestingRef.current) return;
             if (status.state === 'granted') setPermission('granted');
             else if (status.state === 'denied') setPermission('denied');
             else setPermission('prompt');
@@ -88,11 +111,21 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     }
     try {
       if (navigator.mediaDevices?.getUserMedia) {
+        if (requestingRef.current) return;
+        requestingRef.current = true;
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
         });
-        // Detener el stream temporal; CameraActive lo inicializará
-        stream.getTracks().forEach((track) => track.stop());
+        if (!mountedRef.current) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        grantedStreamRef.current = stream;
         setPermission('granted');
       } else {
         // En entornos sin mediaDevices, concedemos para mostrar el visor con simulación
@@ -101,6 +134,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     } catch {
       // Usuario rechazó el permiso en el navegador o no hay cámara
       setPermission('denied');
+    } finally {
+      requestingRef.current = false;
     }
   };
 
@@ -196,6 +231,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           identificationError={identificationError}
           photo={photo}
           onPhotoChange={setPhoto}
+          takeInitialStream={takeGrantedStream}
         />
       )}
     </div>
