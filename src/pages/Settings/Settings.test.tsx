@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkHealth } from '../../services/api'
-import { renderWithProviders } from '../../test/renderWithProviders'
+import { renderWithProviders, TEST_TEACHER } from '../../test/renderWithProviders'
 import { Settings } from './Settings'
 
 vi.mock('../../services/api', () => ({ checkHealth: vi.fn() }))
@@ -18,7 +18,7 @@ describe('Settings', () => {
     vi.mocked(checkHealth).mockResolvedValue(true)
     renderWithProviders(<Settings language="es" onBack={onBack} />)
     expect(screen.getByRole('link', { name: 'Descargas' })).toHaveAttribute('href', '/ajustes/descargas')
-    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/modo')
+    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/inicio')
     expect(screen.getByRole('link', { name: /catálogo de componentes/i })).toHaveAttribute('href', '/componentes')
     await screen.findByText('Conectado')
   })
@@ -38,6 +38,16 @@ describe('Settings', () => {
     renderWithProviders(<Settings language="es" onBack={onBack} />)
     expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
     expect(document.querySelector('.adv-bg .adv-skin')).not.toBeNull()
+    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/inicio')
+    await screen.findByText('Conectado')
+  })
+
+  it('para quien pasea o juega, cambiar de modo lleva al Inicio azul; el profesor sigue en la lista de modos', async () => {
+    vi.mocked(checkHealth).mockResolvedValue(true)
+    const { unmount } = renderWithProviders(<Settings language="es" onBack={onBack} />)
+    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/inicio')
+    unmount()
+    renderWithProviders(<Settings language="es" onBack={onBack} />, { user: TEST_TEACHER })
     expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/modo')
     await screen.findByText('Conectado')
   })

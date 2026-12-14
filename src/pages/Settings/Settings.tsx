@@ -7,6 +7,7 @@ import { SectionLabel } from '../../components/ui/SectionLabel'
 import { StatusDot } from '../../components/ui/StatusDot'
 import { getModeOption } from '../../constants/modes'
 import { useApp } from '../../context/useApp'
+import { useAuth } from '../../context/useAuth'
 import { formatDistance } from '../../i18n/format'
 import { checkHealth } from '../../services/api'
 import {
@@ -26,6 +27,10 @@ export interface SettingsProps {
 
 export function Settings({ language, onBack }: SettingsProps) {
   const { mode, t } = useApp()
+  const { user, startModeChoice } = useAuth()
+  // Quien juega o pasea vuelve al Inicio azul para elegir Paseo o Aventura. El profesor sigue en la
+  // lista de modos porque ahí puede elegir también el modo educativo.
+  const personal = user?.kind === 'user' && user.role === 'usuario'
   const [server, setServer] = useState<'checking' | 'ok' | 'error'>('checking')
   const [radius, setRadius] = useState(readNearbyRadius)
 
@@ -50,7 +55,8 @@ export function Settings({ language, onBack }: SettingsProps) {
           icon={RefreshCw}
           title={t('settings.changeMode')}
           subtitle={mode ? t(getModeOption(mode).titleKey) : undefined}
-          to="/modo"
+          to={personal ? '/inicio' : '/modo'}
+          onClick={personal ? startModeChoice : undefined}
         />
         <ListItem icon={Download} title={t('settings.downloads')} to="/ajustes/descargas" />
         <ListItem icon={Palette} title={t('settings.components')} to="/componentes" />
