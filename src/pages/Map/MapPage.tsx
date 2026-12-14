@@ -22,6 +22,7 @@ import { addGreenAreasLayer } from './greenAreasLayer';
 import { addOfflineTileLayer } from './offlineTileLayer';
 import { OfflineSavedToast, OfflineZoneCard } from '../../components/OfflineZone';
 import type { GreenAreasLayer } from './greenAreasLayer';
+import { readDiscoveredZones, subscribeDiscoveredZones } from '../Adventure/discoveredZones';
 import { addParkMarkers, clusterPlantsByPark } from './parkClusters';
 import type { GreenArea } from '../../types/greenArea';
 import { addPlantMarkersProgressively } from './plantMarkers';
@@ -189,7 +190,9 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // mapa; `?zona=<grupo>` la enciende, resalta ese parque y lo encuadra.
   const zoneParam = searchParams.get('zona');
   const selectedZone = zoneParam !== null && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(zoneParam) ? zoneParam : null;
-  const [greenAreasToggled, setGreenAreasToggled] = useState(false);
+  // En aventura la capa arranca encendida: los parques apagados (sepia) y los descubiertos con color son el juego.
+  const [greenAreasToggled, setGreenAreasToggled] = useState(mode === 'aventura');
+  const [discoveredZones, setDiscoveredZones] = useState<string[]>(() => (mode === 'aventura' ? readDiscoveredZones() : []));
   // Con el filtro de especie de un parque activo, «Ocultar parques» solo quita
   // el contorno: `?zona=` se queda en la URL porque hace falta para pedir los
   // ejemplares, y por eso la capa se apaga con este estado y no con la URL.
@@ -770,6 +773,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         greenAreasLayerRef.current = addGreenAreasLayer(map, areas, {
           onOpen: (groupSlug) => navigate(`/zona/${groupSlug}`),
           text: { open: openZoneLabel },
+          discovered: mode === 'aventura' ? readDiscoveredZones() : undefined,
         });
         setGreenAreasVersion((current) => current + 1);
       })
@@ -781,7 +785,18 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       greenAreasLayerRef.current?.remove();
       greenAreasLayerRef.current = null;
     };
-  }, [greenAreasOn, navigate, openZoneLabel]);
+  }, [greenAreasOn, navigate, openZoneLabel, mode]);
+
+  // Aventura: al descubrir un parque (otra pantalla lo apunta) se colorea sin recargar la capa.
+  useEffect(() => {
+    if (mode !== 'aventura') return;
+    return subscribeDiscoveredZones(() => {
+      const zones = readDiscoveredZones();
+      setDiscoveredZones(zones);
+      greenAreasLayerRef.current?.setDiscovered(zones);
+    });
+  }, [mode]);
+  const zonesTotal = useMemo(() => new Set((greenAreas ?? []).map((area) => area.groupSlug)).size, [greenAreas]);
 
   // Parque seleccionado: se resalta solo ese y el mapa se centra en él. Deja
   // de seguir al usuario para que la siguiente posición no deshaga el encuadre.
@@ -1847,6 +1862,13 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
             </div>
           )}
         </div>
+      )}
+
+      {mode === 'aventura' && greenAreasOn && zonesTotal > 0 && (
+        <p role="status" data-testid="zones-counter"
+          className="absolute bottom-4 left-4 z-[1000] rounded-full bg-surface px-3 py-1.5 text-caption font-semibold text-ink shadow-float">
+          {t('map.zonesColoured', { done: discoveredZones.length, total: zonesTotal })}
+        </p>
       )}
 
       {activeRoute !== null && activeRoute.routeId === routeId && (

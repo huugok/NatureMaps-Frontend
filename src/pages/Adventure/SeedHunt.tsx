@@ -18,6 +18,7 @@ import { useSteps } from './useSteps'
 import { FIELD_OF_VIEW, angleDelta, bearingBetween, offsetForDelta, useHeading } from './useHeading'
 import { playStepSound, playThrowSound } from './music'
 import type { CaptureResultState } from './CaptureResultPage'
+import { recordZoneAt } from './discoveredZones'
 
 /** A partir de esta distancia a la planta aparece la zona brillante. */
 const ZONE_METERS = 20
@@ -211,6 +212,7 @@ export function SeedHunt() {
   }
 
   const finish = (result: CaptureResult) => {
+    if (result.status === 'registrada' && target) void recordZoneAt(target.latitude, target.longitude)
     const name = target ? displayName(info.get(target.speciesId), target.scientificName, lang) : ''
     const resultState: CaptureResultState = { result, name, photo: null, virtual: virtual ? '/aventura/caza?virtual=1' : undefined }
     navigate('/aventura/captura', { state: resultState, replace: true })

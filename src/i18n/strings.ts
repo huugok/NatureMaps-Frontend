@@ -939,6 +939,7 @@ const es = {
   'map.exploreClose': 'Cerrar exploración',
   'map.greenAreasShow': 'Mostrar parques',
   'map.greenAreasHide': 'Ocultar parques',
+  'map.zonesColoured': 'Parques con color: {done} de {total}',
 
   'map.greenAreasError': 'No se pudieron cargar las zonas verdes.',
   'map.parkPlants': '{name}: {count} ejemplares',
@@ -1894,6 +1895,7 @@ const va: Dict = {
   'map.exploreClose': 'Tancar l’exploració',
   'map.greenAreasShow': 'Mostrar parcs',
   'map.greenAreasHide': 'Amagar parcs',
+  'map.zonesColoured': 'Parcs amb color: {done} de {total}',
 
   'map.greenAreasError': 'No s’han pogut carregar les zones verdes.',
   'map.parkPlants': '{name}: {count} exemplars',
@@ -2846,6 +2848,7 @@ const en: Dict = {
   'map.exploreClose': 'Close exploration',
   'map.greenAreasShow': 'Show parks',
   'map.greenAreasHide': 'Hide parks',
+  'map.zonesColoured': 'Parks in colour: {done} of {total}',
 
   'map.greenAreasError': 'The green spaces could not be loaded.',
   'map.parkPlants': '{name}: {count} specimens',

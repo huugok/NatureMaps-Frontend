@@ -726,6 +726,33 @@
   fill-opacity: 0.14;
 }
 
+/* Modo aventura: parque sin descubrir apagado (sepia) y descubierto con color. */
+.green-area-outline.green-area--fog {
+  stroke: #a8946b;
+  stroke-opacity: 0.8;
+  stroke-dasharray: 6 6;
+  fill: #cbbd98;
+  fill-opacity: 0.32;
+}
+
+.green-area-outline.green-area--found {
+  stroke: #2f8a46;
+  stroke-width: 3;
+  stroke-opacity: 1;
+  fill: #5cc46f;
+  fill-opacity: 0.42;
+}
+
+.green-area-dot.green-area--fog {
+  stroke: #a8946b;
+  fill: #cbbd98;
+}
+
+.green-area-dot.green-area--found {
+  stroke: #2f8a46;
+  fill: #5cc46f;
+}
+
 .green-area-dot {
   stroke: var(--color-surface);
   stroke-width: 2;

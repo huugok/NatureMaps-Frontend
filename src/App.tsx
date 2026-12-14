@@ -33,6 +33,7 @@ import {
 } from './pages/Adventure';
 import type { CaptureResultState } from './pages/Adventure';
 import { captureSpecies } from './services/adventure';
+import { recordZoneHere } from './pages/Adventure/discoveredZones';
 import { captureKey, saveCaptureInfo, saveCapturePhoto } from './pages/Adventure/capturePhotos';
 import { FloweringPlants } from './pages/FloweringPlants';
 import { ModeSelect } from './pages/ModeSelect';
@@ -265,6 +266,7 @@ export default function App() {
     if (!best) return;
     try {
       const capture = await captureSpecies({ scientificName: best.scientificName });
+      if (capture.status === 'registrada') recordZoneHere();
       void saveCapturePhoto(captureKey(capture.speciesId, best.scientificName), photo);
       saveCaptureInfo(captureKey(capture.speciesId, best.scientificName), { commonNames: best.commonNames ?? [], family: best.family ?? null });
       const items = fichaList.status === 'ready' ? fichaList.items : [];
