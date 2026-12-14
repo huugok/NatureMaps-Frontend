@@ -11,19 +11,24 @@ export const DEFAULT_PERSONAL_MODE: Mode = 'descubridor'
  * A dónde va cada usuario al iniciar sesión, y con qué modo:
  *  - alumno → confirmación de acceso (el modo educativo del alumno llega después);
  *  - profesor que entra por Académico → modo educativo (solo en sesión);
- *  - el resto → el modo personal guardado en su cuenta; si no tiene, el que hubiera en
- *    este dispositivo; si tampoco, el modo personal por defecto («descubridor»).
+ *  - el resto (ámbito Personal) → siempre el selector de modo del Inicio (Paseo | Aventura), sin ninguno marcado;
+ *    detrás va el modo guardado en su cuenta, el del dispositivo o el por defecto («descubridor»),
+ *    que es el que rige hasta que elija. Con la sesión ya abierta se entra directo a «/inicio».
  */
 export function signInDestination(
   user: SessionUser,
   scope: AuthScope,
   currentMode: Mode | null,
-): { path: string; mode: Mode } {
+): { path: string; mode: Mode; chooseMode?: boolean } {
   if (user.role === 'alumno') return { path: '/alumno/listo', mode: 'educativo' }
   if (scope === 'academico' && user.role === 'profesor') return { path: '/inicio', mode: 'educativo' }
-  if (user.mode && PERSONAL_MODES.includes(user.mode)) return { path: '/inicio', mode: user.mode }
-  if (currentMode && PERSONAL_MODES.includes(currentMode)) return { path: '/inicio', mode: currentMode }
-  return { path: '/inicio', mode: DEFAULT_PERSONAL_MODE }
+  const mode =
+    user.mode && PERSONAL_MODES.includes(user.mode)
+      ? user.mode
+      : currentMode && PERSONAL_MODES.includes(currentMode)
+        ? currentMode
+        : DEFAULT_PERSONAL_MODE
+  return { path: '/inicio', mode, chooseMode: true }
 }
 
 /** Pantalla de inicio de cada usuario según su sesión y su modo (la usa la raíz «/»). */

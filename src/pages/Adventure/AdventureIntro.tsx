@@ -2,6 +2,7 @@ import { Sparkles, Volume2, VolumeX } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
+import { useAuth } from '../../context/useAuth'
 import { AuthLogo } from '../Auth/AuthLayout'
 import { AdventureButton, AdventureShell } from './AdventureShell'
 import { markIntroSeen, useAdventureState } from './adventureState'
@@ -13,6 +14,7 @@ import { backgroundMusic, setMusicEnabled, startBackgroundMusic, stopBackgroundM
  */
 export function AdventureIntro() {
   const { t } = useApp()
+  const { startModeChoice } = useAuth()
   const navigate = useNavigate()
   const { state } = useAdventureState()
   const [music, setMusic] = useState(() => backgroundMusic() === 'intro')
@@ -57,7 +59,10 @@ export function AdventureIntro() {
       </div>
       <div className="mt-10 flex flex-col gap-3">
         <AdventureButton onClick={start}>{state?.profile ? t('adv.intro.continue') : t('adv.intro.start')}</AdventureButton>
-        <AdventureButton variant="glass" onClick={() => navigate('/modo')}>{t('adv.intro.change')}</AdventureButton>
+        <AdventureButton variant="glass" onClick={() => {
+          startModeChoice()
+          navigate('/inicio')
+        }}>{t('adv.intro.change')}</AdventureButton>
       </div>
     </AdventureShell>
   )

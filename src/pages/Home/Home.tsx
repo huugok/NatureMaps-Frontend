@@ -20,6 +20,8 @@ import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
+import { useAuth } from '../../context/useAuth'
+import type { Mode } from '../../types'
 import { formatDistance, formatDuration, languageLocale, repairTextEncoding } from '../../i18n/format'
 import type { StringKey } from '../../i18n/strings'
 import { commonNameFor, getFloweringSpecies } from '../../services/ficha'
@@ -107,6 +109,22 @@ function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
  */
 export function Home() {
   const { mode, setMode, lang, t } = useApp()
+  const { choosingMode, endModeChoice, rememberMode } = useAuth()
+  // La pastilla de cristal se desliza hasta la opción elegida y, un instante después, se entra.
+  const [picked, setPicked] = useState<Mode | null>(null)
+  const pickTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(pickTimer.current), [])
+  const chooseMode = (next: Mode) => {
+    if (picked) return
+    const commit = () => {
+      setMode(next)
+      rememberMode(next)
+      endModeChoice()
+    }
+    if (!choosingMode || prefersReducedMotion()) return commit()
+    setPicked(next)
+    pickTimer.current = window.setTimeout(commit, 380)
+  }
   const [featuredPlants, setFeaturedPlants] = useState<FichaListItem[]>([])
   const [featuredIndex, setFeaturedIndex] = useState(0)
   const [realRoutes, setRealRoutes] = useState<RouteSummary[]>([])
@@ -223,7 +241,8 @@ export function Home() {
 
   if (!mode) return <Navigate to="/modo" replace />
   // En modo aventura el Inicio es la pantalla del juego (la intro con música, una vez por sesión).
-  if (mode === 'aventura') return <Navigate to={introSeen() ? '/aventura/juego' : '/aventura'} replace />
+  // Salvo al estar eligiendo modo (tras el login o «Cambiar de modo»): entonces se ve este selector.
+  if (mode === 'aventura' && !choosingMode) return <Navigate to={introSeen() ? '/aventura/juego' : '/aventura'} replace />
 
   const heroText = 'text-on-accent'
   const heroSubtext = 'text-on-accent/90'
@@ -270,7 +289,7 @@ export function Home() {
     <div className="flex min-h-full flex-col bg-surface">
       <section
         aria-label={t('home.hero.label')}
-        data-mode={mode}
+        data-mode={choosingMode ? 'descubridor' : mode}
         className={`home-hero flex min-h-[395px] shrink-0 flex-col px-4 pb-10 pt-[calc(env(safe-area-inset-top)+var(--app-top-inset)+1.25rem)] ${heroText}`}
       >
         <div aria-hidden="true" className="home-hero-fade" />
@@ -279,23 +298,23 @@ export function Home() {
             <p className={`text-small font-semibold ${heroText}`}>{heroDate}</p>
             <p className={`mt-0.5 text-small ${heroSubtext}`}>{placeLabel ?? t('home.hero.city')}</p>
           </div>
-          <div role="group" aria-label={t('home.hero.modeGroup')} data-mode={mode} className="hero-segment flex shrink-0 items-center rounded-full p-1">
+          <div role="group" aria-label={t('home.hero.modeGroup')} data-mode={picked ?? (choosingMode ? 'none' : mode)} className="hero-segment flex shrink-0 items-center rounded-full p-1">
             <button
               type="button"
-              aria-pressed={mode === 'descubridor'}
-              onClick={() => setMode('descubridor')}
+              aria-pressed={picked ? picked === 'descubridor' : !choosingMode && mode === 'descubridor'}
+              onClick={() => chooseMode('descubridor')}
               className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                mode === 'descubridor' ? 'font-semibold text-hero-ink' : heroSubtext
+                (picked ? picked === 'descubridor' : !choosingMode && mode === 'descubridor') ? 'font-semibold text-hero-ink' : heroSubtext
               }`}
             >
               {t('home.hero.paseo')}
             </button>
             <button
               type="button"
-              aria-pressed={false}
-              onClick={() => setMode('aventura')}
+              aria-pressed={picked === 'aventura'}
+              onClick={() => chooseMode('aventura')}
               className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                heroSubtext
+                picked === 'aventura' ? 'font-semibold text-hero-ink' : heroSubtext
               }`}
             >
               {t('home.hero.aventura')}

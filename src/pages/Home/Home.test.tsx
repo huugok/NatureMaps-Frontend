@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearWeatherCache } from '../../services/weather'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { useAuth } from '../../context/useAuth'
 import { Home } from './Home'
 
 function setMode(mode: string) {
@@ -14,6 +16,27 @@ function renderHome() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/modo" element={<p>Elegir modo</p>} />
+      <Route path="/aventura" element={<p>Intro aventura</p>} />
+      <Route path="/aventura/juego" element={<p>Juego aventura</p>} />
+    </Routes>,
+  )
+}
+
+/** Entra como tras el login o «Cambiar de modo»: la elección de modo está pendiente. */
+function Choosing({ children }: { children: ReactNode }) {
+  const { startModeChoice } = useAuth()
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    startModeChoice()
+    setReady(true)
+  }, [startModeChoice])
+  return ready ? <>{children}</> : null
+}
+
+function renderChoosing() {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/" element={<Choosing><Home /></Choosing>} />
       <Route path="/aventura" element={<p>Intro aventura</p>} />
       <Route path="/aventura/juego" element={<p>Juego aventura</p>} />
     </Routes>,
@@ -64,6 +87,32 @@ describe('Home', () => {
 
     expect(screen.getByText('Intro aventura')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('naturemaps:prefs') ?? '{}').mode).toBe('aventura')
+  })
+
+  it('eligiendo modo (tras el login o «Cambiar de modo») muestra el selector aunque el modo guardado sea aventura, sin ninguno marcado', () => {
+    setMode('aventura')
+    renderChoosing()
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hola, miles de plantas te están esperando')
+    expect(screen.getByRole('button', { name: 'Paseo' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Aventura' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByText('Intro aventura')).not.toBeInTheDocument()
+  })
+
+  it('eligiendo modo, pulsar Aventura abre el juego y pulsar Paseo se queda en el Inicio con Paseo marcado', async () => {
+    setMode('aventura')
+    const first = renderChoosing()
+    fireEvent.click(screen.getByRole('button', { name: 'Aventura' }))
+    // La pastilla se desliza a Aventura antes de abrir el juego.
+    expect(screen.getByRole('button', { name: 'Aventura' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText('Intro aventura')).toBeInTheDocument()
+    first.unmount()
+
+    setMode('aventura')
+    renderChoosing()
+    fireEvent.click(screen.getByRole('button', { name: 'Paseo' }))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('naturemaps:prefs') ?? '{}').mode).toBe('descubridor'))
+    expect(screen.getByRole('button', { name: 'Paseo' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('muestra las rutas sugeridas de reserva si no hay catálogo y permite elegirlas con los puntos', () => {

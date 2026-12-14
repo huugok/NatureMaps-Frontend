@@ -63,7 +63,7 @@ export function RegisterPage({ scope }: RegisterPageProps) {
     try {
       const user = await register({ name: name.trim(), email: email.trim(), password, isTeacher: academic && isTeacher, acceptTerms })
       const next = signInDestination(user, scope, mode)
-      signIn(user)
+      signIn(user, { chooseMode: next.chooseMode })
       setMode(next.mode)
       if (next.mode) rememberMode(next.mode, user)
       navigate(next.path, { replace: true })
