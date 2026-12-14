@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Camera, Check } from 'lucide-react';
+import { ArrowLeft, Camera, Image, Zap } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 
 export interface CameraPermissionPromptProps {
@@ -17,71 +17,79 @@ export const CameraPermissionPrompt: React.FC<CameraPermissionPromptProps> = ({
 }) => {
   const { t } = useApp();
   return (
-    <div className="flex flex-col h-full w-full bg-surface text-ink justify-between p-5 pt-[max(40px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] overflow-y-auto overscroll-contain">
-      <div>
+    <div className="flex h-full w-full flex-col justify-between bg-[#3c3e3d] p-5 pt-[max(32px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] text-white overflow-y-auto overscroll-contain">
+      <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={onBack}
           aria-label={t('common.back')}
-          className="flex items-center justify-center w-11 h-11 rounded-full bg-surface-2 hover:bg-line-strong/40 text-ink transition-colors cursor-pointer"
+          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-white/25 text-white transition-colors hover:bg-white/35"
         >
           <ArrowLeft size={20} strokeWidth={2.2} />
         </button>
+
+        <span
+          aria-hidden="true"
+          className="grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-white/20 text-white/75"
+        >
+          <Zap size={18} strokeWidth={2} />
+        </span>
       </div>
 
-      <div className="flex flex-col items-center text-center my-auto py-4 max-w-sm mx-auto">
-        <div className="flex items-center justify-center w-20 h-20 rounded-2xl bg-accent-soft text-accent mb-5 shadow-xs">
-          <Camera size={38} strokeWidth={2} />
+      <p className="mx-auto mt-3 max-w-[220px] text-center font-display text-[20px] leading-snug text-white/95 text-balance">
+        {t('camera.hint')}
+      </p>
+
+      <div className="mx-auto my-auto w-full max-w-[310px] rounded-[28px] bg-white px-6 py-7 text-center text-ink shadow-float">
+        <div className="mx-auto mb-4 grid size-24 place-items-center rounded-full bg-hero-mist/85 text-hero-teal shadow-xs">
+          <Camera size={40} strokeWidth={1.7} aria-hidden="true" />
         </div>
 
-        <h1 className="font-display text-heading text-balance text-ink mb-2.5">
+        <h1 className="mb-2 font-display text-[23px] leading-tight text-balance text-ink">
           {t('camera.promptTitle')}
         </h1>
 
-        <p className="text-small text-muted text-pretty max-w-xs mb-6">
-          {t('camera.promptDesc')}
+        <p className="mx-auto mb-5 max-w-[230px] text-small text-pretty text-muted">
+          {t('camera.promptShortDesc')}
         </p>
 
-        <div className="w-full flex flex-col gap-2.5 text-left mb-2">
-          <div className="flex items-center gap-3 p-3.5 rounded-card bg-surface-2 shadow-raised">
-            <div className="flex items-center justify-center w-5 h-5 rounded-full bg-accent-soft text-accent shrink-0">
-              <Check size={14} strokeWidth={2.5} />
-            </div>
-            <span className="text-small font-medium text-ink-2">{t('camera.promptSetting')}</span>
-          </div>
-
-          <div className="flex items-center gap-3 p-3.5 rounded-card bg-surface-2 shadow-raised">
-            <div className="flex items-center justify-center w-5 h-5 rounded-full bg-accent-soft text-accent shrink-0">
-              <Check size={14} strokeWidth={2.5} />
-            </div>
-            <span className="text-small font-medium text-ink-2">{t('camera.promptGallery')}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2.5 w-full max-w-sm mx-auto pt-2 pb-6">
         <button
           type="button"
           onClick={onAllow}
-          className="w-full py-3.5 px-4 rounded-card bg-accent hover:brightness-95 text-on-accent text-body font-semibold transition shadow-raised cursor-pointer active:scale-[0.98]"
+          className="min-h-12 w-full cursor-pointer rounded-full bg-hero-teal px-4 text-small font-semibold text-on-accent shadow-raised transition hover:brightness-95 active:scale-[0.98]"
         >
           {t('camera.allowButton')}
         </button>
 
         <button
           type="button"
-          onClick={onDeny}
-          className="w-full py-3.5 px-4 rounded-card bg-warm-strong hover:brightness-95 text-on-accent text-body font-semibold transition shadow-raised cursor-pointer active:scale-[0.98]"
+          onClick={onSelectFromGallery}
+          className="mt-2.5 min-h-12 w-full cursor-pointer rounded-full border border-hero-teal/45 bg-white px-4 text-small font-semibold text-hero-ink transition hover:bg-hero-mist/30 active:scale-[0.98]"
         >
-          {t('camera.denyButton')}
+          {t('camera.galleryButton')}
         </button>
 
         <button
           type="button"
-          onClick={onSelectFromGallery}
-          className="w-full py-3.5 px-4 rounded-card bg-surface shadow-raised hover:bg-surface-2 text-ink text-body font-semibold transition cursor-pointer active:scale-[0.98]"
+          onClick={onDeny}
+          className="mt-2 min-h-10 w-full cursor-pointer rounded-full px-4 text-caption font-medium text-muted transition hover:text-ink"
         >
-          {t('camera.galleryButton')}
+          {t('camera.denyButton')}
+        </button>
+      </div>
+
+      <div className="relative flex items-center justify-center pb-4 pt-2">
+        <div
+          aria-hidden="true"
+          className="size-16 rounded-full bg-white/95 opacity-85 ring-4 ring-hero-mist/80"
+        />
+        <button
+          type="button"
+          onClick={onSelectFromGallery}
+          aria-label={t('camera.galleryButton')}
+          className="absolute right-4 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-white/25 text-white transition-colors hover:bg-white/35 active:scale-95"
+        >
+          <Image size={20} strokeWidth={2} />
         </button>
       </div>
     </div>

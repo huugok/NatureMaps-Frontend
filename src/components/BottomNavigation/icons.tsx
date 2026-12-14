@@ -11,8 +11,8 @@ export interface IconProps {
 export const SettingsNavIcon: React.FC<IconProps> = ({ size = 24, className = '', strokeWidth = 2, filled = false }) => (
   <Settings
     size={size}
-    className={`${className} ${filled ? 'fill-current [&_circle]:fill-catalog-soft' : 'fill-none'}`}
-    strokeWidth={strokeWidth}
+    className={`${className} fill-none`}
+    strokeWidth={filled ? 2 : strokeWidth}
     aria-hidden="true"
   />
 );

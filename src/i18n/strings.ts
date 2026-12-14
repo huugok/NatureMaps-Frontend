@@ -182,6 +182,9 @@ const es = {
   'location.allowButton': 'Permitir ubicación',
   'location.denyButton': 'Ahora no',
   'location.retryAria': 'Volver a pedir la ubicación',
+  'location.deniedTitle': 'Ubicación desactivada',
+  'location.deniedBanner': 'Activa la ubicación en Ajustes para ver tu posición y las plantas cercanas.',
+  'location.openSettings': 'Abrir ajustes',
 
   'routes.title': 'Rutas',
   'routes.subtitle': 'Paseos botánicos y culturales por Valencia',
@@ -295,6 +298,7 @@ const es = {
   'settings.checking': 'Comprobando…',
   'settings.components': 'Catálogo de componentes',
   'settings.permissions': 'Permisos',
+  'settings.managePermissions': 'Gestionar permisos',
   'settings.permissionsDescription': 'Consulta y activa los permisos que necesita la aplicación.',
   'settings.permissionsSection': 'Permisos de la aplicación',
   'settings.permissionLocation': 'Ubicación',
@@ -460,6 +464,7 @@ const es = {
   'camera.promptDesc':
     'Haz una foto a la hoja, la flor o el fruto y te diremos qué especie es. Solo usamos la foto para identificarla; no se publica.',
   'camera.promptSetting': 'Puedes cambiarlo cuando quieras en Ajustes',
+  'camera.promptShortDesc': 'Solo se usa mientras escaneas una planta',
   'camera.promptGallery': 'Sin cámara, puedes elegir una foto de la galería',
   'camera.allowButton': 'Permitir cámara',
   'camera.denyButton': 'No permitir cámara',
@@ -1008,6 +1013,9 @@ const va: Dict = {
   'location.allowButton': 'Permetre la ubicació',
   'location.denyButton': 'Ara no',
   'location.retryAria': 'Tornar a demanar la ubicació',
+  'location.deniedTitle': 'Ubicació desactivada',
+  'location.deniedBanner': 'Activa la ubicació en Ajustos per a veure la teua posició i les plantes properes.',
+  'location.openSettings': 'Obrir ajustos',
 
   'routes.title': 'Rutes',
   'routes.subtitle': 'Passeigs botànics i culturals per València',
@@ -1121,6 +1129,7 @@ const va: Dict = {
   'settings.checking': 'Comprovant…',
   'settings.components': 'Catàleg de components',
   'settings.permissions': 'Permisos',
+  'settings.managePermissions': 'Gestionar permisos',
   'settings.permissionsDescription': 'Consulta i activa els permisos que necessita l’aplicació.',
   'settings.permissionsSection': 'Permisos de l’aplicació',
   'settings.permissionLocation': 'Ubicació',
@@ -1286,6 +1295,7 @@ const va: Dict = {
   'camera.promptDesc':
     'Fes una foto a la fulla, la flor o el fruit i et direm quina espècie és. Només usem la foto per a identificar-la; no es publica.',
   'camera.promptSetting': 'Pots canviar-ho quan vulgues en Ajustos',
+  'camera.promptShortDesc': 'Només s’usa mentre escanejes una planta',
   'camera.promptGallery': 'Sense càmera, pots triar una foto de la galeria',
   'camera.allowButton': 'Permetre la càmera',
   'camera.denyButton': 'No permetre la càmera',
@@ -1831,6 +1841,9 @@ const en: Dict = {
   'location.allowButton': 'Allow location',
   'location.denyButton': 'Not now',
   'location.retryAria': 'Ask for location again',
+  'location.deniedTitle': 'Location disabled',
+  'location.deniedBanner': 'Enable location in Settings to see your position and nearby plants.',
+  'location.openSettings': 'Open settings',
 
   'routes.title': 'Routes',
   'routes.subtitle': 'Botanical and cultural walks around Valencia',
@@ -1944,6 +1957,7 @@ const en: Dict = {
   'settings.checking': 'Checking…',
   'settings.components': 'Component catalogue',
   'settings.permissions': 'Permissions',
+  'settings.managePermissions': 'Manage permissions',
   'settings.permissionsDescription': 'Check and enable the permissions the app needs.',
   'settings.permissionsSection': 'App permissions',
   'settings.permissionLocation': 'Location',
@@ -2109,6 +2123,7 @@ const en: Dict = {
   'camera.promptDesc':
     'Take a photo of the leaf, flower or fruit and we will tell you the species. We only use the photo to identify it; it is not published.',
   'camera.promptSetting': 'You can change this later in Settings',
+  'camera.promptShortDesc': 'Only used while scanning a plant',
   'camera.promptGallery': 'Without a camera, you can pick a photo from the gallery',
   'camera.allowButton': 'Allow camera',
   'camera.denyButton': 'Do not allow camera',
