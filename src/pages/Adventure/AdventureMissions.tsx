@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
+import { formText } from './names'
 import { claimMission, runAdventureTest } from '../../services/adventure'
 import { AuthError } from '../../services/auth'
 import type { Mission, MissionPeriod } from '../../services/adventure'
@@ -14,7 +15,7 @@ const PERIODS: MissionPeriod[] = ['diaria', 'semanal', 'aventurero']
 
 /** Misiones (pantalla 6): diarias, semanales y de aventurero, con su XP para recoger. */
 export function AdventureMissions() {
-  const { t } = useApp()
+  const { t, lang } = useApp()
   const { state, setState, error, reload } = useAdventureState()
   const [period, setPeriod] = useState<MissionPeriod>('diaria')
   const [message, setMessage] = useState<string | null>(null)
@@ -56,7 +57,7 @@ export function AdventureMissions() {
             onClick={() => setPeriod(p)}
             className={`min-h-11 rounded-full text-small font-bold transition ${period === p ? 'bg-[#29A5AA] text-white' : 'bg-[#E6F6F3] text-[#0B4F52]'}`}
           >
-            {t(`adv.missions.${p}`)}
+            {p === 'aventurero' ? formText('aventurero', lang, state?.profile?.titleForm ?? 'neutro') : t(`adv.missions.${p}`)}
           </button>
         ))}
       </div>

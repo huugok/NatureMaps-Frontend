@@ -130,6 +130,61 @@ export function baseTitle(lang: Language, form: TitleForm): string {
   return BASE_TITLE[lang][form]
 }
 
+
+// Frases del juego que hablan de la jugadora en femenino, masculino o neutro según cómo
+// pidió que se le nombre. En inglés no hay género y se usa la misma frase.
+const FORM_TEXT = {
+  profile: {
+    es: { ella: 'Tu perfil de jugadora', el: 'Tu perfil de jugador', neutro: 'Tu perfil de juego' },
+    va: { ella: 'El teu perfil de jugadora', el: 'El teu perfil de jugador', neutro: 'El teu perfil de joc' },
+    en: 'Your player profile',
+  },
+  aventurero: {
+    es: { ella: 'Aventurera', el: 'Aventurero', neutro: 'Aventura' },
+    va: { ella: 'Aventurera', el: 'Aventurer', neutro: 'Aventura' },
+    en: 'Adventurer',
+  },
+  nudgeAventurero: {
+    es: { ella: 'Misión de aventurera', el: 'Misión de aventurero', neutro: 'Misión de aventura' },
+    va: { ella: "Missió d'aventurera", el: "Missió d'aventurer", neutro: "Missió d'aventura" },
+    en: 'Adventurer mission',
+  },
+  subtitle: {
+    es: {
+      ella: 'Con estos datos guardamos tus logros y te unimos a jugadoras de tu zona',
+      el: 'Con estos datos guardamos tus logros y te unimos a jugadores de tu zona',
+      neutro: 'Con estos datos guardamos tus logros y te unimos a gente de tu zona que juega',
+    },
+    va: {
+      ella: "Amb aquestes dades guardem els teus assoliments i t'unim a jugadores de la teua zona",
+      el: "Amb aquestes dades guardem els teus assoliments i t'unim a jugadors de la teua zona",
+      neutro: "Amb aquestes dades guardem els teus assoliments i t'unim a gent de la teua zona que juga",
+    },
+    en: 'With this data we save your achievements and match you with players in your area',
+  },
+  guide2: {
+    es: {
+      ella: 'Misiones: las diarias cambian cada día, las semanales duran hasta el domingo y las de aventurera no caducan. Al completarlas, recoge su experiencia para subir de nivel.',
+      el: 'Misiones: las diarias cambian cada día, las semanales duran hasta el domingo y las de aventurero no caducan. Al completarlas, recoge su experiencia para subir de nivel.',
+      neutro: 'Misiones: las diarias cambian cada día, las semanales duran hasta el domingo y las de aventura no caducan. Al completarlas, recoge su experiencia para subir de nivel.',
+    },
+    va: {
+      ella: "Missions: les diàries canvien cada dia, les setmanals duren fins al diumenge i les d'aventurera no caduquen. Quan les completes, arreplega la seua experiència per a pujar de nivell.",
+      el: "Missions: les diàries canvien cada dia, les setmanals duren fins al diumenge i les d'aventurer no caduquen. Quan les completes, arreplega la seua experiència per a pujar de nivell.",
+      neutro: "Missions: les diàries canvien cada dia, les setmanals duren fins al diumenge i les d'aventura no caduquen. Quan les completes, arreplega la seua experiència per a pujar de nivell.",
+    },
+    en: 'Missions: daily ones change every day, weekly ones last until Sunday and adventurer ones never expire. Complete them to collect experience and level up.',
+  },
+} satisfies Record<string, Record<Language, Forms | string>>
+
+export type FormTextKey = keyof typeof FORM_TEXT
+
+/** Frase del juego en el género con el que la jugadora pidió que se le nombre. */
+export function formText(key: FormTextKey, lang: Language, form: TitleForm): string {
+  const entry: Forms | string = FORM_TEXT[key][lang]
+  return typeof entry === 'string' ? entry : entry[form]
+}
+
 /** Colores de cada logro (insignia y barra), los mismos que el diseño. */
 export const ACHIEVEMENT_COLORS: Record<string, [string, string]> = {
   explorador: ['#2E7D4F', '#6CC08B'],

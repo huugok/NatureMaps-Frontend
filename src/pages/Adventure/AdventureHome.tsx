@@ -6,7 +6,7 @@ import { AuthError } from '../../services/auth'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
 import { applyReward, claimMission, getAdventureCatalog, runAdventureTest, sendAdventureEvent, updateAdventureProfile } from '../../services/adventure'
-import type { AdventureCatalog, AdventureState, AdventureTestAction, Mission, Reward, RewardType } from '../../services/adventure'
+import type { AdventureCatalog, AdventureState, TitleForm, AdventureTestAction, Mission, Reward, RewardType } from '../../services/adventure'
 import { MissionRow } from './MissionRow'
 import { useClaimFx } from './useClaimFx'
 import { AdventureButton, AdventureDialog, AdventureError, AdventureShell, AdventureLoading } from './AdventureShell'
@@ -20,7 +20,7 @@ import { useNearbyTarget } from './useNearbyTarget'
 import type { NearbyNudge } from './nudges'
 import { readProfilePhoto, resizePhoto, saveProfilePhoto } from './profilePhoto'
 import { backgroundMusic, musicEnabled, setMusicEnabled, startBackgroundMusic, stopBackgroundMusic, subscribeBackgroundMusic } from './music'
-import { ACHIEVEMENT_COLORS, achievementName, baseTitle, rewardName } from './names'
+import { ACHIEVEMENT_COLORS, achievementName, baseTitle, formText, rewardName } from './names'
 
 const REWARD_ICONS: Record<RewardType, typeof Award> = { title: Award, frame: Circle, background: Image, melody: Music }
 const REWARD_ORDER: RewardType[] = ['title', 'frame', 'background', 'melody']
@@ -182,7 +182,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
         <section aria-label={user?.name ?? ''} className="adv-glass flex items-center gap-4 rounded-card p-4">
           <Avatar name={user?.name ?? '?'} frame={profile.applied.frame} photo={photo} onPickPhoto={(file) => void pickPhoto(file)} pickLabel={t('adv.photo.change')} />
           <div className="min-w-0 flex-1">
-            <p className="text-caption font-bold uppercase tracking-wide text-[#0B787C]">{t('adv.home.profile')}</p>
+            <p className="text-caption font-bold uppercase tracking-wide text-[#0B787C]">{formText('profile', lang, form)}</p>
             <Link to="/perfil" className="flex items-center gap-1 rounded-control font-display text-heading hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]">
               <span className="truncate">{user?.name}</span>
               <ChevronRight size={18} aria-hidden="true" className="shrink-0 opacity-70" />
@@ -323,6 +323,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       {guide !== null && (
         <GuideBubble
           step={guide}
+          form={form}
           onNext={() => (guide >= GUIDE_STEPS ? finishGuide() : setGuide(guide + 1))}
           onSkip={finishGuide}
         />
@@ -396,13 +397,13 @@ function GuideSection({ step, active, children }: { step: number; active: number
 }
 
 /** Bocadillos de la guía: solo la primera vez que se entra al modo. */
-function GuideBubble({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
-  const { t } = useApp()
+function GuideBubble({ step, form, onNext, onSkip }: { step: number; form: TitleForm; onNext: () => void; onSkip: () => void }) {
+  const { t, lang } = useApp()
   return (
     <>
       <div aria-hidden="true" className="fixed inset-0 z-[1250] bg-[#12393A]/40" />
       <div role="dialog" aria-modal="true" aria-label={t('adv.guide.label')} className="fixed inset-x-4 bottom-6 z-[1270] rounded-card bg-surface p-5 text-ink shadow-float">
-        <p className="text-body">{t(`adv.guide.${step}` as Parameters<typeof t>[0])}</p>
+        <p className="text-body">{step === 2 ? formText('guide2', lang, form) : t(`adv.guide.${step}` as Parameters<typeof t>[0])}</p>
         <div className="mt-4 flex items-center gap-3">
           <span className="text-caption font-bold text-muted">{t('adv.guide.step', { n: step, total: GUIDE_STEPS })}</span>
           <button type="button" onClick={onSkip} className="ml-auto min-h-11 px-3 font-bold text-accent">{t('adv.guide.skip')}</button>

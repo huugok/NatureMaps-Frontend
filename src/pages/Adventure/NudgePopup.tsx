@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import type { TitleForm } from '../../services/adventure'
-import { FROM_ADVENTURE, achievementName } from './names'
+import { FROM_ADVENTURE, achievementName, formText } from './names'
 import type { Nudge } from './nudges'
 
 type Key = Parameters<ReturnType<typeof useApp>['t']>[0]
@@ -52,7 +52,7 @@ export function NudgePopup({ nudge, form, onClose }: { nudge: Nudge; form: Title
       case 'mission':
         return {
           chip: `${nudge.progress}/${nudge.goal}`,
-          title: t(`adv.nudge.mission.${nudge.period}` as Key),
+          title: nudge.period === 'aventurero' ? formText('nudgeAventurero', lang, form) : t(`adv.nudge.mission.${nudge.period}` as Key),
           desc: t('adv.nudge.mission.desc', { mission: mission(nudge.mission) }),
           cta: t('adv.nudge.go'),
         }

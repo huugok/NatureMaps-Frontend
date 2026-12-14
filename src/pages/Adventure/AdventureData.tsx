@@ -7,7 +7,7 @@ import type { TitleForm } from '../../services/adventure'
 import { AdventureButton, AdventureShell } from './AdventureShell'
 import { useAdventureState } from './adventureState'
 import { countryOptions } from './countries'
-import { rewardName } from './names'
+import { formText, rewardName } from './names'
 
 const FORMS: TitleForm[] = ['ella', 'el', 'neutro']
 
@@ -59,7 +59,7 @@ function AdventureDataForm({ initial }: { initial: { country: string; birthDate:
 
   return (
     <AdventureShell title={t('adv.data.title')} back={editing ? '/aventura/juego' : '/aventura'}>
-      <p className="auth-vignette font-bold text-pretty">{t('adv.data.subtitle')}</p>
+      <p className="auth-vignette font-bold text-pretty">{formText('subtitle', lang, titleForm)}</p>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <label className="flex flex-col gap-1.5 font-bold">
           {t('adv.data.country')}
