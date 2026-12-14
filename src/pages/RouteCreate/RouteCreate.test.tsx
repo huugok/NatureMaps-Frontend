@@ -322,6 +322,26 @@ describe('RouteCreate', () => {
     expect(within(sheet).getAllByRole('listitem')).toHaveLength(105);
   });
 
+  it('agrupa las candidatas por tipo: botánica, POI y comercio patrocinado', async () => {
+    const user = userEvent.setup();
+    mockSponsors.mockResolvedValue([{
+      id: 9, name: 'Café Central', businessName: 'Café Central', sponsorLocation: 'Mercado',
+      latitude: 39.4695, longitude: -0.375,
+    }]);
+
+    renderCreate();
+    await user.click(screen.getByRole('button', { name: 'Añadir parada' }));
+    const sheet = screen.getByTestId('route-picker-sheet');
+    const botanical = await within(sheet).findByRole('group', { name: 'Botánica' });
+    const pois = within(sheet).getByRole('group', { name: 'POI cultural' });
+    const sponsors = within(sheet).getByRole('group', { name: 'Comercio patrocinado' });
+
+    expect(within(botanical).getByRole('button', { name: /Naranjo amargo/ })).toBeInTheDocument();
+    expect(within(botanical).queryByRole('button', { name: /Torres de Serranos/ })).toBeNull();
+    expect(within(pois).getByRole('button', { name: /Torres de Serranos/ })).toBeInTheDocument();
+    expect(within(sponsors).getByRole('button', { name: /Café Central/ })).toBeInTheDocument();
+  });
+
   it('mapea errores 409, 401, 502 y sin conexión sin perder el borrador', async () => {
     const user = userEvent.setup();
     renderCreate();
