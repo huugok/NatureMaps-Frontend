@@ -1,7 +1,8 @@
 import { BookOpen, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Page } from '../../components/Page';
+import { DiscoverHero } from './DiscoverHero';
+import { DISCOVER_COVER, TOPIC_PHOTOS } from './topicPhotos';
 import { RemoteError, RemoteLoading } from '../../components/RemoteStatus';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useApp } from '../../context/useApp';
@@ -12,17 +13,15 @@ import type { ArticleSummary, EditorialTopic } from '../../types/greenArea';
 
 const GROUP_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** Filtros turquesa, iguales que los de Mis rutas. */
+/** Filtros de cristal sobre la cabecera turquesa. */
 function TopicPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`route-pressable inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3.25 py-1.75 text-small font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal ${
-        active
-          ? 'border-catalog-teal bg-catalog-teal text-on-accent shadow-catalog-card'
-          : 'route-card-hover border-catalog-line bg-surface text-catalog-dark'
+      className={`route-pressable inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3.5 py-1.5 text-small font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
+        active ? 'bg-surface font-semibold text-hero-ink shadow-raised' : 'hero-glass text-on-accent'
       }`}
     >
       {children}
@@ -69,15 +68,18 @@ export function Discover() {
     .filter((section) => section.articles.length > 0);
 
   return (
-    <Page title={t('discover.title')} subtitle={t('discover.subtitle')} back settings={false} className="bg-surface text-ink">
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t('discover.title')}>
-        <TopicPill active={topic === null} onClick={() => selectTopic(null)}>{t('discover.all')}</TopicPill>
-        {EDITORIAL_TOPICS.map((item) => (
-          <TopicPill key={item} active={topic === item} onClick={() => selectTopic(item)}>
-            {t(`discover.topic.${item}`)}
-          </TopicPill>
-        ))}
-      </div>
+    <div className="flex min-h-full flex-col bg-surface text-ink">
+      <DiscoverHero title={t('discover.title')} subtitle={t('discover.subtitle')} photo={topic ? TOPIC_PHOTOS[topic] : DISCOVER_COVER}>
+        <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t('discover.title')}>
+          <TopicPill active={topic === null} onClick={() => selectTopic(null)}>{t('discover.all')}</TopicPill>
+          {EDITORIAL_TOPICS.map((item) => (
+            <TopicPill key={item} active={topic === item} onClick={() => selectTopic(item)}>
+              {t(`discover.topic.${item}`)}
+            </TopicPill>
+          ))}
+        </div>
+      </DiscoverHero>
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-6 pt-4">
 
       {group !== null && (
         <p className="flex items-center justify-between gap-3 rounded-card border border-catalog-line/70 bg-catalog-soft px-4 py-2 text-small text-ink-2">
@@ -119,6 +121,7 @@ export function Discover() {
           </ul>
         </section>
       ))}
-    </Page>
+      </div>
+    </div>
   );
 }
