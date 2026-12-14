@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import type { TitleForm } from '../../services/adventure'
 import type { Celebration } from './adventureState'
+import { playAchievementSound } from './music'
 import { ACHIEVEMENT_COLORS, FROM_ADVENTURE, achievementName, rewardName } from './names'
 
 const LEAVES = [
@@ -35,6 +36,9 @@ export function AchievementCelebration({ items, form, onClose }: { items: Celebr
   const achievements = items.filter((i) => i.kind === 'achievement')
   const level = items.find((i) => i.kind === 'level')
   const rewards = items.filter((i) => i.kind === 'reward')
+
+  // Medio segundo después, para no pisar el sonido de recoger una misión.
+  useEffect(() => { playAchievementSound(0.5) }, [])
 
   useEffect(() => {
     primary.current?.focus()

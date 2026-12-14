@@ -155,6 +155,8 @@ export interface CatalogEntry {
 
 export interface AdventureCatalog {
   species: CatalogEntry[]
+  /** Especies fotografiadas que no cuentan como cazadas en las 120. */
+  photographed?: { speciesId: number | null; scientificName: string }[]
   captured: number
   total: number
   energy: Energy

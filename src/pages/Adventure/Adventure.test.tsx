@@ -372,6 +372,20 @@ describe('modo aventura', () => {
     expect(screen.getByRole('listitem', { name: '2 · Sin cazar' })).toBeInTheDocument()
   })
 
+  it('una planta cazada enseña su nombre y al tocarla se abre su ficha', async () => {
+    stubBackend({
+      'GET /aventura/catalogo': () => ({
+        species: [{ speciesId: 1, scientificName: 'Platanus x hispanica', locations: 900, captured: true, capturedAt: '2026-12-05T10:00:00Z' }],
+        captured: 1, total: 120, energy: { left: 3, max: 5 },
+      }),
+      'GET /species': () => ({ species: [{ id: 1, scientificName: 'Platanus x hispanica', names: [] }], returned: 1 }),
+    })
+    const onSelect = vi.fn()
+    renderWithProviders(<AdventureCatalog onSelectSpecies={onSelect} />, { route: '/aventura/coleccion' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Platanus x hispanica' }))
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }))
+  })
+
   it('con semillas se compra una pista de una planta sin cazar y se cobra', async () => {
     const withSeeds = makeState({ seeds: { unlocked: true, packs: 0, seeds: 6, perHunt: 5 } })
     const calls = stubBackend({
@@ -399,8 +413,8 @@ describe('modo aventura', () => {
     stubBackend({})
     const result = { status: 'fuera-del-catalogo', speciesId: null, xp: 0, newAchievements: [], energy: { left: 5, max: 5 }, state: makeState() }
     renderAt({ pathname: '/aventura/captura', state: { result, name: 'Adelfa', photo: null } })
-    expect(screen.getByRole('heading', { name: 'No es la planta buscada' })).toBeInTheDocument()
-    expect(screen.getByText(/Es Adelfa, pero no está en el catálogo/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Planta aceptada' })).toBeInTheDocument()
+    expect(screen.getByText(/Es Adelfa. Cuenta para tus misiones de caza/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Hacer otra foto' }))
     expect(await screen.findByText('Cámara')).toBeInTheDocument()
   })

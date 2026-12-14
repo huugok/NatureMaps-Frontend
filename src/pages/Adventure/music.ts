@@ -254,6 +254,36 @@ export function playRewardSound(volume = 0.16) {
 }
 
 /**
+ * Sonido de logro conseguido: fanfarria corta («ta-ta-ta-TAAA») con un acorde final y destellos.
+ * `delay` en segundos permite que no pise el sonido de recoger una misión o de una captura.
+ */
+export function playAchievementSound(delay = 0, volume = 0.14) {
+  const ctx = effectsContext()
+  if (!ctx) return
+  const master = ctx.createGain()
+  master.gain.value = volume
+  master.connect(ctx.destination)
+  const start = ctx.currentTime + 0.02 + delay
+  const notes: [semitone: number, at: number, length: number, wave: OscillatorType][] = [
+    [-2, 0, 0.12, 'square'], [-2, 0.14, 0.12, 'square'], [-2, 0.28, 0.12, 'square'],
+    [3, 0.42, 0.9, 'square'], [7, 0.42, 0.9, 'triangle'], [10, 0.42, 0.9, 'triangle'],
+    [22, 0.55, 0.3, 'sine'], [27, 0.68, 0.3, 'sine'], [31, 0.81, 0.45, 'sine'],
+  ]
+  for (const [semitone, at, length, wave] of notes) {
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = wave
+    osc.frequency.value = 440 * 2 ** (semitone / 12)
+    gain.gain.setValueAtTime(0, start + at)
+    gain.gain.linearRampToValueAtTime(wave === 'square' ? 0.35 : 0.7, start + at + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.001, start + at + length)
+    osc.connect(gain).connect(master)
+    osc.start(start + at)
+    osc.stop(start + at + length + 0.05)
+  }
+}
+
+/**
  * Sonido al lanzar una semilla: un «fiu» (ruido filtrado que sube de tono) y, al caer, un «plin» brillante.
  * Corto; suena aunque la música de fondo esté en pausa.
  */

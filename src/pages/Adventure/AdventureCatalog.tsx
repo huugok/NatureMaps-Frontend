@@ -1,19 +1,22 @@
-import { Lock } from 'lucide-react'
+import { Leaf, Lock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { AuthError } from '../../services/auth'
 import { HINT_COST, buyHint, getAdventureCatalog } from '../../services/adventure'
 import type { AdventureCatalog as Catalog, Hint, HintLevel } from '../../services/adventure'
+import type { FichaListItem } from '../../services/ficha'
 import { AdventureButton, AdventureDialog, AdventureError, AdventureShell } from './AdventureShell'
 import { replaceAdventureState, useAdventureState } from './adventureState'
+import { captureKey, readCaptureInfo, readCapturePhotos } from './capturePhotos'
+import type { CaptureInfo } from './capturePhotos'
 import { displayName, useSpeciesInfo } from './catalogNames'
 import { EnergyChip } from './EnergyChip'
 import { catalogPhoto } from './virtualRoute'
 
 /**
  * Catálogo de caza (pantalla 3, NM-29): las 120 especies. Las que faltan salen en gris
- * con candado; las cazadas, con su foto y su nombre.
+ * con candado; las cazadas, con su foto y su nombre, y al tocarlas se abre su ficha.
  */
 const DIRECTIONS = ['n', 'ne', 'e', 'se', 's', 'so', 'o', 'no'] as const
 
@@ -81,7 +84,11 @@ function HintDialog({ speciesId, number, seeds, onClose }: { speciesId: number; 
   )
 }
 
-export function AdventureCatalog() {
+export function AdventureCatalog({ onSelectSpecies, onSelectUnlisted }: {
+  onSelectSpecies?: (item: FichaListItem) => void
+  /** Abre la ficha de una planta fotografiada que no está en el inventario. */
+  onSelectUnlisted?: (plant: CaptureInfo & { scientificName: string }, photo: string | null) => void
+}) {
   const { t, lang } = useApp()
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [error, setError] = useState<number | null>(null)
@@ -101,6 +108,16 @@ export function AdventureCatalog() {
   if (error === 401) return <Navigate to="/bienvenida" replace />
   if (error === 409) return <Navigate to="/aventura/datos" replace />
 
+  // Una sola cuadrícula: primero lo encontrado (cazado o fotografiado) y después lo que falta.
+  const mine = readCapturePhotos()
+  const identified = readCaptureInfo()
+  const photographed = new Set(catalog?.photographed?.map((p) => p.speciesId))
+  const listed = new Set(catalog?.species.map((s) => s.speciesId))
+  const cells = [
+    ...(catalog?.species ?? []).map((s, index) => ({ speciesId: s.speciesId as number | null, scientificName: s.scientificName, number: index + 1, found: s.captured || photographed.has(s.speciesId) })),
+    ...(catalog?.photographed ?? []).filter((p) => p.speciesId === null || !listed.has(p.speciesId)).map((p) => ({ ...p, number: 0, found: true })),
+  ].sort((a, b) => Number(b.found) - Number(a.found))
+
   return (
     <AdventureShell title={t('adv.catalog.title')} back="/aventura/juego">
       {error !== null && <AdventureError onRetry={() => setAttempt((n) => n + 1)} />}
@@ -117,27 +134,33 @@ export function AdventureCatalog() {
           </div>
           {catalog.captured === 0 && <p className="auth-vignette font-bold text-pretty">{t('adv.catalog.empty')}</p>}
           <ul className="grid grid-cols-3 gap-2">
-            {catalog.species.map((entry, index) => {
-              const item = info.get(entry.speciesId)
-              const name = displayName(item, entry.scientificName, lang)
+            {cells.map(({ speciesId, scientificName, number, found }) => {
+              const item = speciesId === null ? undefined : info.get(speciesId)
+              const known = identified[captureKey(speciesId, scientificName)]
+              const name = item ? displayName(item, scientificName, lang) : known?.commonNames[0] ?? scientificName
+              // Tu foto manda sobre la del catálogo.
+              const photo = found ? mine[captureKey(speciesId, scientificName)] ?? catalogPhoto(scientificName, item?.image?.url) : undefined
               return (
                 <li
-                  key={entry.speciesId}
-                  aria-label={entry.captured ? name : `${index + 1} · ${t('adv.catalog.locked')}`}
-                  className={`relative flex aspect-square flex-col items-center justify-end overflow-hidden rounded-control p-1.5 text-center ${entry.captured ? 'bg-[#E6F6F3]' : 'bg-[#12393A]/5'}`}
+                  key={speciesId ?? scientificName}
+                  aria-label={found ? name : `${number} · ${t('adv.catalog.locked')}`}
+                  className={`relative flex aspect-square flex-col items-center justify-end overflow-hidden rounded-control p-1.5 text-center ${found ? 'bg-[#E6F6F3]' : 'bg-[#12393A]/5'}`}
                 >
-                  {!entry.captured && (
-                    <button type="button" aria-label={t('adv.hint.locked', { n: index + 1 })} onClick={() => setHintFor({ speciesId: entry.speciesId, number: index + 1 })} className="absolute inset-0 z-10 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]" />
-                  )}
-                  {entry.captured ? (
+                  {found ? (
                     <>
-                      {(() => { const photo = catalogPhoto(entry.scientificName, item?.image?.url); return photo && <img src={photo} alt="" className="absolute inset-0 size-full object-cover" /> })()}
-                      <span className="relative w-full truncate rounded bg-black/45 px-1 text-caption font-bold">{name}</span>
+                      {photo
+                        ? <img src={photo} alt="" className="absolute inset-0 size-full object-cover" />
+                        : <Leaf size={28} aria-hidden="true" className="absolute top-1/2 -translate-y-1/2 opacity-60" />}
+                      <span className="relative w-full truncate rounded bg-black/60 px-1 text-caption font-bold text-white">{name}</span>
+                      {(item ? onSelectSpecies : onSelectUnlisted) && (
+                        <button type="button" aria-label={name} onClick={() => item ? onSelectSpecies?.(item) : onSelectUnlisted?.({ scientificName, commonNames: known?.commonNames ?? [], family: known?.family ?? null }, photo ?? null)} className="absolute inset-0 z-10 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0B787C]" />
+                      )}
                     </>
                   ) : (
                     <>
+                      <button type="button" aria-label={t('adv.hint.locked', { n: number })} onClick={() => setHintFor({ speciesId: speciesId!, number })} className="absolute inset-0 z-10 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]" />
                       <Lock size={20} aria-hidden="true" className="absolute top-1/2 -translate-y-1/2 opacity-60" />
-                      <span aria-hidden="true" className="text-caption opacity-60">{index + 1}</span>
+                      <span aria-hidden="true" className="text-caption opacity-60">{number}</span>
                     </>
                   )}
                 </li>

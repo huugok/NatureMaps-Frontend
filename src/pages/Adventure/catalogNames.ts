@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { commonNameFor, getSpeciesList } from '../../services/ficha'
+import { commonNameFor, getAllSpeciesList } from '../../services/ficha'
 import type { FichaListItem } from '../../services/ficha'
 import type { Language } from '../../types/language'
 import { repairTextEncoding } from '../../i18n/format'
@@ -9,7 +9,7 @@ export function useSpeciesInfo(lang: Language): Map<number, FichaListItem> {
   const [items, setItems] = useState<Map<number, FichaListItem>>(new Map())
   useEffect(() => {
     let cancelled = false
-    getSpeciesList(lang)
+    getAllSpeciesList(lang)
       .then((list) => { if (!cancelled) setItems(new Map(list.map((item) => [item.id, item]))) })
       .catch(() => {})
     return () => { cancelled = true }

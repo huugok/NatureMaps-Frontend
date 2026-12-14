@@ -33,6 +33,7 @@ import {
 } from './pages/Adventure';
 import type { CaptureResultState } from './pages/Adventure';
 import { captureSpecies } from './services/adventure';
+import { captureKey, saveCaptureInfo, saveCapturePhoto } from './pages/Adventure/capturePhotos';
 import { FloweringPlants } from './pages/FloweringPlants';
 import { ModeSelect } from './pages/ModeSelect';
 import {
@@ -263,6 +264,8 @@ export default function App() {
     if (!best) return;
     try {
       const capture = await captureSpecies({ scientificName: best.scientificName });
+      void saveCapturePhoto(captureKey(capture.speciesId, best.scientificName), photo);
+      saveCaptureInfo(captureKey(capture.speciesId, best.scientificName), { commonNames: best.commonNames ?? [], family: best.family ?? null });
       const items = fichaList.status === 'ready' ? fichaList.items : [];
       const index = findSpeciesIndexByScientificName(items, best.scientificName);
       const common = index === null ? null : commonNameFor(items[index].names, lang);
@@ -511,7 +514,16 @@ export default function App() {
               <Route path="/aventura/juego" element={<AdventureHome />} />
               <Route path="/aventura/misiones" element={<AdventureMissions />} />
               <Route path="/aventura/logros" element={<AdventureAchievements />} />
-              <Route path="/aventura/coleccion" element={<AdventureCatalog />} />
+              <Route path="/aventura/coleccion" element={<AdventureCatalog onSelectUnlisted={({ scientificName, commonNames, family }, photo) => {
+                const match = { score: 0, scientificName, commonNames, family, author: null, genus: null, gbifId: null };
+                setFicha({ species: fichaDesdeIdentificacion(match, photo, lang), identification: null });
+              }} onSelectSpecies={(item) => {
+                setFicha({ species: fichaDesdeItemLista(item, lang), identification: null });
+                getSpeciesDetail(item.id, lang)
+                  .then((detail) => fichaDesdeDetalleConFuentes(detail, lang))
+                  .then((species) => setFicha((actual) => actual?.species.id === item.id ? { ...actual, species } : actual))
+                  .catch(() => undefined);
+              }} />} />
               <Route path="/aventura/rutas" element={<AdventureRoutes />} />
               <Route path="/aventura/captura" element={<CaptureResultPage />} />
               <Route path="/aventura/caza" element={<SeedHunt />} />

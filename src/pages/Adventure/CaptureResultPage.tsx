@@ -5,7 +5,7 @@ import { useApp } from '../../context/useApp'
 import type { CaptureResult } from '../../services/adventure'
 import { AdventureButton, AdventureShell } from './AdventureShell'
 import { EnergyChip } from './EnergyChip'
-import { playRewardSound } from './music'
+import { playAchievementSound, playRewardSound } from './music'
 import { achievementName } from './names'
 
 export interface CaptureResultState {
@@ -28,6 +28,8 @@ export function CaptureResultPage() {
   const registered = data?.result?.status === 'registrada'
   // Planta nueva en la colección (con la cámara o con la caza de semillas): suena el premio al llegar aquí.
   useEffect(() => { if (registered) playRewardSound() }, [registered])
+  const won = (data?.result?.newAchievements.length ?? 0) > 0
+  useEffect(() => { if (won) playAchievementSound(registered ? 0.8 : 0) }, [won, registered])
   if (!data?.result) return <Navigate to="/aventura/juego" replace />
   const { result, name, photo } = data
   const Icon = ICONS[result.status]

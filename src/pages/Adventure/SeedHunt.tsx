@@ -9,6 +9,7 @@ import type { CaptureResult, DiscoveryRoute, NearbyTarget } from '../../services
 import { AuthError } from '../../services/auth'
 import { identifyPlant } from '../../services/identify'
 import { useAdventureState } from './adventureState'
+import { captureKey, saveCapturePhoto } from './capturePhotos'
 import { displayName, useSpeciesInfo } from './catalogNames'
 import { directionBetween } from './nudges'
 import { RouteOverlay, nearestRoute, projectStops } from './RouteOverlay'
@@ -215,14 +216,17 @@ export function SeedHunt() {
     navigate('/aventura/captura', { state: resultState, replace: true })
   }
 
-  const check = async (found: { scientificName: string } | { speciesId: number }) => {
+  const check = async (found: { scientificName: string } | { speciesId: number }, photo?: Blob) => {
     if (!target) return
     setBusy(true)
     setMessage(t('adv.hunt.checking'))
     try {
       const result = await seedHunt(target.speciesId, found)
       if (result.status === 'no-coincide') setMessage(t('adv.hunt.notThis'))
-      else finish(result)
+      else {
+        if (photo) void saveCapturePhoto(captureKey(target.speciesId, target.scientificName), photo)
+        finish(result)
+      }
     } catch (e) {
       setMessage(e instanceof AuthError && e.status === 409 ? e.message : t('adv.hunt.error'))
     } finally {
@@ -237,7 +241,7 @@ export function SeedHunt() {
       const identified = await identifyPlant(blob, 'caza.jpg')
       const best = identified.results[0]
       if (!best) { setMessage(t('adv.hunt.notThis')); setBusy(false); return }
-      await check({ scientificName: best.scientificName })
+      await check({ scientificName: best.scientificName }, blob)
     } catch {
       setMessage(t('adv.hunt.error'))
       setBusy(false)

@@ -178,22 +178,11 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
         </div>
       }
     >
-      {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
-      {introHint && playing && (
-        <p role="status" className="adv-glass flex items-center gap-2 rounded-control px-4 py-2 text-small font-bold">
-          <Music size={18} aria-hidden="true" className="shrink-0" />
-          <span className="flex-1">{t('adv.intro.musicKeeps')}</span>
-          <button type="button" onClick={() => setIntroHint(false)} className="rounded-full px-2 underline">{t('adv.intro.musicHintOk')}</button>
-        </p>
-      )}
-
-      {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
-      {state.capturesEnabled && state.seeds && guide === null && <SeedPacks seeds={state.seeds} onChange={onChange} />}
-
       <GuideSection step={1} active={guide}>
         <section aria-label={user?.name ?? ''} className="adv-glass flex items-center gap-4 rounded-card p-4">
           <Avatar name={user?.name ?? '?'} frame={profile.applied.frame} photo={photo} onPickPhoto={(file) => void pickPhoto(file)} pickLabel={t('adv.photo.change')} />
           <div className="min-w-0 flex-1">
+            <p className="text-caption font-bold uppercase tracking-wide text-[#0B787C]">{t('adv.home.profile')}</p>
             <Link to="/perfil" className="flex items-center gap-1 rounded-control font-display text-heading hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B787C]">
               <span className="truncate">{user?.name}</span>
               <ChevronRight size={18} aria-hidden="true" className="shrink-0 opacity-70" />
@@ -209,6 +198,29 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
           </div>
         </section>
       </GuideSection>
+
+      {message && <p role="alert" className="rounded-control bg-white/90 px-4 py-2 font-bold text-danger">{message}</p>}
+      {introHint && playing && (
+        <p role="status" className="adv-glass flex items-center gap-2 rounded-control px-4 py-2 text-small font-bold">
+          <Music size={18} aria-hidden="true" className="shrink-0" />
+          <span className="flex-1">{t('adv.intro.musicKeeps')}</span>
+          <button type="button" onClick={() => setIntroHint(false)} className="rounded-full px-2 underline">{t('adv.intro.musicHintOk')}</button>
+        </p>
+      )}
+
+      {state.capturesEnabled && guide === null && (
+        <section aria-label={t('adv.howto.title')} className="adv-glass flex flex-col gap-2 rounded-card p-4">
+          <h2 className="font-bold">{t('adv.howto.title')}</h2>
+          <ol className="flex list-decimal flex-col gap-1 pl-5 text-small">
+            <li>{t('adv.howto.1')}</li>
+            <li>{t('adv.howto.2')}</li>
+            <li>{t('adv.howto.3')}</li>
+          </ol>
+          <p className="text-caption opacity-80">{t('adv.howto.camera')}</p>
+        </section>
+      )}
+      {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
+      {state.capturesEnabled && state.seeds && guide === null && <SeedPacks seeds={state.seeds} onChange={onChange} />}
 
       <GuideSection step={2} active={guide}>
         <section className="adv-glass rounded-card p-4">
