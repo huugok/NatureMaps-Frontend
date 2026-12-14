@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, CameraOff } from 'lucide-react';
+import { ArrowLeft, CameraOff, Image } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import type { CameraMode } from './types';
 
@@ -20,24 +20,24 @@ export const CameraPermissionDenied: React.FC<CameraPermissionDeniedProps> = ({
 }) => {
   const { t } = useApp();
   return (
-    <div className="relative flex flex-col h-full w-full bg-night text-white justify-between p-5 pt-[max(40px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] overflow-hidden">
-      <div className="relative flex items-center justify-between w-full z-10">
+    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#3c3e3d] p-5 pt-[max(32px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] text-white">
+      <div className="relative z-10 flex w-full items-center justify-between">
         <button
           type="button"
           onClick={onBack}
           aria-label={t('common.back')}
-          className="flex items-center justify-center w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-white/25 text-white transition-colors hover:bg-white/35"
         >
           <ArrowLeft size={20} strokeWidth={2.2} />
         </button>
 
-        <div className="inline-flex items-center bg-night/90 p-1 rounded-full border border-white/10 text-caption font-medium">
+        <div className="inline-flex items-center rounded-full border border-white/15 bg-black/25 p-1 text-caption font-medium">
           <button
             type="button"
             onClick={() => onModeChange('planta')}
-            className={`min-h-11 px-3 rounded-full transition duration-150 cursor-pointer ${
+            className={`min-h-10 cursor-pointer rounded-full px-3 transition duration-150 ${
               mode === 'planta'
-                ? 'bg-surface text-ink font-bold shadow-xs'
+                ? 'bg-surface font-bold text-ink shadow-xs'
                 : 'text-white/80 hover:text-white'
             }`}
           >
@@ -46,9 +46,9 @@ export const CameraPermissionDenied: React.FC<CameraPermissionDeniedProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('monumento')}
-            className={`min-h-11 px-3 rounded-full transition duration-150 cursor-pointer ${
+            className={`min-h-10 cursor-pointer rounded-full px-3 transition duration-150 ${
               mode === 'monumento'
-                ? 'bg-surface text-ink font-bold shadow-xs'
+                ? 'bg-surface font-bold text-ink shadow-xs'
                 : 'text-white/80 hover:text-white'
             }`}
           >
@@ -56,23 +56,23 @@ export const CameraPermissionDenied: React.FC<CameraPermissionDeniedProps> = ({
           </button>
         </div>
 
-        <div className="w-10" />
+        <div className="w-11" />
       </div>
 
-      <div className="relative z-10 w-full max-w-xs mx-auto bg-surface rounded-panel p-6 shadow-float text-center text-ink my-auto">
-        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-warm/15 text-warm-strong mb-3 shadow-xs">
-          <CameraOff size={28} strokeWidth={2.2} />
+      <div className="relative z-10 mx-auto my-auto w-full max-w-[310px] rounded-[28px] bg-white px-6 py-7 text-center text-ink shadow-float">
+        <div className="mx-auto mb-4 grid size-24 place-items-center rounded-full bg-warm/15 text-warm-strong shadow-xs">
+          <CameraOff size={38} strokeWidth={1.7} aria-hidden="true" />
         </div>
 
-        <h2 className="font-display text-heading text-balance text-ink">{t('camera.deniedTitle')}</h2>
+        <h2 className="font-display text-[23px] leading-tight text-balance text-ink">{t('camera.deniedTitle')}</h2>
 
-        <p className="text-small text-muted text-pretty mt-2 mb-5">{t('camera.deniedDesc')}</p>
+        <p className="mt-2 mb-5 text-small text-pretty text-muted">{t('camera.deniedDesc')}</p>
 
         <div className="flex flex-col gap-2.5">
           <button
             type="button"
             onClick={onOpenSettings}
-            className="w-full py-3 px-4 rounded-card bg-accent hover:brightness-95 text-on-accent text-body font-semibold transition shadow-raised cursor-pointer active:scale-[0.98]"
+            className="min-h-12 w-full cursor-pointer rounded-full bg-hero-teal px-4 text-small font-semibold text-on-accent shadow-raised transition hover:brightness-95 active:scale-[0.98]"
           >
             {t('camera.openSettings')}
           </button>
@@ -80,20 +80,26 @@ export const CameraPermissionDenied: React.FC<CameraPermissionDeniedProps> = ({
           <button
             type="button"
             onClick={onSelectFromGallery}
-            className="w-full py-3 px-4 rounded-card bg-surface border border-line hover:bg-surface-2 text-ink text-body font-semibold transition shadow-raised cursor-pointer active:scale-[0.98]"
+            className="min-h-12 w-full cursor-pointer rounded-full border border-hero-teal/45 bg-white px-4 text-small font-semibold text-hero-ink transition hover:bg-hero-mist/30 active:scale-[0.98]"
           >
             {t('camera.galleryButton')}
           </button>
         </div>
       </div>
 
-      <div className="relative z-10 flex justify-center mb-6">
+      <div className="relative z-10 flex items-center justify-center pb-4 pt-2">
         <div
           aria-hidden="true"
-          className="w-16 h-16 rounded-full border-2 border-white/20 bg-white/10 opacity-40 flex items-center justify-center cursor-not-allowed"
+          className="size-16 cursor-not-allowed rounded-full border-2 border-white/25 bg-white/10 opacity-45"
+        />
+        <button
+          type="button"
+          onClick={onSelectFromGallery}
+          aria-label={t('camera.galleryButton')}
+          className="absolute right-4 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-white/25 text-white transition-colors hover:bg-white/35 active:scale-95"
         >
-          <div className="w-12 h-12 rounded-full bg-white/15" />
-        </div>
+          <Image size={20} strokeWidth={2} />
+        </button>
       </div>
     </div>
   );

@@ -31,21 +31,31 @@ export function useLocationPermission() {
 
   useEffect(() => {
     if (!isPermissionEnabled('geolocation')) return;
-    if (status !== null) return;
     const permissions = navigator.permissions;
     if (!permissions) return;
     let cancelled = false;
-    permissions
-      .query({ name: 'geolocation' })
-      .then((permission) => {
-        if (cancelled) return;
-        setStatus(permission.state === 'granted' ? 'granted' : permission.state === 'denied' ? 'denied' : 'prompt');
-      })
-      .catch(() => {
-        if (!cancelled) setStatus('granted');
-      });
+
+    const syncPermission = () => {
+      permissions
+        .query({ name: 'geolocation' })
+        .then((permission) => {
+          if (cancelled) return;
+          setStatus(permission.state === 'granted' ? 'granted' : permission.state === 'denied' ? 'denied' : 'prompt');
+        })
+        .catch(() => {
+          if (!cancelled) setStatus('granted');
+        });
+    };
+
+    if (status === null) syncPermission();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') syncPermission();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [status]);
 
