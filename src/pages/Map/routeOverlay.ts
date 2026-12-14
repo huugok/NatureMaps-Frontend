@@ -1,3 +1,4 @@
+// Merge con NM-20 (#62): priorizar createRouteEndIcon y los tokens de esta rama.
 import L from 'leaflet';
 import type { StopProgressState } from '../../services/routeProgress';
 import type { RouteDetail, RouteStop } from '../../services/routes';
@@ -14,7 +15,7 @@ import { createPlantIcon } from './plantMarkers';
 // sin interacción —su ficha llegará más adelante— pero con su nombre en el
 // atributo `title` del marcador, que el navegador muestra al pasar por encima.
 
-export const ROUTE_LINE_COLOR = '#3b7ddd';
+export const ROUTE_LINE_COLOR = 'var(--color-catalog-dark)';
 
 /** Icono de una parada de POI: punto de la paleta, sin hoja ni etiqueta. */
 export function createPoiStopIcon(): L.DivIcon {
@@ -80,13 +81,23 @@ export function createNumberedStopIcon(
   });
 }
 
-/** Icono del punto de partida: círculo de marca. */
+/** Icono del punto de partida: círculo turquesa. */
 export function createRouteStartIcon(): L.DivIcon {
   return L.divIcon({
     className: 'route-start-icon',
     html: '<span aria-hidden="true"></span>',
     iconSize: [16, 16],
     iconAnchor: [8, 8],
+  });
+}
+
+/** Icono del punto de fin (rutas lineales): rombo lila diferenciado del inicio. */
+export function createRouteEndIcon(): L.DivIcon {
+  return L.divIcon({
+    className: 'route-end-icon',
+    html: '<span aria-hidden="true"></span>',
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
   });
 }
 
@@ -132,6 +143,15 @@ export function addRouteOverlay(
     keyboard: false,
     interactive: false,
   }).addTo(layer);
+
+  if (route.shape === 'lineal' && route.stops.length >= 2) {
+    const end = route.stops[route.stops.length - 1]!;
+    L.marker([end.latitude, end.longitude], {
+      icon: createRouteEndIcon(),
+      keyboard: false,
+      interactive: false,
+    }).addTo(layer);
+  }
 
   for (const [index, stop] of route.stops.entries()) {
     const label = `${index + 1}. ${stop.name}`;

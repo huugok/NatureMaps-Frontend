@@ -4,7 +4,7 @@
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000'
 
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { signal })
+  const res = await fetch(`${API_URL}${path}`, { signal, credentials: 'include' })
   if (!res.ok) {
     // El estado HTTP viaja con el error para que cada pantalla decida qué
     // mostrar (p. ej. 404 → «no existe», otro → «reintenta»).
@@ -15,15 +15,23 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
   return res.json() as Promise<T>
 }
 
-/** Escritura genérica (PUT/DELETE) con el mismo contrato de error que apiGet. */
-export async function apiSend<T>(method: 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T | null> {
+/** Escritura genérica (POST/PUT/DELETE) con cookies y mensaje de error del backend. */
+export async function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T | null> {
   const res = await fetch(`${API_URL}${path}`, {
     method,
+    credentials: 'include',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!res.ok) {
-    const error = new Error(`${method} ${path} → ${res.status}`) as Error & { status?: number }
+    let message = `${method} ${path} → ${res.status}`
+    try {
+      const data = (await res.json()) as { error?: unknown }
+      if (typeof data?.error === 'string' && data.error.trim().length > 0) message = data.error
+    } catch {
+      /* respuesta sin JSON */
+    }
+    const error = new Error(message) as Error & { status?: number }
     error.status = res.status
     throw error
   }

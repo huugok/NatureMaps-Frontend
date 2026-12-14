@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { DEFAULT_PERSONAL_MODE, PERSONAL_MODES } from '../pages/Auth/destination'
 import { AuthError, fetchCurrentUser, logout, readStoredUser, storeUser, updateMode } from '../services/auth'
+import { invalidateRouteListCache } from '../services/routes'
 import type { Mode } from '../types'
 import type { SessionUser } from '../types/auth'
 import { AuthContext, type AuthState } from './authState'
@@ -9,10 +11,15 @@ import { useApp } from './useApp'
  * Sesión del usuario. Arranca con la copia guardada en el dispositivo para que la app
  * abra sin conexión (rutas y zonas descargadas) y luego la confirma con /auth/me:
  * solo se cierra si el servidor responde 401; un fallo de red mantiene la sesión.
- * El modo elegido vive en la cuenta: al abrir la app se toma el del servidor.
+ * El modo elegido vive en la cuenta: al abrir la app se toma el del servidor, salvo
+ * que un profesor tenga activo el modo educativo en la sesión actual.
  */
 export function AuthProvider({ children, initialUser }: { children: ReactNode; initialUser?: SessionUser | null }) {
-  const { setMode } = useApp()
+  const { mode, setMode } = useApp()
+  const modeRef = useRef<Mode | null>(mode)
+  useEffect(() => {
+    modeRef.current = mode
+  }, [mode])
   const [user, setUser] = useState<SessionUser | null>(() => (initialUser !== undefined ? initialUser : readStoredUser()))
 
   // Solo al abrir la app: tras un login la sesión acaba de crearse y no hace falta
@@ -24,26 +31,35 @@ export function AuthProvider({ children, initialUser }: { children: ReactNode; i
       .then((fresh) => {
         storeUser(fresh)
         setUser(fresh)
-        if (fresh.kind === 'user' && fresh.mode) setMode(fresh.mode)
+        if (fresh.kind === 'user') {
+          if (fresh.role === 'profesor' && modeRef.current === 'educativo') return
+          if (fresh.mode && PERSONAL_MODES.includes(fresh.mode)) setMode(fresh.mode)
+          else if (!modeRef.current || (modeRef.current === 'educativo' && fresh.role !== 'profesor')) {
+            setMode(DEFAULT_PERSONAL_MODE)
+          }
+        }
       })
       .catch((error: unknown) => {
         if (error instanceof AuthError && error.status === 401) {
           storeUser(null)
           setUser(null)
+          invalidateRouteListCache()
         }
       })
     return () => controller.abort()
   }, [initialUser, setMode])
 
   const signIn = useCallback((next: SessionUser) => {
+    invalidateRouteListCache()
     storeUser(next)
     setUser(next)
   }, [])
 
-  const rememberMode = useCallback((mode: Mode, account: SessionUser | null = user) => {
-    if (account?.kind !== 'user' || account.mode === mode) return
-    if (mode === 'educativo' && account.role !== 'profesor') return
-    updateMode(mode)
+  const rememberMode = useCallback((nextMode: Mode, account: SessionUser | null = user) => {
+    if (account?.kind !== 'user' || account.mode === nextMode) return
+    // El modo educativo es de sesión (Académico); no sobrescribe la preferencia personal en BD.
+    if (nextMode === 'educativo') return
+    updateMode(nextMode)
       .then((fresh) => {
         storeUser(fresh)
         setUser(fresh)
@@ -52,6 +68,7 @@ export function AuthProvider({ children, initialUser }: { children: ReactNode; i
   }, [user])
 
   const signOut = useCallback(async () => {
+    invalidateRouteListCache()
     storeUser(null)
     setUser(null)
     await logout().catch(() => undefined)
