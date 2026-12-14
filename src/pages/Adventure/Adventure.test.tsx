@@ -354,6 +354,12 @@ describe('modo aventura', () => {
     expect(await screen.findByText('Cámara')).toBeInTheDocument()
   })
 
+  it('el catálogo enseña un indicador de carga y casillas vacías hasta que llegan los datos', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    renderAt('/aventura/coleccion')
+    expect(await screen.findByRole('status')).toHaveTextContent('Cargando…')
+  })
+
   it('el catálogo enseña lo cazado y deja el resto en gris con candado', async () => {
     stubBackend({
       'GET /aventura/catalogo': () => ({

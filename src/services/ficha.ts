@@ -150,7 +150,10 @@ const speciesListCache = new Map<Language, Promise<FichaListItem[]>>();
 /** Solo para los tests: olvida las listas ya descargadas. */
 export function clearSpeciesListCache(): void {
   speciesListCache.clear();
+  allSpeciesCache.clear();
 }
+
+const allSpeciesCache = new Map<Language, Promise<FichaListItem[]>>();
 
 /**
  * Lista del catálogo para la navegación de la ficha. Pesa unos 500 KB y cada pantalla del modo
@@ -207,7 +210,18 @@ export async function getFloweringSpeciesInRange(
 }
 
 /** Catálogo completo paginado, para búsquedas por nombre. */
-export async function getAllSpeciesList(language: Language): Promise<FichaListItem[]> {
+export function getAllSpeciesList(language: Language): Promise<FichaListItem[]> {
+  // Las pantallas del modo aventura la piden todas y se descarga por páginas: una sola vez por
+  // idioma. Si falla, se descarta para poder reintentarlo.
+  const cached = allSpeciesCache.get(language);
+  if (cached) return cached;
+  const request = downloadAllSpecies(language);
+  allSpeciesCache.set(language, request);
+  request.catch(() => allSpeciesCache.delete(language));
+  return request;
+}
+
+async function downloadAllSpecies(language: Language): Promise<FichaListItem[]> {
   const all: FichaListItem[] = [];
   let offset = 0;
   while (true) {

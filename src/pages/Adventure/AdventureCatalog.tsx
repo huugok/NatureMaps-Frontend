@@ -121,6 +121,16 @@ export function AdventureCatalog({ onSelectSpecies, onSelectUnlisted }: {
   return (
     <AdventureShell title={t('adv.catalog.title')} back="/aventura/juego">
       {error !== null && <AdventureError onRetry={() => setAttempt((n) => n + 1)} />}
+      {!catalog && error === null && (
+        <>
+          <p role="status" className="adv-glass rounded-card p-4 text-center font-bold">{t('common.loading')}</p>
+          <ul aria-hidden="true" className="grid grid-cols-3 gap-2">
+            {Array.from({ length: 12 }, (_, i) => (
+              <li key={i} className="aspect-square animate-pulse rounded-control bg-[#12393A]/10" />
+            ))}
+          </ul>
+        </>
+      )}
       {catalog && (
         <>
           <div className="adv-glass flex items-center justify-between gap-3 rounded-card p-4">

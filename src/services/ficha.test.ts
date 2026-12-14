@@ -6,6 +6,7 @@ import {
   fichaDesdePlanta,
   findSpeciesIndexByScientificName,
   getSpeciesDetail,
+  getAllSpeciesList,
   getSpeciesList,
 } from './ficha';
 import type { FichaDetail, FichaListItem } from './ficha';
@@ -338,5 +339,34 @@ describe('getSpeciesList — caché', () => {
     await expect(getSpeciesList('es')).resolves.toEqual([]);
     expect(ok).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('getAllSpeciesList — se descarga una sola vez por idioma', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('la segunda petición reutiliza la lista y otro idioma vuelve a pedirla', async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      new Response(JSON.stringify({ returned: 1, species: [itemLista] }), respuestaJson));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await getAllSpeciesList('es');
+    await getAllSpeciesList('es');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await getAllSpeciesList('va');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('si falla, la siguiente petición lo reintenta', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Response('{}', { status: 500 }))
+      .mockImplementation(() => new Response(JSON.stringify({ returned: 1, species: [itemLista] }), respuestaJson));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getAllSpeciesList('es')).rejects.toThrow();
+    await expect(getAllSpeciesList('es')).resolves.toHaveLength(1);
   });
 });
