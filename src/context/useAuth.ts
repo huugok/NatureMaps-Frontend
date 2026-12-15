@@ -5,6 +5,9 @@ import { AuthContext, type AuthState } from './authState'
 const fallback: AuthState = {
   user: null,
   signIn: () => {},
+  choosingMode: false,
+  endModeChoice: () => {},
+  startModeChoice: () => {},
   rememberMode: () => {},
   signOut: async () => {},
 }

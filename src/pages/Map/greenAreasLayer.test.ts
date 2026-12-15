@@ -14,6 +14,10 @@ const fake = vi.hoisted(() => {
     remove: () => void;
     bindPopup: (content: () => HTMLElement) => FakeLayer;
     clearLayers: () => void;
+    options: { className?: string };
+    element: { className: string } | null;
+    eachLayer: (callback: (layer: FakeLayer) => void) => void;
+    getElement: () => { setAttribute: (name: string, value: string) => void } | undefined;
   }
   const created: FakeLayer[] = [];
   const make = (kind: string, args: unknown[]): FakeLayer => {
@@ -31,6 +35,17 @@ const fake = vi.hoisted(() => {
       remove() { layer.onMap = false; },
       bindPopup(content) { layer.popup = content; return layer; },
       clearLayers() { layer.children = []; },
+      // Solo los trazos (contornos y puntos) llevan clase; en geoJSON está en `style`.
+      options: {
+        className: ((args[1] as { style?: { className?: string }; className?: string } | undefined)?.style?.className
+          ?? (args[1] as { className?: string } | undefined)?.className),
+      },
+      element: kind === 'geojson' || kind === 'dot' ? { className: '' } : null,
+      eachLayer(callback) { callback(layer); },
+      getElement() {
+        const el = layer.element;
+        return el ? { setAttribute: (_name, value) => { el.className = value; } } : undefined;
+      },
     };
     created.push(layer);
     return layer;
@@ -167,5 +182,40 @@ describe('capa de zonas verdes del mapa (NM-08, PA 3011)', () => {
     layer.remove();
     expect(groups().every((group) => !group.onMap)).toBe(true);
     expect(map.hasHandler('zoomend')).toBe(false);
+  });
+  describe('modo aventura: parques apagados y descubiertos', () => {
+    const classes = () => fake.created
+      .filter((layer) => layer.kind === 'geojson' || layer.kind === 'dot')
+      .filter((layer) => layer.element !== null && layer.options.className?.includes('green-area-'))
+      .map((layer) => layer.options.className ?? '');
+
+    it('sin la opción la capa no cambia: ninguna clase de estado', () => {
+      addGreenAreasLayer(fakeMap(15) as never, [hesperides], { onOpen: vi.fn(), text });
+      expect(classes().some((c) => c.includes('green-area--'))).toBe(false);
+    });
+
+    it('pinta apagado lo que no se ha descubierto y con color lo descubierto', () => {
+      addGreenAreasLayer(fakeMap(15) as never, [hesperides, turia1], { onOpen: vi.fn(), text, discovered: ['jardin-del-turia'] });
+      const all = classes();
+      expect(all.filter((c) => c.includes('green-area--found')).length).toBeGreaterThan(0);
+      expect(all.filter((c) => c.includes('green-area--fog')).length).toBeGreaterThan(0);
+    });
+
+    it('al descubrir un parque lo recolorea en vivo, también el trazo que ya está en el mapa', () => {
+      const layer = addGreenAreasLayer(fakeMap(15) as never, [hesperides], { onOpen: vi.fn(), text, discovered: [] });
+      const outline = fake.created.find((l) => l.kind === 'geojson')!;
+      expect(outline.options.className).toContain('green-area--fog');
+      layer.setDiscovered(['jardin-de-las-hesperides']);
+      expect(outline.options.className).toContain('green-area--found');
+      expect(outline.options.className).not.toContain('green-area--fog');
+      expect(outline.element!.className).toContain('green-area--found');
+    });
+
+    it('fuera de aventura, setDiscovered no hace nada', () => {
+      const layer = addGreenAreasLayer(fakeMap(15) as never, [hesperides], { onOpen: vi.fn(), text });
+      const outline = fake.created.find((l) => l.kind === 'geojson')!;
+      layer.setDiscovered(['jardin-de-las-hesperides']);
+      expect(outline.options.className).toBe('green-area-outline');
+    });
   });
 });

@@ -204,6 +204,9 @@
   border-radius: var(--app-frame-radius);
   background: var(--color-app);
   box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+  /* Los elementos fixed (guías, hojas y diálogos) se colocan dentro del marco
+     del móvil y no en toda la ventana del ordenador. */
+  contain: layout;
 }
 
 @media (max-width: 480px), (max-width: 900px) and (max-height: 500px) {
@@ -369,11 +372,35 @@
   box-shadow:
     inset 0 1px 0 oklch(1 0 0 / 0.9),
     0 2px 8px oklch(0.25 0.04 198 / 0.2);
-  transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition:
+    transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 300ms ease;
 }
 
 .hero-segment[data-mode='aventura']::before {
   transform: translateX(100%);
+}
+
+/* Recién entrada o al cambiar de modo: ninguna opción marcada, sin la pastilla de cristal. */
+.hero-segment[data-mode='none']::before {
+  opacity: 0;
+}
+
+/* Sin ninguna opción marcada, el interruptor late suave para invitar a elegir. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-segment[data-mode='none'] {
+    animation: hero-segment-invite 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes hero-segment-invite {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
 }
 
 .hero-segment button {
@@ -699,6 +726,33 @@
   fill-opacity: 0.14;
 }
 
+/* Modo aventura: parque sin descubrir apagado (sepia) y descubierto con color. */
+.green-area-outline.green-area--fog {
+  stroke: #a8946b;
+  stroke-opacity: 0.8;
+  stroke-dasharray: 6 6;
+  fill: #cbbd98;
+  fill-opacity: 0.32;
+}
+
+.green-area-outline.green-area--found {
+  stroke: #2f8a46;
+  stroke-width: 3;
+  stroke-opacity: 1;
+  fill: #5cc46f;
+  fill-opacity: 0.42;
+}
+
+.green-area-dot.green-area--fog {
+  stroke: #a8946b;
+  fill: #cbbd98;
+}
+
+.green-area-dot.green-area--found {
+  stroke: #2f8a46;
+  fill: #5cc46f;
+}
+
 .green-area-dot {
   stroke: var(--color-surface);
   stroke-width: 2;
@@ -1019,6 +1073,217 @@
   background: radial-gradient(closest-side, rgb(0 50 60 / 0.42), rgb(0 50 60 / 0.22) 55%, transparent);
 }
 
+/* Modo aventura: el mismo halo que las pantallas de acceso, pero más rápido para que la
+   pantalla se sienta viva y llame la atención. */
+.auth-halo--fast .auth-halo__blob {
+  animation-duration: calc(var(--halo-duration) * 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-halo--fast .auth-halo__blob { animation: none; }
+}
+/* Modo aventura: degradado verde hierba del diseño con texto oscuro. */
+.adv-bg {
+  color: #12393A;
+  background: linear-gradient(180deg, #DDF7A0 0%, #C2EE9A 35%, #A9E6AE 70%, #BDF2E6 100%);
+}
+.adv-bg .auth-vignette::before {
+  display: none;
+}
+/* Halos suaves (amarillo, menta y aguamarina) para que se noten sin oscurecer el fondo. */
+.adv-halo .auth-halo__blob--1 { background: rgb(246 255 168 / 0.7); }
+.adv-halo .auth-halo__blob--2 { background: rgb(120 214 196 / 0.45); }
+.adv-halo .auth-halo__blob--3 { background: rgb(255 255 255 / 0.5); }
+.adv-halo .auth-halo__blob--4 { background: rgb(107 196 160 / 0.45); }
+/* Tarjetas blancas sobre el degradado del modo aventura. */
+.adv-glass {
+  background: rgb(255 255 255 / 0.88);
+  box-shadow: 0 4px 6px rgb(167 209 210 / 0.3), 0 8px 24px rgb(46 125 79 / 0.08);
+}
+.adv-icon-btn {
+  background: rgb(255 255 255 / 0.45);
+  border: 1px solid rgb(255 255 255 / 0.75);
+  color: #0B4F52;
+}
+.adv-icon-btn:hover {
+  background: rgb(255 255 255 / 0.7);
+}
+
+/* Pantallas de ajustes y perfil dentro del modo aventura: tarjetas de cristal y acentos turquesa. */
+.adv-skin .bg-surface {
+  background: rgb(255 255 255 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow: 0 4px 6px rgb(167 209 210 / 0.3), 0 8px 24px rgb(46 125 79 / 0.08);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.adv-skin .bg-accent-soft {
+  background: rgb(41 165 170 / 0.16);
+}
+.adv-skin .text-accent {
+  color: #0B4F52;
+}
+.adv-skin .bg-accent {
+  background: #29A5AA;
+}
+.adv-skin input[type='range'] {
+  accent-color: #29A5AA;
+}
+
+/* El logo de acceso es blanco: en el modo aventura se tiñe de turquesa oscuro. */
+.adv-logo img {
+  filter: brightness(0) invert(24%) sepia(38%) saturate(1200%) hue-rotate(147deg) brightness(88%);
+}
+
+@keyframes adv-pop {
+  from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Celebración de logros y pop-ups de ánimo del modo aventura. */
+@keyframes adv-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes adv-spin { to { transform: rotate(360deg); } }
+@keyframes adv-glow { 0%, 100% { transform: scale(0.92); opacity: 0.75; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes adv-twinkle { 0%, 100% { transform: scale(0.4); opacity: 0.2; } 50% { transform: scale(1.3); opacity: 1; } }
+@keyframes adv-fall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(110vh) rotate(320deg); opacity: 0.8; }
+}
+@keyframes adv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+/* Misiones: brillo de «lista para recoger» y estallido al recogerla. */
+@keyframes adv-rise {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, -4px) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -46px) scale(1); }
+}
+@keyframes adv-burst {
+  0% { opacity: 0; transform: scale(0.3); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+@keyframes adv-spark {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(0.4); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-44px) scale(1); }
+}
+@keyframes adv-shine {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  60%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+.adv-ready { box-shadow: 0 0 0 2px #F2B66D, 0 0 18px 2px rgba(242, 182, 109, 0.65); }
+.adv-shine { position: relative; overflow: hidden; }
+.adv-shine::after {
+  content: ''; position: absolute; inset: 0; width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  animation: adv-shine 2.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .adv-fx, .adv-fx *, .adv-shine::after { animation: none !important; }
+}
+
+/* Sobre de semillas: reposo, sacudida al abrir y semillas que saltan. */
+@keyframes adv-pack-idle {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+@keyframes adv-pack-shake {
+  0%, 100% { transform: rotate(0) scale(1); }
+  20% { transform: rotate(-9deg) scale(1.05); }
+  40% { transform: rotate(9deg) scale(1.08); }
+  60% { transform: rotate(-7deg) scale(1.1); }
+  80% { transform: rotate(7deg) scale(1.12); }
+}
+@keyframes adv-seed {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(0.5); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-90px) scale(1); }
+}
+.adv-pack-idle { animation: adv-pack-idle 2.2s ease-in-out infinite; }
+.adv-pack-shake { animation: adv-pack-shake 0.9s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .adv-pack-idle, .adv-pack-shake { animation: none; }
+}
+
+/* Giro del sobre: cara pintada delante, para qué sirve detrás. */
+.adv-flip { perspective: 600px; }
+.adv-flip-inner { position: absolute; inset: 0; transition: transform 0.5s; transform-style: preserve-3d; }
+.adv-flip-inner.adv-flipped { transform: rotateY(180deg); }
+.adv-flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.adv-flip-back { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) { .adv-flip-inner { transition: none; } }
+
+/* Caza con semillas: zona brillante en el suelo, semilla lanzada y brotes que crecen. */
+@keyframes adv-zone-pulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.75; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes adv-throw {
+  0% { transform: translate(-50%, 260px) scale(1.4); opacity: 1; }
+  80% { transform: translate(-50%, 110px) scale(0.8); opacity: 1; }
+  100% { transform: translate(-50%, 110px) scale(0.5); opacity: 0; }
+}
+@keyframes adv-grow {
+  0% { opacity: 0; transform: scale(0.4); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.adv-zone {
+  background: radial-gradient(circle, rgba(255, 250, 190, 0.8) 0%, rgba(150, 255, 170, 0.6) 45%, rgba(120, 230, 160, 0) 72%);
+  box-shadow: 0 0 70px 24px rgba(200, 255, 190, 0.6);
+  animation: adv-zone-pulse 2s ease-in-out infinite;
+}
+.adv-ground {
+  background: radial-gradient(ellipse, rgba(255, 255, 230, 1) 0%, rgba(255, 245, 150, 0.9) 30%, rgba(160, 255, 150, 0.55) 60%, rgba(160, 255, 150, 0) 75%);
+  box-shadow: 0 0 50px 18px rgba(255, 250, 170, 0.7);
+  animation: adv-zone-pulse 1.6s ease-in-out infinite;
+}
+.adv-seed-glow {
+  background: radial-gradient(circle, #fff 0%, #fff6a8 45%, #ffd54a 100%);
+  box-shadow: 0 0 14px 6px rgba(255, 240, 140, 0.95), 0 0 34px 14px rgba(255, 230, 120, 0.6);
+}
+@keyframes adv-landing {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+  60% { transform: translate(-50%, -50%) scale(0.9); opacity: 0; }
+  75% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+}
+.adv-landing {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 240, 140, 0.7) 40%, rgba(255, 240, 140, 0) 70%);
+  animation: adv-landing 0.9s ease-out forwards;
+}
+.adv-throw { animation: adv-throw 0.6s ease-out forwards; }
+.adv-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: adv-grow 0.6s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .adv-zone, .adv-ground, .adv-landing, .adv-throw, .adv-grow { animation: none; } }
+
+/* Contador de semillas fijo: translúcido con halo; sube, baja y avisa cuando quedan pocas. */
+.adv-seedhud {
+  background: rgba(255, 150, 30, 0.3);
+  border: 1.5px solid rgba(255, 190, 80, 0.95);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 0 16px 5px rgba(255, 170, 40, 0.65), inset 0 0 10px rgba(255, 220, 140, 0.55);
+  animation: adv-seedhud-glow 2.4s ease-in-out infinite;
+}
+.adv-seedhud--low {
+  background: rgba(255, 120, 60, 0.38);
+  border-color: rgba(229, 72, 77, 0.95);
+  box-shadow: 0 0 18px 6px rgba(229, 72, 77, 0.6), inset 0 0 10px rgba(255, 200, 160, 0.5);
+  animation: adv-seedhud-warn 1.1s ease-in-out infinite;
+}
+.adv-seedhud--gain { animation: adv-seedhud-gain 1.3s ease-out; }
+.adv-seedhud--spend { animation: adv-seedhud-spend 0.7s ease-out; }
+.adv-seedhud__delta { transform: translateX(-50%); color: #FF8A00; text-shadow: 0 0 6px #fff; animation: adv-seedhud-delta 1.3s ease-out forwards; }
+.adv-seedhud--spend .adv-seedhud__delta { color: #E5484D; }
+@keyframes adv-seedhud-glow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.12); } }
+@keyframes adv-seedhud-warn { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes adv-seedhud-gain {
+  0% { transform: scale(1); box-shadow: 0 0 16px 5px rgba(255, 170, 40, 0.65); }
+  25% { transform: scale(1.35); box-shadow: 0 0 40px 18px rgba(255, 210, 90, 0.95); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes adv-seedhud-spend { 0% { transform: scale(1); } 30% { transform: scale(0.88); } 100% { transform: scale(1); } }
+@keyframes adv-seedhud-delta { 0% { opacity: 0; transform: translate(-50%, -6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 10px); } }
+@media (prefers-reduced-motion: reduce) { .adv-seedhud, .adv-seedhud--low, .adv-seedhud--gain, .adv-seedhud--spend, .adv-seedhud__delta { animation: none; } }
 /* Catálogo de rutas: feedback de pulsación (140ms ease-out), hover solo con puntero fino,
    carrusel horizontal con snap y difuminado derecho de la miniatura de ruta. */
 .route-pressable {
@@ -1060,4 +1325,196 @@
 .route-card-media {
   -webkit-mask-image: linear-gradient(to right, black 58%, transparent 100%);
   mask-image: linear-gradient(to right, black 58%, transparent 100%);
+}
+
+/* Carta botánica de la captura: marco que brilla según la rareza de la planta. */
+.botanic-card {
+  --frame: linear-gradient(145deg, #8cc7a1, #3f8a5f);
+  position: relative;
+  width: 12rem;
+  padding: 5px;
+  border-radius: 1.1rem;
+  background: var(--frame);
+  box-shadow: 0 10px 28px oklch(0.3 0.05 160 / 0.28);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.botanic-card[data-rarity='poco-comun'] {
+  --frame: linear-gradient(145deg, #7fd0d4, #29a5aa 45%, #e9d28a);
+}
+
+.botanic-card[data-rarity='rara'] {
+  --frame: conic-gradient(from 20deg, #f2d36b, #fff3c4, #d9a830, #fbe7a1, #b8892b, #f2d36b);
+  box-shadow: 0 0 0 1px #f2d36b66, 0 10px 32px #d9a83066;
+}
+
+.botanic-card-inner {
+  border-radius: 0.8rem;
+  padding: 0.6rem 0.6rem 0.7rem;
+  text-align: center;
+  background: linear-gradient(180deg, #fbf6e9, #f1e7cc);
+}
+
+.botanic-card-photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 4.2;
+  overflow: hidden;
+  border-radius: 0.55rem;
+  background: #e6dfc6;
+  box-shadow: inset 0 0 0 1px #8a6a3b40;
+}
+
+.botanic-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, oklch(1 0 0 / 0.55) 50%, transparent 62%);
+  transform: translateX(-120%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .botanic-card {
+    animation: botanic-card-in 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  }
+  .botanic-card::after {
+    animation: botanic-card-shine 3.2s ease-in-out 0.8s infinite;
+  }
+  .botanic-card[data-rarity='comun']::after {
+    animation-iteration-count: 1;
+  }
+}
+
+@keyframes botanic-card-in {
+  0% { opacity: 0; transform: translateY(18px) rotate(-3deg) scale(0.9); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes botanic-card-shine {
+  0% { transform: translateX(-120%); }
+  55%, 100% { transform: translateX(120%); }
+}
+
+/* Pétalos y flor al registrar una planta: salen del centro y se desvanecen. */
+.capture-bloom {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.capture-bloom-petal,
+.capture-bloom-spirit {
+  grid-area: 1 / 1;
+}
+
+.capture-bloom-petal {
+  border-radius: 80% 0 80% 0;
+  opacity: 0;
+  animation: capture-petal 1.9s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.capture-bloom-spirit {
+  color: #f59ab3;
+  filter: drop-shadow(0 0 10px #ffffffcc);
+  opacity: 0;
+  animation: capture-spirit 1.8s ease-out both;
+}
+
+@keyframes capture-petal {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(0.4); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1); }
+}
+
+@keyframes capture-spirit {
+  0% { opacity: 0; transform: scale(0.3) rotate(-30deg); }
+  35% { opacity: 1; transform: scale(1.25) rotate(8deg); }
+  100% { opacity: 0; transform: translateY(-40px) scale(1.5) rotate(20deg); }
+}
+
+/* Botón y filtros de cristal sobre la cabecera turquesa (Descubre València). */
+.hero-glass {
+  background: oklch(1 0 0 / 0.18);
+  border: 1px solid oklch(1 0 0 / 0.4);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.45),
+    0 6px 18px oklch(0.25 0.04 198 / 0.16);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+
+/* Compañero del modo aventura (el murciélago): pequeño, pasea de lado a lado por la parte baja de la
+   pantalla y se gira al cambiar de sentido. Solo el dibujo y el aviso reciben toques. Los
+   bocadillos van centrados en pantalla para no salirse por los lados mientras él se mueve. */
+.companion {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 7rem);
+  z-index: 1090;
+  height: 0;
+  pointer-events: none;
+}
+.companion__track { position: absolute; bottom: 0; left: 0; width: 72px; animation: companion-wander 26s ease-in-out infinite; }
+.companion[data-alerting='true'] .companion__track,
+.companion[data-alerting='true'] .companion__face { animation-play-state: paused; }
+.companion__sprite { display: block; width: 72px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.companion__face { display: block; animation: companion-face 26s steps(1) infinite; }
+.companion__img {
+  display: block;
+  width: 72px;
+  height: auto;
+  transform-origin: 50% 45%;
+  animation: companion-flap .42s ease-in-out infinite;
+  /* Halo claro para despegarlo del verde y sombra suave para despegarlo de lo blanco. */
+  filter: drop-shadow(0 0 5px rgb(255 255 255 / 0.95)) drop-shadow(0 4px 4px rgb(20 70 45 / 0.35));
+}
+.companion[data-happy='true'] .companion__img { animation: companion-happy .7s ease-out; }
+.companion__heart { position: absolute; top: -0.4rem; left: calc(50% - 10px); width: 20px; height: 20px; fill: #ef5b7a; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.25)); animation: companion-heart 1.4s ease-out forwards; }
+.companion__bubble {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 7rem + 5.5rem);
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(17rem, 88vw);
+  border-radius: 16px;
+  background: #fff;
+  color: #1f2a37;
+  padding: 8px 14px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
+  pointer-events: auto;
+  animation: companion-pop .25s ease-out;
+}
+.companion__bubble--alert { padding: 10px 34px 12px 14px; text-align: left; }
+.companion__title { margin: 0; font-size: 0.9375rem; }
+.companion__desc { margin: 2px 0 8px; font-size: 0.8125rem; font-weight: 500; color: #4b5563; }
+.companion__go { min-height: 40px; border: 0; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); padding: 0 16px; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.companion__close { position: absolute; top: 6px; right: 6px; display: grid; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 999px; background: transparent; color: #6b7280; cursor: pointer; }
+@keyframes companion-wander {
+  0% { transform: translate(6vw, 0); }
+  25% { transform: translate(28vw, -26px); }
+  48% { transform: translate(min(52vw, 220px), -8px); }
+  52% { transform: translate(min(52vw, 220px), -8px); }
+  75% { transform: translate(28vw, -30px); }
+  100% { transform: translate(6vw, 0); }
+}
+@keyframes companion-face { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+@keyframes companion-flap { 0%, 100% { transform: scale(1, 1) rotate(-2deg); } 50% { transform: scale(0.82, 1.07) rotate(2deg); } }
+@keyframes companion-happy { 0% { transform: scale(1); } 30% { transform: scale(1.18) rotate(-6deg); } 60% { transform: scale(0.96) rotate(5deg); } 100% { transform: scale(1); } }
+@keyframes companion-heart { 0% { opacity: 0; transform: translate(0, 0) scale(0.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -2.6rem) scale(1.15); } }
+@keyframes companion-pop { from { opacity: 0; transform: translateY(6px) scale(0.92); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .companion__track, .companion__face, .companion__img, .companion__bubble { animation: none; }
+  .companion__track { transform: translate(6vw, 0); }
+  .companion[data-happy='true'] .companion__img { animation: none; }
+  .companion__heart { animation: none; opacity: 1; transform: translateY(-1.4rem); }
 }

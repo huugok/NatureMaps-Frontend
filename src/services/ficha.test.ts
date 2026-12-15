@@ -6,6 +6,7 @@ import {
   fichaDesdePlanta,
   findSpeciesIndexByScientificName,
   getSpeciesDetail,
+  getAllSpeciesList,
   getSpeciesList,
 } from './ficha';
 import type { FichaDetail, FichaListItem } from './ficha';
@@ -315,5 +316,57 @@ describe('findSpeciesIndexByScientificName — match de Pl@ntNet contra el catá
     expect(findSpeciesIndexByScientificName(items, null)).toBeNull();
     expect(findSpeciesIndexByScientificName(items, 'Morus nigra')).toBeNull();
     expect(findSpeciesIndexByScientificName([], 'Jacaranda mimosifolia')).toBeNull();
+  });
+});
+
+describe('getSpeciesList — caché', () => {
+  test('descarga la lista una sola vez y la reutiliza', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ species: [{ id: 1 }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await getSpeciesList('es');
+    await getSpeciesList('es');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await getSpeciesList('va');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  test('si falla no se queda guardada y se puede reintentar', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'no' }, { status: 500 })));
+    await expect(getSpeciesList('es')).rejects.toThrow();
+    const ok = vi.fn(async () => Response.json({ species: [] }));
+    vi.stubGlobal('fetch', ok);
+    await expect(getSpeciesList('es')).resolves.toEqual([]);
+    expect(ok).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('getAllSpeciesList — se descarga una sola vez por idioma', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('la segunda petición reutiliza la lista y otro idioma vuelve a pedirla', async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      new Response(JSON.stringify({ returned: 1, species: [itemLista] }), respuestaJson));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await getAllSpeciesList('es');
+    await getAllSpeciesList('es');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await getAllSpeciesList('va');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('si falla, la siguiente petición lo reintenta', async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Response('{}', { status: 500 }))
+      .mockImplementation(() => new Response(JSON.stringify({ returned: 1, species: [itemLista] }), respuestaJson));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getAllSpeciesList('es')).rejects.toThrow();
+    await expect(getAllSpeciesList('es')).resolves.toHaveLength(1);
   });
 });

@@ -1,9 +1,23 @@
-import { Camera, ChevronRight, Languages, MapPin, ShieldCheck } from 'lucide-react'
+import { Camera, ChevronRight, Download, Languages, MapPin, Palette, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Page } from '../../components/Page'
+import { List } from '../../components/ui/List'
+import { ListItem } from '../../components/ui/ListItem'
 import { SectionLabel } from '../../components/ui/SectionLabel'
+import { StatusDot } from '../../components/ui/StatusDot'
+import { getModeOption } from '../../constants/modes'
 import { useApp } from '../../context/useApp'
+import { useAuth } from '../../context/useAuth'
+import { formatDistance } from '../../i18n/format'
+import { checkHealth } from '../../services/api'
+import {
+  NEARBY_RADIUS_MAX,
+  NEARBY_RADIUS_MIN,
+  NEARBY_RADIUS_STEP,
+  readNearbyRadius,
+  saveNearbyRadius,
+} from '../../services/nearby'
 import { readBrowserPermission, type PermissionState } from '../../services/browserPermissions'
 import { isPermissionEnabled } from '../../services/permissionPreferences'
 import { LANGUAGES, LANGUAGE_NAMES } from '../../types/language'
@@ -21,9 +35,29 @@ const SHORT_LANGUAGE_NAMES: Record<Language, string> = {
 }
 
 export function Settings({ language, onBack }: SettingsProps) {
-  const { setLang, t } = useApp()
+  const { mode, setLang, t } = useApp()
+  const { user, startModeChoice } = useAuth()
   const [locationState, setLocationState] = useState<PermissionState>('checking')
   const [cameraState, setCameraState] = useState<PermissionState>('checking')
+
+  // Quien juega o pasea vuelve al Inicio azul para elegir Paseo o Aventura. El profesor sigue en la
+  // lista de modos porque ahí puede elegir también el modo educativo.
+  const personal = user?.kind === 'user' && user.role === 'usuario'
+  const [server, setServer] = useState<'checking' | 'ok' | 'error'>('checking')
+  const [radius, setRadius] = useState(readNearbyRadius)
+
+  // Comprueba de verdad el backend (GET /health)
+  useEffect(() => {
+    const ctrl = new AbortController()
+    checkHealth(ctrl.signal).then((ok) => !ctrl.signal.aborted && setServer(ok ? 'ok' : 'error'))
+    return () => ctrl.abort()
+  }, [])
+
+  const serverText = {
+    checking: t('settings.checking'),
+    ok: t('settings.online'),
+    error: t('settings.offline'),
+  }[server]
 
   const refreshPermissions = useCallback(async () => {
     const [geo, cam] = await Promise.all([
@@ -78,7 +112,7 @@ export function Settings({ language, onBack }: SettingsProps) {
   const cameraBadge = statusBadge('camera', cameraState)
 
   return (
-    <Page title={t('settings.title')} back onBack={onBack} settings={false}>
+    <Page title={t('settings.title')} back onBack={onBack} settings={false} adventureSkin>
       <SectionLabel>{t('settings.languageSection')}</SectionLabel>
       <section className="rounded-panel bg-surface p-4 shadow-raised ring-1 ring-hero-mist/80">
         <Link
@@ -165,6 +199,43 @@ export function Settings({ language, onBack }: SettingsProps) {
           <span>{t('settings.managePermissions')}</span>
         </Link>
       </section>
+
+      <List>
+        <ListItem
+          icon={RefreshCw}
+          title={t('settings.changeMode')}
+          subtitle={mode ? t(getModeOption(mode).titleKey) : undefined}
+          to={personal ? '/inicio' : '/modo'}
+          onClick={personal ? startModeChoice : undefined}
+        />
+        <ListItem icon={Download} title={t('settings.downloads')} to="/ajustes/descargas" />
+        <ListItem icon={Palette} title={t('settings.components')} to="/componentes" />
+      </List>
+      <SectionLabel>{t('settings.mapSection')}</SectionLabel>
+      <div className="rounded-card bg-surface p-4 shadow-raised">
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor="nearby-radius" className="text-body font-semibold text-ink">
+            {t('settings.mapRadius')}
+          </label>
+          <span className="text-body tabular-nums text-muted">{formatDistance(radius, language)}</span>
+        </div>
+        <input
+          id="nearby-radius"
+          type="range"
+          min={NEARBY_RADIUS_MIN}
+          max={NEARBY_RADIUS_MAX}
+          step={NEARBY_RADIUS_STEP}
+          value={radius}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            setRadius(value)
+            saveNearbyRadius(value)
+          }}
+          className="mt-3 w-full accent-accent"
+        />
+      </div>
+      <SectionLabel>{t('settings.server')}</SectionLabel>
+      <StatusDot status={server === 'checking' ? 'idle' : server}>{serverText}</StatusDot>
     </Page>
   )
 }

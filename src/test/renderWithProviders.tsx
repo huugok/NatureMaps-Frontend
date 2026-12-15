@@ -16,7 +16,7 @@ export const TEST_TEACHER: AccountUser = { kind: 'user', id: 2, name: 'Profe', e
  */
 export function renderWithProviders(
   ui: ReactElement,
-  { route = '/', user = TEST_USER }: { route?: string; user?: SessionUser | null } = {},
+  { route = '/', user = TEST_USER }: { route?: string | { pathname: string; state?: unknown }; user?: SessionUser | null } = {},
 ) {
   return render(
     <MemoryRouter initialEntries={[route]}>

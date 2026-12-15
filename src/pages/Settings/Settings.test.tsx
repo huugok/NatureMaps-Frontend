@@ -1,9 +1,11 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readBrowserPermission } from '../../services/browserPermissions'
-import { renderWithProviders } from '../../test/renderWithProviders'
+import { checkHealth } from '../../services/api'
+import { renderWithProviders, TEST_TEACHER } from '../../test/renderWithProviders'
 import { Settings } from './Settings'
 
+vi.mock('../../services/api', () => ({ checkHealth: vi.fn() }))
 vi.mock('../../services/browserPermissions', () => ({
   readBrowserPermission: vi.fn(),
   requestBrowserPermission: vi.fn(),
@@ -18,16 +20,17 @@ describe('Settings', () => {
     vi.mocked(readBrowserPermission).mockImplementation(async (kind) =>
       kind === 'geolocation' ? 'granted' : 'denied',
     )
+    vi.mocked(checkHealth).mockReset()
+    vi.mocked(checkHealth).mockResolvedValue(true)
   })
 
-  it('muestra únicamente las secciones de idioma y permisos', async () => {
+  it('muestra idioma, permisos y las opciones de la app', async () => {
     renderWithProviders(<Settings language="es" onBack={onBack} />)
 
     expect(screen.getByText('Idioma base')).toBeInTheDocument()
     expect(screen.getByText('Permisos')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Descargas' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /cambiar de modo/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /catálogo de componentes/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Descargas' })).toHaveAttribute('href', '/ajustes/descargas')
+    expect(screen.getByRole('link', { name: /catálogo de componentes/i })).toHaveAttribute('href', '/componentes')
     expect(screen.getByRole('link', { name: /idioma/i })).toHaveAttribute('href', '/ajustes/idioma')
     expect(screen.getByRole('link', { name: /gestionar permisos/i })).toHaveAttribute('href', '/ajustes/permisos')
 
@@ -61,5 +64,66 @@ describe('Settings', () => {
       expect(screen.getByText('Concedido')).toBeInTheDocument()
       expect(screen.getByText('Denegado')).toBeInTheDocument()
     })
+  })
+
+  it('en modo aventura Ajustes usa el fondo y los colores del juego', async () => {
+    localStorage.setItem('naturemaps:prefs', JSON.stringify({ mode: 'aventura' }))
+    vi.mocked(checkHealth).mockResolvedValue(true)
+    renderWithProviders(<Settings language="es" onBack={onBack} />)
+    expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
+    expect(document.querySelector('.adv-bg .adv-skin')).not.toBeNull()
+    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/inicio')
+    await screen.findByText('Conectado')
+  })
+
+  it('para quien pasea o juega, cambiar de modo lleva al Inicio azul; el profesor sigue en la lista de modos', async () => {
+    vi.mocked(checkHealth).mockResolvedValue(true)
+    const { unmount } = renderWithProviders(<Settings language="es" onBack={onBack} />)
+    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/inicio')
+    unmount()
+    renderWithProviders(<Settings language="es" onBack={onBack} />, { user: TEST_TEACHER })
+    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/modo')
+    await screen.findByText('Conectado')
+  })
+
+  it('muestra el modo actual como subtítulo', async () => {
+    localStorage.setItem('naturemaps:prefs', JSON.stringify({ mode: 'educativo' }))
+    vi.mocked(checkHealth).mockResolvedValue(true)
+    renderWithProviders(<Settings language="es" onBack={onBack} />)
+    expect(screen.getByText('Grupo escolar')).toBeInTheDocument()
+    // El modo educativo no cambia: sin el aspecto del juego.
+    expect(document.querySelector('.adv-skin')).toBeNull()
+    await screen.findByText('Conectado')
+  })
+
+  it('indica si el servidor no responde', async () => {
+    vi.mocked(checkHealth).mockResolvedValue(false)
+    renderWithProviders(<Settings language="es" onBack={onBack} />)
+    expect(screen.getAllByText('Comprobando…').length).toBeGreaterThan(0)
+    expect(await screen.findByText('Sin conexión')).toBeInTheDocument()
+  })
+
+  it('guarda el radio de plantas cercanas al mover el deslizador', () => {
+    vi.mocked(checkHealth).mockResolvedValue(true)
+    renderWithProviders(<Settings language="es" onBack={onBack} />)
+
+    const slider = screen.getByLabelText('Radio para mostrar plantas cercanas (excepto en modo aventura)')
+    expect(slider).toHaveValue('1000')
+    expect(screen.getByText('1 km')).toBeInTheDocument()
+
+    fireEvent.change(slider, { target: { value: '2500' } })
+
+    expect(localStorage.getItem('naturemaps:radius')).toBe('2500')
+    expect(screen.getByText('2,5 km')).toBeInTheDocument()
+  })
+
+  it('recupera el radio guardado y lo muestra formateado', async () => {
+    localStorage.setItem('naturemaps:radius', '700')
+    vi.mocked(checkHealth).mockResolvedValue(true)
+    renderWithProviders(<Settings language="es" onBack={onBack} />)
+
+    expect(screen.getByLabelText('Radio para mostrar plantas cercanas (excepto en modo aventura)')).toHaveValue('700')
+    expect(screen.getByText('700 m')).toBeInTheDocument()
+    await screen.findByText('Conectado')
   })
 })

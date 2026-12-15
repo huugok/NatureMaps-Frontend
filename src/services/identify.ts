@@ -1,9 +1,9 @@
 import type { PlantIdentification } from '../types/identify';
 import { repairTextEncoding } from '../i18n/format';
+import { API_URL } from './api';
 
 // URL del backend (NatureMaps-Backend). Se puede ajustar con VITE_API_URL en .env;
 // por defecto apunta a localhost, como la API en desarrollo.
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
 /** Error de red: el backend no responde o no se puede alcanzar. */
 export const IDENTIFICATION_UNREACHABLE = 'No se ha podido contactar con el servidor de identificación';

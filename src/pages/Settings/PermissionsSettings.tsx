@@ -91,7 +91,7 @@ export function PermissionsSettings({ onBack }: { onBack: () => void }) {
   )?.kind
 
   return (
-    <Page title={t('settings.permissions')} back onBack={onBack} settings={false}>
+    <Page title={t('settings.permissions')} back onBack={onBack} settings={false} adventureSkin>
       <p className="max-w-[65ch] text-small text-muted text-pretty">
         {t('settings.permissionsDescription')}
       </p>
