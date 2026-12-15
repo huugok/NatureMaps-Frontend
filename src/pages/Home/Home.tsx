@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BookMarked,
   BookOpen,
   Cloud,
   CloudDrizzle,
@@ -9,26 +10,22 @@ import {
   CloudRain,
   CloudSnow,
   CloudSun,
-  Flower2,
-  MapPin,
+  Heart,
   Moon,
-  Route as RouteIcon,
-  ScanLine,
   Sun,
-  Compass,
-  Gamepad2,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
+import { NatureMapsMark } from '../../components/ui/NatureMapsMark'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
 import type { Mode } from '../../types'
+import { introSeen } from '../Adventure'
 import { formatDistance, formatDuration, languageLocale, repairTextEncoding } from '../../i18n/format'
 import type { StringKey } from '../../i18n/strings'
 import { commonNameFor, getFloweringSpecies } from '../../services/ficha'
 import type { FichaListItem } from '../../services/ficha'
-import { introSeen } from '../Adventure'
 import { isPermissionEnabled } from '../../services/permissionPreferences'
 import { fetchRouteList } from '../../services/routes'
 import type { RouteSummary } from '../../services/routes'
@@ -90,17 +87,18 @@ interface QuickLinkProps {
   icon: LucideIcon
   label: string
   ariaLabel: string
+  className?: string
 }
 
-function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
+function QuickLink({ to, icon: Icon, label, ariaLabel, className = '' }: QuickLinkProps) {
   return (
     <Link
       to={to}
       aria-label={ariaLabel}
-      className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-surface px-1.5 py-2 text-caption text-hero-ink ring-1 ring-hero-mist shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-teal active:scale-[0.98]"
+      className={`home-pill-relief flex min-h-11 items-center justify-center gap-2 rounded-full px-4 py-2 text-small font-semibold text-ink transition-[transform,box-shadow,background] outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal active:scale-[0.98] ${className}`}
     >
-      <Icon size={14} strokeWidth={2} aria-hidden="true" className="text-hero-ink" />
-      <span>{label}</span>
+      <Icon size={16} strokeWidth={1.8} aria-hidden="true" className="shrink-0 text-catalog-dark" />
+      <span className="truncate">{label}</span>
     </Link>
   )
 }
@@ -112,7 +110,6 @@ function QuickLink({ to, icon: Icon, label, ariaLabel }: QuickLinkProps) {
 export function Home() {
   const { mode, setMode, lang, t } = useApp()
   const { choosingMode, endModeChoice, rememberMode } = useAuth()
-  // La pastilla de cristal se desliza hasta la opción elegida y, un instante después, se entra.
   const [picked, setPicked] = useState<Mode | null>(null)
   const pickTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(pickTimer.current), [])
@@ -122,6 +119,7 @@ export function Home() {
       setMode(next)
       rememberMode(next)
       endModeChoice()
+      setPicked(null)
     }
     if (!choosingMode || prefersReducedMotion()) return commit()
     setPicked(next)
@@ -217,7 +215,15 @@ export function Home() {
 
   const routeCards = useMemo<HomeRouteCard[]>(() => {
     if (realRoutes.length > 0) {
-      return realRoutes.slice(0, 3).map((route, index) => ({
+      const ordered = mode === 'aventura'
+        ? [...realRoutes].sort((a, b) => {
+            const aAdventure = a.theme === 'botanica' || a.theme === 'mixta' ? 1 : 0
+            const bAdventure = b.theme === 'botanica' || b.theme === 'mixta' ? 1 : 0
+            return bAdventure - aAdventure || b.distanceMeters - a.distanceMeters
+          })
+        : realRoutes
+
+      return ordered.slice(0, 3).map((route, index) => ({
         id: String(route.id),
         to: `/rutas/${route.id}`,
         title: route.name,
@@ -239,15 +245,16 @@ export function Home() {
       stopsCount: route.stopsCount,
       tags: route.tags.map((tag) => t(tag)),
     }))
-  }, [realRoutes, lang, t])
+  }, [realRoutes, mode, lang, t])
 
   if (!mode) return <Navigate to="/modo" replace />
-  // En modo aventura el Inicio es la pantalla del juego (la intro con música, una vez por sesión).
-  // Salvo al estar eligiendo modo (tras el login o «Cambiar de modo»): entonces se ve este selector.
   if (mode === 'aventura' && !choosingMode) return <Navigate to={introSeen() ? '/aventura/juego' : '/aventura'} replace />
 
-  const heroText = 'text-on-accent'
-  const heroSubtext = 'text-on-accent/90'
+  // Este componente es el inicio de Paseo. Durante la elección de modo conserva
+  // el diseño azul; al confirmar Aventura se navega a AdventureHome.
+  const isAdventure = mode === 'aventura' && !choosingMode
+  const heroText = isAdventure ? 'text-[#144c34]' : 'text-on-accent'
+  const heroSubtext = isAdventure ? 'text-[#144c34]/85' : 'text-on-accent/90'
   const featured = featuredPlants[featuredIndex] ?? null
   const featuredName = featured
     ? repairTextEncoding(commonNameFor(featured.names, lang) ?? featured.scientificName)
@@ -291,7 +298,7 @@ export function Home() {
     <div className="flex min-h-full flex-col bg-surface">
       <section
         aria-label={t('home.hero.label')}
-        data-mode={choosingMode ? 'descubridor' : mode}
+        data-mode={mode}
         className={`home-hero flex min-h-[395px] shrink-0 flex-col px-4 pb-10 pt-[calc(env(safe-area-inset-top)+var(--app-top-inset)+1.25rem)] ${heroText}`}
       >
         <div aria-hidden="true" className="home-hero-fade" />
@@ -313,10 +320,10 @@ export function Home() {
             </button>
             <button
               type="button"
-              aria-pressed={picked === 'aventura'}
+              aria-pressed={picked === 'aventura' || (!choosingMode && mode === 'aventura')}
               onClick={() => chooseMode('aventura')}
               className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                picked === 'aventura' ? 'font-semibold text-hero-ink' : heroSubtext
+                (picked ? picked === 'aventura' : !choosingMode && mode === 'aventura') ? 'font-semibold text-[#144c34]' : heroSubtext
               }`}
             >
               {t('home.hero.aventura')}
@@ -325,7 +332,7 @@ export function Home() {
         </div>
 
         <h1 className={`mt-12 max-w-[330px] font-display text-[38px] font-light leading-[1.08] tracking-[-0.01em] ${heroText}`}>
-          {t('home.hero.greeting')}
+          {isAdventure ? t('home.hero.greeting.aventura') : t('home.hero.greeting')}
         </h1>
         <div className="mt-auto flex items-end justify-between gap-3 pt-4">
           <p className={`max-w-[200px] text-small text-pretty ${heroSubtext}`}>{weatherText}</p>
@@ -336,39 +343,9 @@ export function Home() {
         </div>
       </section>
 
-      {mode === 'aventura' && (
-        <section aria-label={t('home.aventura.badge')} className="mt-4 px-4">
-          <div className="rounded-panel bg-[#eefbe0] p-4 ring-1 ring-[#144c34]/12">
-            <div className="flex items-center gap-2 text-[#144c34]">
-              <Compass size={16} strokeWidth={2} aria-hidden="true" />
-              <span className="text-caption font-semibold uppercase tracking-wide">{t('home.aventura.badge')}</span>
-            </div>
-            <p className="mt-1.5 font-display text-heading text-ink">{t('home.aventura.title')}</p>
-            <p className="mt-1 text-small text-muted text-pretty">{t('home.aventura.desc')}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link
-                to="/escanear"
-                className="inline-flex min-h-10 items-center gap-2 rounded-full bg-hero-teal px-4 py-2 text-small font-semibold text-on-accent shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-ink active:scale-[0.98]"
-              >
-                <ScanLine size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{t('home.aventura.cta')}</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => chooseMode('aventura')}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-surface px-4 py-2 text-small font-semibold text-hero-ink ring-1 ring-hero-teal shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-ink active:scale-[0.98]"
-              >
-                <Gamepad2 size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{t('home.aventura.play')}</span>
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
       <section aria-label={t('home.routeCarousel')} className="mt-4">
         <h2 className="px-4 font-display text-[22px] leading-snug text-ink text-balance">
-          {t('home.routesForYou')}
+          {isAdventure ? t('home.routesForYou.aventura') : t('home.routesForYou')}
         </h2>
         <div
           ref={carouselRef}
@@ -420,15 +397,7 @@ export function Home() {
         </div>
       </section>
 
-      <nav aria-label={t('home.shortcuts')} className="mt-4 flex gap-1 overflow-x-auto px-3 py-1.5 scroll-pl-3">
-        <QuickLink to="/mapa" icon={MapPin} label={t('home.short.map')} ariaLabel={t('home.map')} />
-        <QuickLink to="/escanear" icon={ScanLine} label={t('home.short.scan')} ariaLabel={t('home.scan')} />
-        <QuickLink to="/rutas" icon={RouteIcon} label={t('home.short.routes')} ariaLabel={t('home.routes')} />
-        <QuickLink to="/catalogo" icon={Flower2} label={t('home.short.ficha')} ariaLabel={t('home.ficha')} />
-        <QuickLink to="/descubre" icon={BookOpen} label={t('home.short.discover')} ariaLabel={t('home.discover')} />
-      </nav>
-
-      <section className="mt-5 px-4 pb-8">
+      <section className="mt-5 px-4">
         <Link
           to="/floracion"
           aria-label={t('home.featuredAria')}
@@ -450,6 +419,22 @@ export function Home() {
           </span>
         </Link>
       </section>
+
+      <nav aria-label={t('home.shortcuts')} className="mt-5 grid grid-cols-2 gap-2.5 px-4 pb-2">
+        <QuickLink to="/catalogo" icon={BookMarked} label={t('search.title')} ariaLabel={t('search.title')} />
+        <QuickLink to="/descubre" icon={BookOpen} label={t('home.short.discover')} ariaLabel={t('home.discover')} />
+        <QuickLink
+          to="/guardados"
+          icon={Heart}
+          label={t('home.short.saved')}
+          ariaLabel={t('home.short.saved')}
+          className="col-span-2"
+        />
+      </nav>
+
+      <div aria-hidden="true" className="flex justify-center pt-5 pb-6">
+        <NatureMapsMark size={38} className="text-catalog-line" />
+      </div>
     </div>
   )
 }

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ArrowLeft, ChevronDown, ChevronUp, Landmark, Leaf, LocateFixed, MapPinOff, Search, Trash2, Trees, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Heart, Landmark, Leaf, LocateFixed, MapPinOff, Search, Trash2, Trees, X } from 'lucide-react';
 import { useApp } from '../../context/useApp';
+import { useSavedItems } from '../../hooks/useSavedItems';
+import { poiItemKey } from '../../services/savedItems';
 import { LocationPermissionPrompt, useLocationPermission } from '../../components/Location';
 import { formatDistance, formatDuration, repairTextEncoding } from '../../i18n/format';
 import { effectiveNearbyRadius, fetchNearbyTrees, readNearbyRadius, saveNearbyTreesCache } from '../../services/nearby';
@@ -161,11 +163,9 @@ export interface MapPageProps {
  */
 export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const { t, lang, mode } = useApp();
+  const { isFavorite, toggleFavorite, recordHistory } = useSavedItems();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  // Si se llega desde otra pantalla para ver algo concreto (una ruta, una zona, una especie),
-  // la flecha de volver regresa allí: el mapa es una pestaña y normalmente no la tiene. Se
-  // decide al entrar, porque después el propio mapa reescribe la URL (al iniciar la ruta…).
   const [canGoBack] = useState(() => location.key !== 'default'
     && ((location.state as { back?: boolean } | null)?.back === true
       || ['verRuta', 'zona', 'verEspecie', 'barrio'].some((key) => searchParams.has(key))));
@@ -190,9 +190,8 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // mapa; `?zona=<grupo>` la enciende, resalta ese parque y lo encuadra.
   const zoneParam = searchParams.get('zona');
   const selectedZone = zoneParam !== null && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(zoneParam) ? zoneParam : null;
-  // En aventura la capa arranca encendida: los parques apagados (sepia) y los descubiertos con color son el juego.
   const [greenAreasToggled, setGreenAreasToggled] = useState(mode === 'aventura');
-  const [discoveredZones, setDiscoveredZones] = useState<string[]>(() => (mode === 'aventura' ? readDiscoveredZones() : []));
+  const [discoveredZones, setDiscoveredZones] = useState<string[]>(() => mode === 'aventura' ? readDiscoveredZones() : []);
   // Con el filtro de especie de un parque activo, «Ocultar parques» solo quita
   // el contorno: `?zona=` se queda en la URL porque hace falta para pedir los
   // ejemplares, y por eso la capa se apaga con este estado y no con la URL.
@@ -209,7 +208,6 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const [rememberedZone, setRememberedZone] = useState<string | null>(null);
   // Parques cuya tarjeta de descarga el usuario ha cerrado, y aviso de «descargado».
   const [dismissedDownloads, setDismissedDownloads] = useState<string[]>([]);
-  const [dismissedLocationBanner, setDismissedLocationBanner] = useState(false);
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const closeSavedToast = useCallback(() => setSavedToast(null), []);
   // Zona resaltada (`?zona=`): su caja reúne todos los polígonos del parque y
@@ -302,7 +300,19 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const [zoneLoading, setZoneLoading] = useState(false);
   const [zonePoiLoading, setZonePoiLoading] = useState(false);
   const [zoneFailed, setZoneFailed] = useState(false);
-  const [poiFicha, setPoiFicha] = useState<{name: string; distance: number} | null>(null);
+  const [poiFicha, setPoiFicha] = useState<{id?: number; name: string; distance: number; lat?: number; lon?: number} | null>(null);
+  const openPoiFicha = useCallback((poi: {id?: number; name: string; distance: number; lat?: number; lon?: number}) => {
+    setPoiFicha(poi);
+    recordHistory({
+      kind: 'place',
+      itemKey: poiItemKey(poi.name, poi.id),
+      title: poi.name,
+      subtitle: t('saved.placeVisited'),
+      latitude: poi.lat,
+      longitude: poi.lon,
+      interaction: 'visited',
+    });
+  }, [recordHistory, t]);
   const areaRequestRef = useRef<AbortController | null>(null);
   const zoneRequestRef = useRef<AbortController | null>(null);
   const lastNominatimSearchAt = useRef(0);
@@ -788,7 +798,6 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     };
   }, [greenAreasOn, navigate, openZoneLabel, mode]);
 
-  // Aventura: al descubrir un parque (otra pantalla lo apunta) se colorea sin recargar la capa.
   useEffect(() => {
     if (mode !== 'aventura') return;
     return subscribeDiscoveredZones(() => {
@@ -1123,13 +1132,6 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     // Con parque (`?zona=`) lo atiende el filtro de especie del parque.
     if (selectedZone !== null) return;
     const neighborhood = searchParams.get('barrio');
-    // Punto concreto (p. ej. la planta que avisa el compañero): tras pintar la especie el mapa se
-    // centra ahí en lugar de encuadrar todos sus ejemplares de la ciudad.
-    const latRaw = searchParams.get('lat');
-    const lonRaw = searchParams.get('lon');
-    const focusPoint: L.LatLngTuple | null = latRaw !== null && lonRaw !== null && Number.isFinite(Number(latRaw)) && Number.isFinite(Number(lonRaw))
-      ? [Number(latRaw), Number(lonRaw)]
-      : null;
     const requestId = ++speciesFocusRequestRef.current;
     // El GPS puede seguir actualizando la ubicación, pero no debe recentrar el
     // mapa mientras se está mostrando la selección solicitada desde la ficha.
@@ -1138,8 +1140,6 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     // Limpiar solo verEspecie: si venía con verRuta, la ruta sigue pintada.
     const next = new URLSearchParams(searchParams);
     next.delete('verEspecie');
-    next.delete('lat');
-    next.delete('lon');
     setSearchParams(next, { replace: true });
     const speciesId = Number(verRaw);
     selectedSpeciesLayerRef.current?.remove();
@@ -1177,8 +1177,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         }
         const pins = groupSelectedLocations(locationPins);
         selectedSpeciesLayerRef.current = addSpeciesLocationMarkers(map, pins, onOpenPlant);
-        if (focusPoint) map.setView(focusPoint, 17);
-        else map.fitBounds(L.latLngBounds(locationPins.map((pin): L.LatLngTuple => [pin.latitude, pin.longitude])), { padding: [56, 56], maxZoom: 17 });
+        map.fitBounds(L.latLngBounds(locationPins.map((pin): L.LatLngTuple => [pin.latitude, pin.longitude])), { padding: [56, 56], maxZoom: 17 });
         setFocusLoading(false);
       })
       .catch((error) => {
@@ -1673,7 +1672,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
               {pois.slice().sort((a, b) => a.distance - b.distance).slice(0, 100).map((poi)=><article key={`poi-${poi.id}`} className="border-b border-line py-2">
                 <div className="flex items-center gap-2 text-small text-ink"><Landmark size={17} className="shrink-0 text-warm-strong"/><span className="flex-1">{poi.name}</span><span className="tabular-nums text-muted">{formatDistance(poi.distance,lang)}</span></div>
                 <div className="mt-1 flex justify-end gap-2">
-                  <button type="button" onClick={() => setPoiFicha({name:poi.name,distance:poi.distance})} className="min-h-11 rounded-control px-3 text-caption text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{t('map.viewFicha')}</button>
+                  <button type="button" onClick={() => openPoiFicha({id:poi.id,name:poi.name,distance:poi.distance,lat:poi.lat,lon:poi.lon})} className="min-h-11 rounded-control px-3 text-caption text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{t('map.viewFicha')}</button>
                   <button type="button" onClick={() => locateExploreItem({latitude:poi.lat,longitude:poi.lon})} className="flex min-h-11 items-center gap-1 rounded-control px-3 text-caption font-semibold text-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><LocateFixed size={14}/>{t('map.locate')}</button>
                 </div>
               </article>)}
@@ -1692,7 +1691,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
                 {zonePois.slice().sort((a, b) => a.distance - b.distance).slice(0, 100).map((poi)=><article key={`zone-poi-${poi.id}`} className="border-b border-line py-2">
                   <div className="flex items-center gap-2 text-small text-ink"><Landmark size={17} className="shrink-0 text-warm-strong"/><span className="flex-1">{poi.name}</span><span className="tabular-nums text-muted">{formatDistance(poi.distance,lang)}</span></div>
                   <div className="mt-1 flex justify-end gap-2">
-                    <button type="button" onClick={() => setPoiFicha({name:poi.name,distance:poi.distance})} className="min-h-11 rounded-control px-3 text-caption text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{t('map.viewFicha')}</button>
+                    <button type="button" onClick={() => openPoiFicha({id:poi.id,name:poi.name,distance:poi.distance,lat:poi.lat,lon:poi.lon})} className="min-h-11 rounded-control px-3 text-caption text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{t('map.viewFicha')}</button>
                     <button type="button" onClick={() => locateExploreItem({latitude:poi.lat,longitude:poi.lon})} className="flex min-h-11 items-center gap-1 rounded-control px-3 text-caption font-semibold text-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><LocateFixed size={14}/>{t('map.locate')}</button>
                   </div>
                 </article>)}
@@ -1702,32 +1701,48 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         </div>
       </aside>
 
-      {poiFicha && (
+      {poiFicha && (() => {
+        const poiKey = poiItemKey(poiFicha.name, poiFicha.id);
+        const poiFavorite = isFavorite('place', poiKey);
+        return (
         <div className="absolute inset-0 z-[1150] grid place-items-center bg-ink/30 p-4" role="presentation">
-          <section role="dialog" aria-modal="true" aria-labelledby="poi-ficha-title" className="w-full max-w-sm rounded-card bg-surface p-5 shadow-float">
-            <div className="flex items-start justify-between gap-3">
-              <div>
+          <section role="dialog" aria-modal="true" aria-labelledby="poi-ficha-title" className="w-full max-w-sm rounded-[24px] bg-surface p-5 shadow-float ring-1 ring-black/[0.04]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <p className="text-caption uppercase tracking-wider text-muted">{t('map.poiDetails')}</p>
                 <h2 id="poi-ficha-title" className="mt-1 font-display text-heading font-semibold text-ink">{poiFicha.name}</h2>
               </div>
+              <button
+                type="button"
+                onClick={() =>
+                  toggleFavorite({
+                    kind: 'place',
+                    itemKey: poiKey,
+                    title: poiFicha.name,
+                    subtitle: t('saved.placeVisited'),
+                    latitude: poiFicha.lat,
+                    longitude: poiFicha.lon,
+                  })}
+                aria-pressed={poiFavorite}
+                aria-label={poiFavorite ? t('ficha.favoriteRemove') : t('ficha.favoriteAdd')}
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-catalog-dark hover:bg-catalog-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+              >
+                <Heart size={19} fill={poiFavorite ? 'currentColor' : 'none'} className={poiFavorite ? 'text-danger' : 'text-catalog-dark'} aria-hidden="true" />
+              </button>
               <button type="button" onClick={() => setPoiFicha(null)} aria-label={t('map.close')} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><X size={18}/></button>
             </div>
             <p className="mt-3 text-small text-muted">{t('map.poi')} · {formatDistance(poiFicha.distance, lang)}</p>
             <p className="mt-2 text-caption text-muted">{t('map.poiSource')}</p>
           </section>
         </div>
-      )}
+        );
+      })()}
 
       <div className="absolute inset-x-0 top-0 z-[1000] px-4 pt-4">
         <div className="relative w-full">
           <div className="flex items-center gap-2">
           {canGoBack && (
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              aria-label={t('common.back')}
-              className="flex size-12 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
+            <button type="button" onClick={() => navigate(-1)} aria-label={t('common.back')} className="flex size-12 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
               <ArrowLeft size={20} aria-hidden="true" />
             </button>
           )}
@@ -1875,13 +1890,6 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         </div>
       )}
 
-      {mode === 'aventura' && greenAreasOn && zonesTotal > 0 && (
-        <p role="status" data-testid="zones-counter"
-          className="absolute bottom-4 left-4 z-[1000] rounded-full bg-surface px-3 py-1.5 text-caption font-semibold text-ink shadow-float">
-          {t('map.zonesColoured', { done: discoveredZones.length, total: zonesTotal })}
-        </p>
-      )}
-
       {activeRoute !== null && activeRoute.routeId === routeId && (
         <div className="absolute inset-x-4 top-20 z-[1055] rounded-card bg-surface p-3 shadow-raised">
           <p className="text-small font-bold text-ink">{t('map.routeProgress', { percent: 0 })}</p>
@@ -1930,53 +1938,26 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         <Trees size={21} aria-hidden="true" />
       </button>
 
+      {mode === 'aventura' && greenAreasOn && zonesTotal > 0 && (
+        <p role="status" data-testid="zones-counter" className="absolute bottom-4 left-4 z-[1000] rounded-full bg-surface px-3 py-1.5 text-caption font-semibold text-ink shadow-float">
+          {t('map.zonesColoured', { done: discoveredZones.length, total: zonesTotal })}
+        </p>
+      )}
+
       {locationPermission === 'denied' && (
-        <>
-          {!dismissedLocationBanner && (
-            <div
-              role="status"
-              className="absolute bottom-24 left-4 right-20 z-[1000] rounded-panel bg-surface/95 p-3.5 shadow-float ring-1 ring-hero-mist backdrop-blur-md"
-            >
-              <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-warm/15 text-warm-strong">
-                  <MapPinOff size={16} aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-small font-semibold text-ink">{t('location.deniedTitle')}</p>
-                  <p className="mt-0.5 text-caption text-muted text-pretty">{t('location.deniedBanner')}</p>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/ajustes/permisos')}
-                    className="mt-2 inline-flex min-h-8 cursor-pointer items-center rounded-full bg-hero-teal px-3 text-caption font-semibold text-on-accent hover:brightness-95"
-                  >
-                    {t('location.openSettings')}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDismissedLocationBanner(true)}
-                  aria-label={t('map.close')}
-                  className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-surface-2"
-                >
-                  <X size={15} aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => navigate('/ajustes/permisos')}
-            aria-label={t('location.retryAria')}
-            title={t('location.retryAria')}
-            className="absolute right-4 bottom-36 z-[1000] flex h-12 w-12 items-center justify-center rounded-full bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <MapPinOff size={21} aria-hidden="true" />
-          </button>
-        </>
+        <button
+          type="button"
+          onClick={() => navigate('/ajustes/permisos')}
+          aria-label={t('location.retryAria')}
+          title={t('location.retryAria')}
+          className="absolute right-4 bottom-36 z-[1000] flex h-12 w-12 items-center justify-center rounded-full bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <MapPinOff size={21} aria-hidden="true" />
+        </button>
       )}
 
       {locationPermission === 'prompt' && (
-        <div className="absolute inset-0 z-[1200]">
+        <div className="absolute inset-0 z-[1100]">
           <LocationPermissionPrompt onAllow={allowLocation} onDeny={denyLocation} onBack={canGoBack ? () => navigate(-1) : undefined} />
         </div>
       )}
