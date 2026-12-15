@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authService from '../../services/auth'
 import { renderWithProviders, TEST_TEACHER, TEST_USER } from '../../test/renderWithProviders'
 import type { SessionUser, StudentUser } from '../../types/auth'
+import { useAuth } from '../../context/useAuth'
 import { ModeSelect } from '../ModeSelect'
 import { LoginPage } from './LoginPage'
 import { RegisterPage } from './RegisterPage'
@@ -16,6 +17,17 @@ import { WelcomePage } from './WelcomePage'
 const STUDENT: StudentUser = {
   kind: 'student', id: 9, name: 'Lucía García', firstName: 'Lucía', lastName: 'García', email: 'lucia@alumnos.es',
   role: 'alumno', classCode: 'VLC2026', className: '4º ESO B',
+}
+
+/** Inicio de pega: avisa de si el selector de modo del Inicio (Paseo | Aventura) debe verse. */
+function InicioStub() {
+  const { choosingMode } = useAuth()
+  return (
+    <>
+      <p>Pantalla de inicio</p>
+      {choosingMode && <p>Selector de modo</p>}
+    </>
+  )
 }
 
 const screens = (
@@ -32,7 +44,7 @@ const screens = (
     <Route path="/alumno/listo" element={<StudentWelcomePage />} />
     <Route path="/" element={<HomeRedirect />} />
     <Route element={<RequireAccount />}>
-      <Route path="/inicio" element={<p>Pantalla de inicio</p>} />
+      <Route path="/inicio" element={<InicioStub />} />
       <Route path="/modo" element={<p>Elegir modo</p>} />
     </Route>
   </Routes>
@@ -62,7 +74,7 @@ describe('acceso: inicio, modo y login', () => {
     expect(screen.getByRole('heading', { name: /acceso del profesorado/i })).toBeInTheDocument()
   })
 
-  it('Personal: login correcto sin modo previo entra directo a inicio con modo por defecto', async () => {
+  it('Personal: login correcto sin modo previo va al selector de modo del Inicio con el modo por defecto', async () => {
     const login = vi.spyOn(authService, 'login').mockResolvedValue(TEST_USER)
     const updateMode = vi.spyOn(authService, 'updateMode')
     renderAt('/login/personal')
@@ -71,6 +83,7 @@ describe('acceso: inicio, modo y login', () => {
     fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
     expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(screen.getByText('Selector de modo')).toBeInTheDocument()
     expect(screen.queryByText('Elegir modo')).not.toBeInTheDocument()
     expect(login).toHaveBeenCalledWith('paseante@test.es', 'secreta123')
     expect(prefs().mode).toBe('descubridor')
@@ -78,7 +91,7 @@ describe('acceso: inicio, modo y login', () => {
     expect(JSON.parse(localStorage.getItem(authService.SESSION_STORAGE_KEY)!)).toMatchObject({ role: 'usuario' })
   })
 
-  it('Personal tras ScopeSelectPage: login correcto entra directo a /inicio sin pasar por /modo', async () => {
+  it('Personal tras ScopeSelectPage: login correcto va al selector de modo del Inicio', async () => {
     vi.spyOn(authService, 'login').mockResolvedValue(TEST_USER)
     renderAt('/acceso')
     fireEvent.click(screen.getByRole('button', { name: /personal/i }))
@@ -87,11 +100,12 @@ describe('acceso: inicio, modo y login', () => {
     fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
     expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(screen.getByText('Selector de modo')).toBeInTheDocument()
     expect(screen.queryByText('Elegir modo')).not.toBeInTheDocument()
     expect(prefs().mode).toBe('descubridor')
   })
 
-  it('Personal: si ya tenía un modo de paseo o aventura entra directo a su pantalla', async () => {
+  it('Personal: aunque ya tuviera un modo, sale el selector de modo del Inicio', async () => {
     localStorage.setItem('naturemaps:prefs', JSON.stringify({ mode: 'aventura' }))
     vi.spyOn(authService, 'login').mockResolvedValue(TEST_USER)
     renderAt('/login/personal')
@@ -99,6 +113,7 @@ describe('acceso: inicio, modo y login', () => {
     fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
     expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(screen.getByText('Selector de modo')).toBeInTheDocument()
     expect(prefs().mode).toBe('aventura')
   })
 
@@ -110,6 +125,7 @@ describe('acceso: inicio, modo y login', () => {
     fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
     expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(screen.queryByText('Selector de modo')).not.toBeInTheDocument()
     expect(prefs().mode).toBe('educativo')
     expect(updateMode).not.toHaveBeenCalled()
   })
@@ -230,7 +246,7 @@ describe('acceso: inicio, modo y login', () => {
     expect(screen.getByRole('heading', { name: 'Inicia sesión en NatureMaps' })).toBeInTheDocument()
   })
 
-  it('PA 4222: el modo guardado en la cuenta abre la app sin pasar por la selección de modo', async () => {
+  it('PA 4222: tras iniciar sesión sale siempre el selector de modo del Inicio; el guardado rige hasta que se elija', async () => {
     const login = vi.spyOn(authService, 'login').mockResolvedValue({ ...TEST_USER, mode: 'aventura' })
     const updateMode = vi.spyOn(authService, 'updateMode')
     renderAt('/login/personal')
@@ -238,6 +254,7 @@ describe('acceso: inicio, modo y login', () => {
     fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'Natura2026!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
     expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(screen.getByText('Selector de modo')).toBeInTheDocument()
     expect(login).toHaveBeenCalledWith('laura.garcia@ejemplo.es', 'Natura2026!')
     expect(prefs().mode).toBe('aventura')
     expect(updateMode).not.toHaveBeenCalled()
@@ -289,13 +306,14 @@ describe('registro', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /acepto las condiciones de uso/i }))
   }
 
-  it('Personal: crea una cuenta normal, sin casilla de profesor, y entra directo a inicio', async () => {
+  it('Personal: crea una cuenta normal, sin casilla de profesor, y va al selector de modo del Inicio', async () => {
     const register = vi.spyOn(authService, 'register').mockResolvedValue(TEST_USER)
     renderAt('/registro/personal')
     expect(screen.queryByRole('checkbox', { name: /certifico que soy profesor/i })).not.toBeInTheDocument()
     fill()
     fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
     expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(screen.getByText('Selector de modo')).toBeInTheDocument()
     expect(prefs().mode).toBe('descubridor')
     expect(register).toHaveBeenCalledWith({ name: 'Ana', email: 'ana@test.es', password: 'secreta123', isTeacher: false, acceptTerms: true })
   })

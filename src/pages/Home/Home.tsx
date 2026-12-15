@@ -10,10 +10,8 @@ import {
   CloudRain,
   CloudSnow,
   CloudSun,
-  Compass,
   Heart,
   Moon,
-  ScanLine,
   Sun,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -21,6 +19,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { NatureMapsMark } from '../../components/ui/NatureMapsMark'
 import { useApp } from '../../context/useApp'
+import { useAuth } from '../../context/useAuth'
+import type { Mode } from '../../types'
+import { introSeen } from '../Adventure'
 import { formatDistance, formatDuration, languageLocale, repairTextEncoding } from '../../i18n/format'
 import type { StringKey } from '../../i18n/strings'
 import { commonNameFor, getFloweringSpecies } from '../../services/ficha'
@@ -108,6 +109,22 @@ function QuickLink({ to, icon: Icon, label, ariaLabel, className = '' }: QuickLi
  */
 export function Home() {
   const { mode, setMode, lang, t } = useApp()
+  const { choosingMode, endModeChoice, rememberMode } = useAuth()
+  const [picked, setPicked] = useState<Mode | null>(null)
+  const pickTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(pickTimer.current), [])
+  const chooseMode = (next: Mode) => {
+    if (picked) return
+    const commit = () => {
+      setMode(next)
+      rememberMode(next)
+      endModeChoice()
+      setPicked(null)
+    }
+    if (!choosingMode || prefersReducedMotion()) return commit()
+    setPicked(next)
+    pickTimer.current = window.setTimeout(commit, 380)
+  }
   const [featuredPlants, setFeaturedPlants] = useState<FichaListItem[]>([])
   const [featuredIndex, setFeaturedIndex] = useState(0)
   const [realRoutes, setRealRoutes] = useState<RouteSummary[]>([])
@@ -231,8 +248,11 @@ export function Home() {
   }, [realRoutes, mode, lang, t])
 
   if (!mode) return <Navigate to="/modo" replace />
+  if (mode === 'aventura' && !choosingMode) return <Navigate to={introSeen() ? '/aventura/juego' : '/aventura'} replace />
 
-  const isAdventure = mode === 'aventura'
+  // Este componente es el inicio de Paseo. Durante la elección de modo conserva
+  // el diseño azul; al confirmar Aventura se navega a AdventureHome.
+  const isAdventure = mode === 'aventura' && !choosingMode
   const heroText = isAdventure ? 'text-[#144c34]' : 'text-on-accent'
   const heroSubtext = isAdventure ? 'text-[#144c34]/85' : 'text-on-accent/90'
   const featured = featuredPlants[featuredIndex] ?? null
@@ -287,23 +307,23 @@ export function Home() {
             <p className={`text-small font-semibold ${heroText}`}>{heroDate}</p>
             <p className={`mt-0.5 text-small ${heroSubtext}`}>{placeLabel ?? t('home.hero.city')}</p>
           </div>
-          <div role="group" aria-label={t('home.hero.modeGroup')} data-mode={mode} className="hero-segment flex shrink-0 items-center rounded-full p-1">
+          <div role="group" aria-label={t('home.hero.modeGroup')} data-mode={picked ?? (choosingMode ? 'none' : mode)} className="hero-segment flex shrink-0 items-center rounded-full p-1">
             <button
               type="button"
-              aria-pressed={mode === 'descubridor'}
-              onClick={() => setMode('descubridor')}
+              aria-pressed={picked ? picked === 'descubridor' : !choosingMode && mode === 'descubridor'}
+              onClick={() => chooseMode('descubridor')}
               className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                mode === 'descubridor' ? 'font-semibold text-hero-ink' : heroSubtext
+                (picked ? picked === 'descubridor' : !choosingMode && mode === 'descubridor') ? 'font-semibold text-hero-ink' : heroSubtext
               }`}
             >
               {t('home.hero.paseo')}
             </button>
             <button
               type="button"
-              aria-pressed={mode === 'aventura'}
-              onClick={() => setMode('aventura')}
+              aria-pressed={picked === 'aventura' || (!choosingMode && mode === 'aventura')}
+              onClick={() => chooseMode('aventura')}
               className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                mode === 'aventura' ? 'font-semibold text-[#144c34]' : heroSubtext
+                (picked ? picked === 'aventura' : !choosingMode && mode === 'aventura') ? 'font-semibold text-[#144c34]' : heroSubtext
               }`}
             >
               {t('home.hero.aventura')}
@@ -322,26 +342,6 @@ export function Home() {
           </span>
         </div>
       </section>
-
-      {isAdventure && (
-        <section aria-label={t('home.aventura.badge')} className="mt-4 px-4">
-          <div className="rounded-panel bg-[#eefbe0] p-4 ring-1 ring-[#144c34]/12">
-            <div className="flex items-center gap-2 text-[#144c34]">
-              <Compass size={16} strokeWidth={2} aria-hidden="true" />
-              <span className="text-caption font-semibold uppercase tracking-wide">{t('home.aventura.badge')}</span>
-            </div>
-            <p className="mt-1.5 font-display text-heading text-ink">{t('home.aventura.title')}</p>
-            <p className="mt-1 text-small text-muted text-pretty">{t('home.aventura.desc')}</p>
-            <Link
-              to="/escanear"
-              className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-hero-teal px-4 py-2 text-small font-semibold text-on-accent shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-ink active:scale-[0.98]"
-            >
-              <ScanLine size={16} strokeWidth={2} aria-hidden="true" />
-              <span>{t('home.aventura.cta')}</span>
-            </Link>
-          </div>
-        </section>
-      )}
 
       <section aria-label={t('home.routeCarousel')} className="mt-4">
         <h2 className="px-4 font-display text-[22px] leading-snug text-ink text-balance">

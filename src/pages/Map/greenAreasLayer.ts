@@ -26,11 +26,18 @@ export interface GreenAreasLayerOptions {
   /** Abre la ficha de la zona tocada. */
   onOpen: (groupSlug: string) => void;
   text: GreenAreaPopupText;
+  /**
+   * Modo aventura: los parques sin descubrir se pintan apagados (sepia) y los
+   * descubiertos con relleno de color. Sin esta opción la capa es la de siempre.
+   */
+  discovered?: Iterable<string>;
 }
 
 export interface GreenAreasLayer {
   /** Resalta todos los polígonos de un parque (o ninguno con null). */
   select: (groupSlug: string | null) => void;
+  /** Modo aventura: actualiza qué parques tienen color (no hace nada fuera de él). */
+  setDiscovered: (groupSlugs: Iterable<string>) => void;
   /** Encuadra el mapa en un parque. Devuelve false si no está en la capa. */
   fit: (groupSlug: string) => boolean;
   remove: () => void;
@@ -81,6 +88,13 @@ export function addGreenAreasLayer(map: L.Map, areas: GreenArea[], options: Gree
   const byGroup = new Map<string, Array<{ area: GreenArea; outline: L.GeoJSON | null }>>();
   const labelled = new Set<string>();
   let selected: string | null = null;
+  const adventure = options.discovered !== undefined;
+  let found = new Set<string>(options.discovered ?? []);
+  // Todos los trazos de la capa de un parque, para repintarlos al descubrirlo.
+  const paths = new Map<string, L.Path[]>();
+
+  const stateClass = (base: string, groupSlug: string) =>
+    adventure ? `${base} ${found.has(groupSlug) ? 'green-area--found' : 'green-area--fog'}` : base;
 
   for (const area of areas) {
     const center: L.LatLngExpression = [area.center.latitude, area.center.longitude];
@@ -89,8 +103,15 @@ export function addGreenAreasLayer(map: L.Map, areas: GreenArea[], options: Gree
     if (area.geometry) {
       outline = L.geoJSON(area.geometry as GeoJsonObject, {
         pane: PANE,
-        style: { className: 'green-area-outline' },
+        style: { className: stateClass('green-area-outline', area.groupSlug) },
       });
+      if (adventure) {
+        outline.eachLayer((layer) => {
+          const list = paths.get(area.groupSlug) ?? [];
+          list.push(layer as L.Path);
+          paths.set(area.groupSlug, list);
+        });
+      }
       outline.bindPopup(popup, { closeButton: false, autoPan: false });
       outline.addTo(outlines);
     }
@@ -98,9 +119,14 @@ export function addGreenAreasLayer(map: L.Map, areas: GreenArea[], options: Gree
     // el primero de la lista es el mayor (el backend ordena por superficie).
     if (!labelled.has(area.groupSlug)) {
       labelled.add(area.groupSlug);
-      L.circleMarker(center, { pane: PANE, radius: 5, className: 'green-area-dot' })
+      const dot = L.circleMarker(center, { pane: PANE, radius: 5, className: stateClass('green-area-dot', area.groupSlug) })
         .bindPopup(popup, { closeButton: false, autoPan: false })
         .addTo(dots);
+      if (adventure) {
+        const list = paths.get(area.groupSlug) ?? [];
+        list.push(dot);
+        paths.set(area.groupSlug, list);
+      }
       L.marker(center, { pane: PANE, icon: labelIcon(area.groupName), keyboard: false, interactive: false })
         .addTo(labels);
     }
@@ -139,6 +165,22 @@ export function addGreenAreasLayer(map: L.Map, areas: GreenArea[], options: Gree
     }
   };
 
+  const setDiscovered = (groupSlugs: Iterable<string>) => {
+    if (!adventure) return;
+    found = new Set(groupSlugs);
+    for (const [groupSlug, list] of paths) {
+      const isFound = found.has(groupSlug);
+      for (const path of list) {
+        const base = path.options.className?.split(' ')[0] ?? 'green-area-outline';
+        const className = `${base} ${isFound ? 'green-area--found' : 'green-area--fog'}`;
+        path.options.className = className;
+        // Si el trazo está dibujado ahora mismo se cambia en vivo; si no, la
+        // clase nueva se aplica cuando el zoom lo vuelva a pintar.
+        path.getElement()?.setAttribute('class', `leaflet-interactive ${className}`);
+      }
+    }
+  };
+
   const fit = (groupSlug: string) => {
     const members = byGroup.get(groupSlug);
     if (!members || members.length === 0) return false;
@@ -153,6 +195,7 @@ export function addGreenAreasLayer(map: L.Map, areas: GreenArea[], options: Gree
 
   return {
     select,
+    setDiscovered,
     fit,
     remove: () => {
       map.off('zoomend', sync);

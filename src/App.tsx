@@ -21,6 +21,21 @@ import type { FichaEspecie, IdentificacionFicha } from './pages/FichaPlanta';
 import { ArticlePage, Discover } from './pages/Discover';
 import { GreenAreaPage } from './pages/GreenArea';
 import { Home } from './pages/Home';
+import {
+  AdventureAchievements,
+  AdventureCatalog,
+  AdventureRoutes,
+  SeedHunt,
+  AdventureData,
+  AdventureHome,
+  AdventureIntro,
+  AdventureMissions,
+  CaptureResultPage,
+} from './pages/Adventure';
+import type { CaptureResultState } from './pages/Adventure';
+import { captureSpecies } from './services/adventure';
+import { recordZoneHere } from './pages/Adventure/discoveredZones';
+import { captureKey, saveCaptureInfo, saveCapturePhoto } from './pages/Adventure/capturePhotos';
 import { FloweringPlants } from './pages/FloweringPlants';
 import { ModeSelect } from './pages/ModeSelect';
 import {
@@ -44,9 +59,11 @@ import { Search } from './pages/Search';
 import { SavedPage } from './pages/Saved';
 import type { SavedItemTarget } from './services/savedItems';
 import { plantItemKey, recordHistoryItem, syncSavedFromBackend } from './services/savedItems';
+import { ProfilePage } from './pages/Profile';
 import { DownloadsSettings, LanguageSettings, PermissionsSettings, Settings } from './pages/Settings';
 import { identifyPlant } from './services/identify';
 import {
+  commonNameFor,
   findSpeciesIndexByScientificName,
   fichaDesdeDetalleConFuentes,
   fichaDesdeItemLista,
@@ -58,6 +75,7 @@ import type { Language } from './types/language';
 import type { PlantIdentification, PlantMatch } from './types/identify';
 import type { PlantPin } from './types/plant';
 import { deleteSpeciesPhoto, getSpeciesPhotos, saveSpeciesPhoto } from './services/speciesPhoto';
+import { stopBackgroundMusic } from './pages/Adventure/music';
 
 type IdentificationStatus = 'idle' | 'identifying' | 'completed' | 'error';
 
@@ -136,11 +154,14 @@ function fotosDeFicha(especie: FichaEspecie, pendingPhoto?: string | null): stri
 }
 
 export default function App() {
-  const { lang, setLang, t } = useApp();
+  const { lang, setLang, t, mode } = useApp();
   const { user } = useAuth();
   const frameScale = useAppFrameScale();
   const navigate = useNavigate();
   const location = useLocation();
+  useEffect(() => {
+    if (!location.pathname.startsWith('/aventura/') && location.pathname !== '/escanear') stopBackgroundMusic();
+  }, [location.pathname]);
   const [identificationStatus, setIdentificationStatus] = useState<IdentificationStatus>('idle');
   const [identificationResults, setIdentificationResults] = useState<PlantIdentification | null>(null);
   const [identificationError, setIdentificationError] = useState<string | null>(null);
@@ -221,6 +242,27 @@ export default function App() {
     setIdentificationStatus('idle');
   };
 
+  const registerCapture = async (result: PlantIdentification, photo: string) => {
+    const best = result.bestMatch ? result.results[0] : undefined;
+    if (!best) return;
+    try {
+      const capture = await captureSpecies({ scientificName: best.scientificName });
+      if (capture.status === 'registrada') recordZoneHere();
+      const key = captureKey(capture.speciesId, best.scientificName);
+      void saveCapturePhoto(key, photo);
+      saveCaptureInfo(key, { commonNames: best.commonNames ?? [], family: best.family ?? null });
+      const items = fichaList.status === 'ready' ? fichaList.items : [];
+      const speciesIndex = findSpeciesIndexByScientificName(items, best.scientificName);
+      const name = speciesIndex === null
+        ? best.commonNames?.[0] ?? best.scientificName
+        : commonNameFor(items[speciesIndex].names, lang) ?? best.scientificName;
+      const state: CaptureResultState = { result: capture, name, photo };
+      navigate('/aventura/captura', { state });
+    } catch {
+      // Si falla el servicio, se conserva el resultado normal de identificación.
+    }
+  };
+
   const handleIdentifyPhoto = async (dataUrl: string, cameraMode: CameraMode) => {
     if (cameraMode !== 'planta') return;
 
@@ -232,6 +274,7 @@ export default function App() {
       const result = await identifyPlant(image, `captura.${image.type === 'image/png' ? 'png' : 'jpg'}`);
       setIdentificationResults(result);
       setIdentificationStatus('completed');
+      if (mode === 'aventura') await registerCapture(result, dataUrl);
     } catch (error) {
       setIdentificationError(error instanceof Error ? error.message : t('camera.error'));
       setIdentificationStatus('error');
@@ -463,7 +506,7 @@ export default function App() {
                 path="/escanear"
                 element={
                   <CameraScreen
-                    onClose={() => navigate('/inicio')}
+                    onClose={() => (location.key !== 'default' ? navigate(-1) : navigate('/inicio'))}
                     onPhotoCaptured={handlePhotoCaptured}
                     onIdentifyPhoto={handleIdentifyPhoto}
                     onOpenSpecies={handleOpenSpecies}
@@ -554,10 +597,29 @@ export default function App() {
                 }
               />
               <Route path="/buscar" element={<Navigate to="/catalogo" replace />} />
+              <Route path="/aventura/juego" element={<AdventureHome />} />
+              <Route path="/aventura/misiones" element={<AdventureMissions />} />
+              <Route path="/aventura/logros" element={<AdventureAchievements />} />
+              <Route path="/aventura/coleccion" element={<AdventureCatalog onSelectUnlisted={({ scientificName, commonNames, family }, photo) => {
+                const match = { score: 0, scientificName, commonNames, family, author: null, genus: null, gbifId: null };
+                setFicha({ species: fichaDesdeIdentificacion(match, photo, lang), identification: null });
+              }} onSelectSpecies={(item) => {
+                setFicha({ species: fichaDesdeItemLista(item, lang), identification: null });
+                getSpeciesDetail(item.id, lang)
+                  .then((detail) => fichaDesdeDetalleConFuentes(detail, lang))
+                  .then((species) => setFicha((actual) => actual?.species.id === item.id ? { ...actual, species } : actual))
+                  .catch(() => undefined);
+              }} />} />
+              <Route path="/aventura/rutas" element={<AdventureRoutes />} />
+              <Route path="/aventura/captura" element={<CaptureResultPage />} />
+              <Route path="/aventura/caza" element={<SeedHunt />} />
             </Route>
 
             <Route element={<FullLayout />}>
+              <Route path="/perfil" element={<ProfilePage />} />
               <Route path="/modo" element={<ModeSelect />} />
+              <Route path="/aventura" element={<AdventureIntro />} />
+              <Route path="/aventura/datos" element={<AdventureData />} />
               <Route
                 path="/ajustes/idioma"
                 element={

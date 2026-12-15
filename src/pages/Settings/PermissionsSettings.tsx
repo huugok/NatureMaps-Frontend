@@ -1,13 +1,16 @@
-import { Bell, Camera, Info, MapPin } from 'lucide-react'
+import { AlertCircle, Bell, Camera, Check, Clock, Info, MapPin } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Page } from '../../components/Page'
 import { SectionLabel } from '../../components/ui/SectionLabel'
 import { Switch } from '../../components/ui/Switch'
 import { useApp } from '../../context/useApp'
+import {
+  readBrowserPermission,
+  requestBrowserPermission,
+  type PermissionKind,
+  type PermissionState,
+} from '../../services/browserPermissions'
 import { isPermissionEnabled, savePermissionEnabled } from '../../services/permissionPreferences'
-
-type PermissionKind = 'geolocation' | 'camera' | 'notifications'
-type PermissionState = 'granted' | 'denied' | 'prompt' | 'unsupported' | 'checking'
 
 interface PermissionDefinition {
   kind: PermissionKind
@@ -19,7 +22,7 @@ interface PermissionDefinition {
     | 'settings.permissionNotificationsDesc'
 }
 
-const permissions: PermissionDefinition[] = [
+const PERMISSIONS: PermissionDefinition[] = [
   {
     kind: 'geolocation',
     icon: MapPin,
@@ -40,39 +43,8 @@ const permissions: PermissionDefinition[] = [
   },
 ]
 
-async function readPermission(kind: PermissionKind): Promise<PermissionState> {
-  if (kind === 'notifications' && typeof Notification !== 'undefined') {
-    if (Notification.permission === 'granted') return 'granted'
-    if (Notification.permission === 'denied') return 'denied'
-  }
-  if (kind === 'geolocation' && !navigator.geolocation) return 'unsupported'
-  if (kind === 'camera' && !navigator.mediaDevices?.getUserMedia) return 'unsupported'
-  if (kind === 'notifications' && typeof Notification === 'undefined') return 'unsupported'
-  if (!navigator.permissions?.query) return 'prompt'
-  try {
-    const result = await navigator.permissions.query({ name: kind as PermissionName })
-    return result.state
-  } catch {
-    return 'prompt'
-  }
-}
-
-async function requestPermission(kind: PermissionKind): Promise<void> {
-  if (kind === 'geolocation') {
-    if (!navigator.geolocation) return
-    await new Promise<void>((resolve) => {
-      navigator.geolocation.getCurrentPosition(() => resolve(), () => resolve())
-    })
-    return
-  }
-  if (kind === 'camera') {
-    if (!navigator.mediaDevices?.getUserMedia) return
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true })
-    stream?.getTracks().forEach((track) => track.stop())
-    return
-  }
-  if (typeof Notification !== 'undefined') await Notification.requestPermission()
-}
+const PANEL_ELEVATION =
+  'shadow-[0_0_0_1px_rgb(0_0_0/0.05),0_1px_3px_rgb(0_0_0/0.05),0_6px_16px_-6px_rgb(0_0_0/0.06)]'
 
 export function PermissionsSettings({ onBack }: { onBack: () => void }) {
   const { t } = useApp()
@@ -89,7 +61,7 @@ export function PermissionsSettings({ onBack }: { onBack: () => void }) {
 
   const refresh = useCallback(async () => {
     const next = await Promise.all(
-      permissions.map(async ({ kind }) => [kind, await readPermission(kind)] as const),
+      PERMISSIONS.map(async ({ kind }) => [kind, await readBrowserPermission(kind)] as const),
     )
     setStates(Object.fromEntries(next) as Record<PermissionKind, PermissionState>)
   }, [])
@@ -105,64 +77,113 @@ export function PermissionsSettings({ onBack }: { onBack: () => void }) {
 
   const handleRequest = async (kind: PermissionKind) => {
     try {
-      await requestPermission(kind)
+      await requestBrowserPermission(kind)
     } finally {
       await refresh()
     }
   }
 
+  const grantedCount = PERMISSIONS.filter(
+    ({ kind }) => enabled[kind] && states[kind] === 'granted',
+  ).length
+  const firstActionableKind = PERMISSIONS.find(
+    ({ kind }) => enabled[kind] && states[kind] !== 'granted' && states[kind] !== 'unsupported',
+  )?.kind
+
   return (
-    <Page title={t('settings.permissions')} back onBack={onBack} settings={false}>
-      <p className="text-small text-muted text-pretty">{t('settings.permissionsDescription')}</p>
-      <SectionLabel>{t('settings.permissionsSection')}</SectionLabel>
-      <div className="flex flex-col gap-3">
-        {permissions.map(({ kind, icon: Icon, titleKey, descriptionKey }) => {
+    <Page title={t('settings.permissions')} back onBack={onBack} settings={false} adventureSkin>
+      <p className="max-w-[65ch] text-small text-muted text-pretty">
+        {t('settings.permissionsDescription')}
+      </p>
+
+      <div className="flex items-baseline justify-between gap-3">
+        <SectionLabel>{t('settings.permissionsSection')}</SectionLabel>
+        <span className="text-caption font-medium text-muted tabular-nums">
+          {grantedCount}/{PERMISSIONS.length}
+        </span>
+      </div>
+
+      <section className={`overflow-hidden rounded-[20px] bg-surface ${PANEL_ELEVATION}`}>
+        {PERMISSIONS.map(({ kind, icon: Icon, titleKey, descriptionKey }, index) => {
           const state = states[kind]
-          const stateLabel = state === 'granted'
-            ? t('settings.permissionGranted')
-            : state === 'denied'
-              ? t('settings.permissionDenied')
-              : state === 'checking'
-                ? t('settings.permissionChecking')
-                : t('settings.permissionPending')
+          const isEnabled = enabled[kind]
+          const isPrimary = kind === firstActionableKind
+
+          const statusMeta = !isEnabled
+            ? {
+                label: t('settings.permissionDisabled'),
+                className: 'bg-surface-2 text-muted',
+                StatusIcon: Clock,
+              }
+            : state === 'granted'
+              ? {
+                  label: t('settings.permissionGranted'),
+                  className: 'bg-hero-mist text-hero-ink',
+                  StatusIcon: Check,
+                }
+              : state === 'denied'
+                ? {
+                    label: t('settings.permissionDenied'),
+                    className: 'bg-warm/15 text-warm-strong',
+                    StatusIcon: AlertCircle,
+                  }
+                : {
+                    label:
+                      state === 'checking'
+                        ? t('settings.permissionChecking')
+                        : t('settings.permissionPending'),
+                    className: 'bg-surface-2 text-muted',
+                    StatusIcon: Clock,
+                  }
+
+          const { StatusIcon } = statusMeta
+
           return (
-            <article key={kind} className="rounded-card bg-surface p-4 shadow-raised">
-              <div className="flex items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-                  <Icon size={20} aria-hidden="true" />
+            <article
+              key={kind}
+              className={`p-4 ${index > 0 ? 'border-t border-black/[0.06]' : ''}`}
+            >
+              <div className="flex items-start gap-3.5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-hero-mist/85 text-hero-ink">
+                  <Icon size={19} strokeWidth={1.85} aria-hidden="true" />
                 </span>
+
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-body font-semibold text-ink">{t(titleKey)}</h2>
-                    <button
-                      type="button"
-                      aria-label={t('settings.permissionInfo', { name: t(titleKey) })}
-                      title={t(descriptionKey)}
-                      className="grid size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-body font-semibold text-ink text-balance">
+                      {t(titleKey)}
+                    </h2>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-caption font-semibold ${statusMeta.className}`}
                     >
-                      <Info size={16} aria-hidden="true" />
-                    </button>
+                      <StatusIcon size={12} strokeWidth={2.2} aria-hidden="true" />
+                      <span>{statusMeta.label}</span>
+                    </span>
                   </div>
-                  <p className="mt-1 text-small text-muted text-pretty">{t(descriptionKey)}</p>
-                  <div className="mt-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <span className={`text-small font-semibold ${state === 'granted' ? 'text-accent' : 'text-muted'}`}>
-                        {enabled[kind] ? stateLabel : t('settings.permissionDisabled')}
-                      </span>
-                      <Switch
-                        checked={enabled[kind]}
-                        onChange={(next) => {
-                          setEnabled((current) => ({ ...current, [kind]: next }))
-                          savePermissionEnabled(kind, next)
-                        }}
-                        label={t('settings.permissionToggle', { name: t(titleKey) })}
-                      />
-                    </div>
+
+                  <p className="mt-1 max-w-[65ch] text-small text-muted text-pretty">
+                    {t(descriptionKey)}
+                  </p>
+
+                  <div className="mt-3.5 flex items-center justify-between gap-3">
+                    <Switch
+                      checked={isEnabled}
+                      onChange={(next) => {
+                        setEnabled((current) => ({ ...current, [kind]: next }))
+                        savePermissionEnabled(kind, next)
+                      }}
+                      label={t('settings.permissionToggle', { name: t(titleKey) })}
+                    />
+
                     <button
                       type="button"
                       onClick={() => void handleRequest(kind)}
-                      disabled={!enabled[kind] || state === 'checking' || state === 'unsupported'}
-                      className="min-h-11 rounded-control bg-accent px-3 text-small font-semibold text-on-accent disabled:opacity-50"
+                      disabled={!isEnabled || state === 'checking' || state === 'unsupported'}
+                      className={`min-h-11 touch-manipulation cursor-pointer rounded-full px-4 text-small font-semibold transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink/50 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted disabled:shadow-none disabled:active:scale-100 ${
+                        isPrimary
+                          ? 'bg-hero-teal text-on-accent shadow-[0_1px_2px_rgb(0_0_0/0.12)] hover:brightness-95'
+                          : 'bg-surface-2 text-ink shadow-[0_0_0_1px_rgb(0_0_0/0.07)] hover:bg-hero-mist/50'
+                      }`}
                     >
                       {t('settings.permissionButton')}
                     </button>
@@ -172,8 +193,12 @@ export function PermissionsSettings({ onBack }: { onBack: () => void }) {
             </article>
           )
         })}
-      </div>
-      <p className="text-caption text-muted text-pretty">{t('settings.permissionsBrowserNote')}</p>
+      </section>
+
+      <aside className="flex items-start gap-2.5 rounded-[14px] bg-surface-2/80 px-3.5 py-3 text-caption text-muted">
+        <Info size={15} strokeWidth={1.85} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" />
+        <p className="max-w-[65ch] text-pretty">{t('settings.permissionsBrowserNote')}</p>
+      </aside>
     </Page>
   )
 }

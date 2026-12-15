@@ -22,6 +22,15 @@ describe('Descubre València: secciones temáticas (NM-08)', () => {
     expect(screen.queryByRole('region', { name: 'Paisajismo' })).not.toBeInTheDocument();
   });
 
+  it('la cabecera turquesa enseña una foto real de la sección elegida con su crédito', async () => {
+    stubApi({ '/editorial': { returned: 3, articles: articleSummaries } }, vi);
+    const { container } = renderWithProviders(<Discover />, { route: '/descubre?tema=flora' });
+    await screen.findByRole('region', { name: 'Flora' });
+    expect(container.querySelector('.home-hero')).not.toBeNull();
+    expect(container.querySelector('img[src="/images/home/featured.jpg"]')).not.toBeNull();
+    expect(screen.getByText('Prenn · CC BY-SA 3.0')).toBeInTheDocument();
+  });
+
   it('abre directamente la sección pedida con ?tema= y permite cambiarla', async () => {
     stubApi({ '/editorial': { returned: 3, articles: articleSummaries } }, vi);
     renderWithProviders(<Discover />, { route: '/descubre?tema=flora' });

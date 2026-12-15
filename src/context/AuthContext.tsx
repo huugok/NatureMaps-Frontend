@@ -49,10 +49,15 @@ export function AuthProvider({ children, initialUser }: { children: ReactNode; i
     return () => controller.abort()
   }, [initialUser, setMode])
 
-  const signIn = useCallback((next: SessionUser) => {
+  const [choosingMode, setChoosingMode] = useState(false)
+  const endModeChoice = useCallback(() => setChoosingMode(false), [])
+  const startModeChoice = useCallback(() => setChoosingMode(true), [])
+
+  const signIn = useCallback((next: SessionUser, options?: { chooseMode?: boolean }) => {
     invalidateRouteListCache()
     storeUser(next)
     setUser(next)
+    setChoosingMode(Boolean(options?.chooseMode))
   }, [])
 
   const rememberMode = useCallback((nextMode: Mode, account: SessionUser | null = user) => {
@@ -71,9 +76,13 @@ export function AuthProvider({ children, initialUser }: { children: ReactNode; i
     invalidateRouteListCache()
     storeUser(null)
     setUser(null)
+    setChoosingMode(false)
     await logout().catch(() => undefined)
   }, [])
 
-  const value = useMemo<AuthState>(() => ({ user, signIn, rememberMode, signOut }), [user, signIn, rememberMode, signOut])
+  const value = useMemo<AuthState>(
+    () => ({ user, signIn, choosingMode, endModeChoice, startModeChoice, rememberMode, signOut }),
+    [user, signIn, choosingMode, endModeChoice, startModeChoice, rememberMode, signOut],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

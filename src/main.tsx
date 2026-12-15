@@ -12,6 +12,8 @@ import '@fontsource/atkinson-hyperlegible/700.css'
 import './index.css'
 import { prepareOfflineApp } from './services/offlineApp'
 
+// Solo con la posición simulada del panel de pruebas del modo aventura (backend local).
+
 void prepareOfflineApp().catch(() => undefined)
 
 // Caché de sesión: se limpia al abrir la app, así que la primera carga siempre

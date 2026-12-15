@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ChevronDown, ChevronUp, Heart, Landmark, Leaf, LocateFixed, MapPinOff, Search, Trash2, Trees, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Heart, Landmark, Leaf, LocateFixed, MapPinOff, Search, Trash2, Trees, X } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import { useSavedItems } from '../../hooks/useSavedItems';
 import { poiItemKey } from '../../services/savedItems';
@@ -24,6 +24,7 @@ import { addGreenAreasLayer } from './greenAreasLayer';
 import { addOfflineTileLayer } from './offlineTileLayer';
 import { OfflineSavedToast, OfflineZoneCard } from '../../components/OfflineZone';
 import type { GreenAreasLayer } from './greenAreasLayer';
+import { readDiscoveredZones, subscribeDiscoveredZones } from '../Adventure/discoveredZones';
 import { addParkMarkers, clusterPlantsByPark } from './parkClusters';
 import type { GreenArea } from '../../types/greenArea';
 import { addPlantMarkersProgressively } from './plantMarkers';
@@ -165,6 +166,9 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const { isFavorite, toggleFavorite, recordHistory } = useSavedItems();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [canGoBack] = useState(() => location.key !== 'default'
+    && ((location.state as { back?: boolean } | null)?.back === true
+      || ['verRuta', 'zona', 'verEspecie', 'barrio'].some((key) => searchParams.has(key))));
   // Ruta pintada: el parámetro `verRuta` manda al iniciarla; si ya no está
   // (el usuario cambió de pestaña), se recupera la última pintada. Solo se
   // borra con «Limpiar mapa» o al iniciar otra.
@@ -186,7 +190,8 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // mapa; `?zona=<grupo>` la enciende, resalta ese parque y lo encuadra.
   const zoneParam = searchParams.get('zona');
   const selectedZone = zoneParam !== null && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(zoneParam) ? zoneParam : null;
-  const [greenAreasToggled, setGreenAreasToggled] = useState(false);
+  const [greenAreasToggled, setGreenAreasToggled] = useState(mode === 'aventura');
+  const [discoveredZones, setDiscoveredZones] = useState<string[]>(() => mode === 'aventura' ? readDiscoveredZones() : []);
   // Con el filtro de especie de un parque activo, «Ocultar parques» solo quita
   // el contorno: `?zona=` se queda en la URL porque hace falta para pedir los
   // ejemplares, y por eso la capa se apaga con este estado y no con la URL.
@@ -779,6 +784,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         greenAreasLayerRef.current = addGreenAreasLayer(map, areas, {
           onOpen: (groupSlug) => navigate(`/zona/${groupSlug}`),
           text: { open: openZoneLabel },
+          discovered: mode === 'aventura' ? readDiscoveredZones() : undefined,
         });
         setGreenAreasVersion((current) => current + 1);
       })
@@ -790,7 +796,17 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       greenAreasLayerRef.current?.remove();
       greenAreasLayerRef.current = null;
     };
-  }, [greenAreasOn, navigate, openZoneLabel]);
+  }, [greenAreasOn, navigate, openZoneLabel, mode]);
+
+  useEffect(() => {
+    if (mode !== 'aventura') return;
+    return subscribeDiscoveredZones(() => {
+      const zones = readDiscoveredZones();
+      setDiscoveredZones(zones);
+      greenAreasLayerRef.current?.setDiscovered(zones);
+    });
+  }, [mode]);
+  const zonesTotal = useMemo(() => new Set((greenAreas ?? []).map((area) => area.groupSlug)).size, [greenAreas]);
 
   // Parque seleccionado: se resalta solo ese y el mapa se centra en él. Deja
   // de seguir al usuario para que la siguiente posición no deshaga el encuadre.
@@ -1724,9 +1740,15 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
 
       <div className="absolute inset-x-0 top-0 z-[1000] px-4 pt-4">
         <div className="relative w-full">
+          <div className="flex items-center gap-2">
+          {canGoBack && (
+            <button type="button" onClick={() => navigate(-1)} aria-label={t('common.back')} className="flex size-12 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              <ArrowLeft size={20} aria-hidden="true" />
+            </button>
+          )}
           <form
             onSubmit={handleSearchSubmit}
-            className="flex min-h-12 items-center gap-3 rounded-card bg-surface px-4 shadow-raised"
+            className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-card bg-surface px-4 shadow-raised"
           >
             <Search size={20} className="shrink-0 text-muted" aria-hidden="true" />
             <input
@@ -1757,6 +1779,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
               {isSubmittingSearch ? t('map.searching') : t('map.searchSubmit')}
             </button>
           </form>
+          </div>
 
           {zoneSpeciesId !== null && (zoneSpecies !== null || zoneSpeciesFailed) && (
             <div className="mt-2 flex items-center gap-2 rounded-full bg-surface py-1 pr-1 pl-4 shadow-float" role="status">
@@ -1915,6 +1938,12 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         <Trees size={21} aria-hidden="true" />
       </button>
 
+      {mode === 'aventura' && greenAreasOn && zonesTotal > 0 && (
+        <p role="status" data-testid="zones-counter" className="absolute bottom-4 left-4 z-[1000] rounded-full bg-surface px-3 py-1.5 text-caption font-semibold text-ink shadow-float">
+          {t('map.zonesColoured', { done: discoveredZones.length, total: zonesTotal })}
+        </p>
+      )}
+
       {locationPermission === 'denied' && (
         <button
           type="button"
@@ -1929,7 +1958,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
 
       {locationPermission === 'prompt' && (
         <div className="absolute inset-0 z-[1100]">
-          <LocationPermissionPrompt onAllow={allowLocation} onDeny={denyLocation} />
+          <LocationPermissionPrompt onAllow={allowLocation} onDeny={denyLocation} onBack={canGoBack ? () => navigate(-1) : undefined} />
         </div>
       )}
 

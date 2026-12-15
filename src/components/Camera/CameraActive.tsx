@@ -28,6 +28,8 @@ export interface CameraActiveProps {
   photo: string | null;
   /** Cambia la foto activa (captura, galería o descarte). */
   onPhotoChange: (photo: string | null) => void;
+  /** Entrega (una sola vez) el stream que ya se abrió al pedir el permiso. */
+  takeInitialStream?: () => MediaStream | null;
 }
 
 export const CameraActive: React.FC<CameraActiveProps> = ({
@@ -43,6 +45,7 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
   identificationError,
   photo,
   onPhotoChange,
+  takeInitialStream,
 }) => {
   const { t } = useApp();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -71,7 +74,7 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        const stream = takeInitialStream?.() ?? await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
             width: { ideal: 1280 },

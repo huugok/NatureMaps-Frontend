@@ -36,8 +36,8 @@ export function TabLayout() {
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className={pathname === '/mapa' || pathname === '/escanear' ? 'h-full' : 'min-h-full'}>
           <Outlet />
         </div>
-        {pathname !== '/mapa' && pathname !== '/escanear' && (
-          <div aria-hidden="true" className="h-16 shrink-0" />
+        {pathname !== '/mapa' && pathname !== '/escanear' && !pathname.startsWith('/aventura/') && (
+          <div aria-hidden="true" className="h-48 shrink-0" />
         )}
       </main>
       {pathname !== '/escanear' && (

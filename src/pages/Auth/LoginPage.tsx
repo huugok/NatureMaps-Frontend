@@ -50,7 +50,7 @@ export function LoginPage({ scope }: LoginPageProps) {
         return
       }
       const next = signInDestination(user, scope, mode)
-      signIn(user)
+      signIn(user, { chooseMode: next.chooseMode })
       setMode(next.mode)
       if (next.mode) rememberMode(next.mode, user)
       navigate(next.path, { replace: true })

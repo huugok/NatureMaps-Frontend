@@ -2,7 +2,7 @@
 // el porcentaje de progreso de NM-20 en la barra de cada tarjeta.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, Compass, Landmark, Plus, Route as RouteIcon, SlidersHorizontal, Store, Trees } from 'lucide-react';
 import { DownloadedRoutes } from '../../components/OfflineRoute';
 import { DownloadedZones } from '../../components/OfflineZone';
@@ -151,6 +151,9 @@ export function RoutesList() {
   const { t } = useApp();
   const { user } = useAuth();
   const navigate = useNavigate();
+  // Si se llega desde una misión o un logro del modo aventura, la flecha de volver
+  // regresa allí (Rutas es una pestaña y normalmente no la tiene).
+  const fromAdventure = (useLocation().state as { fromAdventure?: boolean } | null)?.fromAdventure === true;
   const [state, setState] = useState<ListState>(() => {
     const cached = getCachedRouteList();
     return cached ? { status: 'ready', routes: cached } : { status: 'loading' };
@@ -295,6 +298,7 @@ export function RoutesList() {
     <Page
       title={t('routes.catalogTitle')}
       subtitle={t('routes.subtitle')}
+      back={fromAdventure}
       settings={false}
       className="bg-surface text-ink"
       actions={

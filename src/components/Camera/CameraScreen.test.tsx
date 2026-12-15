@@ -26,8 +26,8 @@ describe('CameraScreen Component', () => {
       screen.getByRole('button', { name: /^no permitir cámara$/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /elegir de la galería/i })
-    ).toBeInTheDocument();
+      screen.getAllByRole('button', { name: /elegir de la galería/i }).length
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it('shows permission denied screen with explanation when user rejects permission', async () => {
