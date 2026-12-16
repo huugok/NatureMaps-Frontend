@@ -2,10 +2,11 @@ import { CircleCheck, LogOut } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
+import { StudentTestEntry } from '../Educativo/StudentTestEntry'
 import { AuthButton } from './AuthControls'
 import { AuthBackground, AuthLogo } from './AuthLayout'
 
-/** Acceso de alumno correcto. El modo educativo del alumno se implementa más adelante. */
+/** Acceso de alumno correcto: bienvenida y entrada a su test final. */
 export function StudentWelcomePage() {
   const { t, setMode } = useApp()
   const { user, signOut } = useAuth()
@@ -23,9 +24,7 @@ export function StudentWelcomePage() {
         <p className="auth-vignette text-[18px] leading-snug font-bold text-white">
           {t('auth.student.welcome', { name: user.firstName, className: user.className, code: user.classCode })}
         </p>
-        <p className="rounded-panel border border-white/25 bg-white/10 px-5 py-4 text-[17px] font-bold shadow-[inset_0_4px_4px_rgb(255_255_255/0.1)]">
-          {t('auth.student.soon')}
-        </p>
+        <StudentTestEntry />
       </div>
       <div className="mt-10">
         <AuthButton

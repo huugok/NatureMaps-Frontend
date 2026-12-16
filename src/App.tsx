@@ -20,6 +20,19 @@ import type {
 import type { FichaEspecie, IdentificacionFicha } from './pages/FichaPlanta';
 import { ArticlePage, Discover } from './pages/Discover';
 import { GreenAreaPage } from './pages/GreenArea';
+import {
+  ClassLayout,
+  ClassPicker,
+  ClassResults,
+  ClassStudents,
+  ClassTest,
+  CreateClass,
+  OwnQuestion,
+  StudentResult,
+  StudentTest,
+  TeacherDashboard,
+  TeacherLayout,
+} from './pages/Educativo';
 import { Home } from './pages/Home';
 import {
   AdventureAchievements,
@@ -496,12 +509,28 @@ export default function App() {
                 <Route path="/alumno" element={<StudentAccessPage />} />
               </Route>
               <Route path="/alumno/listo" element={<StudentWelcomePage />} />
+              <Route path="/alumno/test" element={<StudentTest />} />
+              <Route path="/alumno/resultado" element={<StudentResult />} />
             </Route>
 
             <Route element={<RequireAccount />}>
+            {/* Modo educativo (profesor): panel, clases, resultados y test final. */}
+            <Route element={<TeacherLayout />}>
+              <Route path="/profesor" element={<TeacherDashboard />} />
+              <Route path="/profesor/resultados" element={<ClassPicker tab="resultados" />} />
+              <Route path="/profesor/tests" element={<ClassPicker tab="test" />} />
+              <Route path="/profesor/clases/nueva" element={<CreateClass />} />
+              <Route path="/profesor/clases/:code" element={<ClassLayout />}>
+                <Route index element={<Navigate to="resultados" replace />} />
+                <Route path="resultados" element={<ClassResults />} />
+                <Route path="alumnos" element={<ClassStudents />} />
+                <Route path="test" element={<ClassTest />} />
+                <Route path="test/pregunta" element={<OwnQuestion />} />
+              </Route>
+            </Route>
             <Route element={<TabLayout />}>
               <Route path="/inicio" element={<Home />} />
-              <Route path="/ajustes" element={<Settings language={lang} onBack={() => navigate('/inicio')} />} />
+              <Route path="/ajustes" element={<Settings language={lang} onBack={() => navigate(mode === 'educativo' ? '/profesor' : '/inicio')} />} />
               <Route
                 path="/escanear"
                 element={
