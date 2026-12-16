@@ -1,4 +1,10 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+
+const backendCwd = existsSync(resolve(import.meta.dirname, '../backend'))
+  ? '../backend'
+  : '../NatureMaps-Backend';
 
 export default defineConfig({
   testDir: './e2e',
@@ -12,6 +18,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5173',
     headless: true,
+    reducedMotion: 'reduce',
     trace: 'retain-on-failure',
   },
   projects: [
@@ -29,7 +36,7 @@ export default defineConfig({
     },
     {
       command: 'VALHALLA_URL=http://127.0.0.1:4100 npm run dev:snapshot',
-      cwd: '../NatureMaps-Backend',
+      cwd: backendCwd,
       url: 'http://localhost:3000/health',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

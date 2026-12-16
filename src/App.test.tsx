@@ -128,7 +128,7 @@ describe('rutas, pestañas y marco', () => {
 
   it('sin modo elegido entra directo a inicio con el modo por defecto sin pasar por /modo', () => {
     renderWithProviders(<App />)
-    expect(screen.getByRole('heading', { name: 'Hola, explorador' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Hola, miles de plantas te están esperando' })).toBeInTheDocument()
     expect(screen.getByRole('tablist')).toBeInTheDocument()
   })
 
@@ -164,15 +164,14 @@ describe('rutas, pestañas y marco', () => {
     expect(screen.getByTestId('mapa')).toBeInTheDocument()
   })
 
-  it('mantiene el selector inferior visible y activo durante el escaneo', async () => {
+  it('oculta la barra de navegación inferior durante el escaneo para ocupar toda la pantalla', async () => {
     withMode()
     renderWithProviders(<App />, { route: '/inicio' })
 
     fireEvent.click(screen.getByRole('tab', { name: /escanear e identificar/i }))
 
-    expect(await screen.findByRole('tab', { name: /escanear e identificar/i }))
-      .toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tablist')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^permitir cámara$/i })).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
   })
 
   it('el mapa se carga bajo demanda al entrar en la pestaña', async () => {
@@ -257,7 +256,7 @@ describe('catálogo de rutas (UT de rutas predefinidas)', () => {
     renderWithProviders(<App />, { route: '/rutas' })
 
     expect(await screen.findByText('Historia bajo los árboles')).toBeInTheDocument()
-    expect(screen.getByText('Mixta')).toBeInTheDocument()
+    expect(screen.getAllByText('Mixta').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('2,3 km')).toBeInTheDocument()
     expect(screen.getByText('33 min')).toBeInTheDocument()
     expect(screen.getByText('2 paradas')).toBeInTheDocument()
@@ -508,7 +507,6 @@ describe('ficha de planta conectada a la API (RF3, UT F06)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^permitir cámara$/i }))
     fireEvent.click(await screen.findByRole('button', { name: /hacer foto/i }))
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Identificar foto' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Ver ficha' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Jacaranda mimosifolia' })).toBeInTheDocument()
@@ -530,10 +528,13 @@ describe('ficha de planta conectada a la API (RF3, UT F06)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ficus benjamina' })).toBeInTheDocument()
     expect(screen.getByText('Confianza: 42%')).toBeInTheDocument()
 
-    // Al volver, la alternativa sigue marcada en el resultado.
+    // Al volver desde la ficha de una alternativa se recupera el diálogo de resultado limpio.
     fireEvent.click(screen.getByRole('button', { name: 'Confianza: 42%' }))
 
-    expect(await screen.findByText(/Especie elegida/)).toHaveTextContent('Ficus benjamina')
+    expect(
+      await screen.findByRole('dialog', { name: 'Resultado de la identificación' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Ficus/ })).toBeInTheDocument()
   })
 })
 
@@ -580,7 +581,6 @@ describe('PA 512 — ficha pendiente sin conexión', () => {
     fireEvent.click(screen.getByRole('tab', { name: /escanear e identificar/i }))
     fireEvent.click(await screen.findByRole('button', { name: /^permitir cámara$/i }))
     fireEvent.click(await screen.findByRole('button', { name: /hacer foto/i }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Identificar foto' }))
 
     expect(
       await screen.findByRole('heading', { name: 'Planta sin identificar' }),
@@ -669,8 +669,9 @@ describe('PA 574 — ficha con datos parciales de catálogo', () => {
     expect(screen.getByRole('heading', { name: 'Fuentes de información' })).toBeInTheDocument()
     expect(screen.getByText('Fuentes no disponibles')).toBeInTheDocument()
 
-    expect(screen.getByText('La Gran Via')).toBeInTheDocument()
     expect(screen.getByText('36 ejemplares')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /36 ejemplares/i }))
+    expect(screen.getByText('La Gran Via')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
@@ -736,9 +737,8 @@ describe('PA 2941 — foto de la muestra en la ficha', () => {
     fireEvent.click(screen.getByRole('tab', { name: /escanear e identificar/i }))
     fireEvent.click(await screen.findByRole('button', { name: /^permitir cámara$/i }))
     fireEvent.click(await screen.findByRole('button', { name: /hacer foto/i }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Identificar foto' }))
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Usar esta foto en la ficha' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver ficha' }))
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Jacaranda mimosifolia' }),
@@ -747,6 +747,7 @@ describe('PA 2941 — foto de la muestra en la ficha', () => {
       'src',
       'data:image/jpeg;base64,Zm90bw==',
     )
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar foto en la ficha' }))
     expect(localStorage.getItem(SPECIES_PHOTO_STORAGE_KEY)).toContain(
       'data:image/jpeg;base64,Zm90bw==',
     )
@@ -827,12 +828,11 @@ describe('PA 2941 — foto no persistible', () => {
     fireEvent.click(screen.getByRole('tab', { name: /escanear e identificar/i }))
     fireEvent.click(await screen.findByRole('button', { name: /^permitir cámara$/i }))
     fireEvent.click(await screen.findByRole('button', { name: /hacer foto/i }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Identificar foto' }))
 
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('Cuota llena', 'QuotaExceededError')
     })
-    fireEvent.click(await screen.findByRole('button', { name: 'Usar esta foto en la ficha' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver ficha' }))
 
     expect(await screen.findByRole('img', { name: 'Fotografía de Jacaranda' })).toHaveAttribute(
       'src',

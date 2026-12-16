@@ -146,14 +146,15 @@ async function fetchJson<T>(url: string, mensaje: string): Promise<T> {
 }
 
 const speciesListCache = new Map<Language, Promise<FichaListItem[]>>();
+const allSpeciesCache = new Map<Language, Promise<FichaListItem[]>>();
+const floweringSpeciesCache = new Map<string, Promise<FichaListItem[]>>();
 
 /** Solo para los tests: olvida las listas ya descargadas. */
 export function clearSpeciesListCache(): void {
   speciesListCache.clear();
   allSpeciesCache.clear();
+  floweringSpeciesCache.clear();
 }
-
-const allSpeciesCache = new Map<Language, Promise<FichaListItem[]>>();
 
 /**
  * Lista del catálogo para la navegación de la ficha. Pesa unos 500 KB y cada pantalla del modo
@@ -172,8 +173,11 @@ export function getSpeciesList(language: Language): Promise<FichaListItem[]> {
   return request;
 }
 
-/** Especies con periodos observados en un mes y región concretos. */
-export async function getFloweringSpecies(month: number, language: Language): Promise<FichaListItem[]> {
+/** Especies con periodos observados en un mes y región concretos (cacheadas por idioma y mes). */
+export function getFloweringSpecies(month: number, language: Language): Promise<FichaListItem[]> {
+  const key = `${language}:${month}`;
+  const cached = floweringSpeciesCache.get(key);
+  if (cached) return cached;
   const params = new URLSearchParams({
     month: String(month),
     region: 'Valencia',
@@ -181,11 +185,20 @@ export async function getFloweringSpecies(month: number, language: Language): Pr
     offset: '0',
     lang: language,
   });
-  const body = await fetchJson<{ species: FichaListItem[] }>(
+  const request = fetchJson<{ species: FichaListItem[] }>(
     `${API_URL}/species?${params.toString()}`,
     'No se han podido cargar las plantas en floración',
-  );
-  return body.species ?? [];
+  ).then((body) => body.species ?? []);
+  floweringSpeciesCache.set(key, request);
+  request.catch(() => floweringSpeciesCache.delete(key));
+  return request;
+}
+
+function monthInPeriod(month: number, period: FichaFloweringPeriod): boolean {
+  if (period.startMonth <= period.endMonth) {
+    return month >= period.startMonth && month <= period.endMonth;
+  }
+  return month >= period.startMonth || month <= period.endMonth;
 }
 
 /** Une los resultados mensuales para un intervalo inclusivo (también admite diciembre–enero). */
@@ -201,6 +214,21 @@ export async function getFloweringSpeciesInRange(
     if (month === endMonth) break;
     month = month % 12 + 1;
   }
+
+  // Si el catálogo completo del idioma ya está en caché (p. ej. al abrir el filtro en /catalogo),
+  // filtramos directamente sobre `floweringPeriods` para evitar hasta 12 peticiones redundantes.
+  const cachedAll = allSpeciesCache.get(language);
+  if (cachedAll) {
+    const allItems = await cachedAll;
+    return allItems.filter((item) =>
+      (item.floweringPeriods ?? []).some(
+        (period) =>
+          period.region.toLowerCase() === 'valencia' &&
+          months.some((value) => monthInPeriod(value, period)),
+      ),
+    );
+  }
+
   const monthlyResults = await Promise.all(months.map((value) => getFloweringSpecies(value, language)));
   const unique = new Map<number, FichaListItem>();
   for (const items of monthlyResults) {

@@ -72,14 +72,14 @@ describe('Settings', () => {
     renderWithProviders(<Settings language="es" onBack={onBack} />)
     expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
     expect(document.querySelector('.adv-bg .adv-skin')).not.toBeNull()
-    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/inicio')
+    expect(screen.getByRole('button', { name: /cambiar de modo/i })).toBeInTheDocument()
     await screen.findByText('Conectado')
   })
 
-  it('para quien pasea o juega, cambiar de modo lleva al Inicio azul; el profesor sigue en la lista de modos', async () => {
+  it('para quien pasea o juega, cambiar de modo alterna con botón; el profesor sigue en la lista de modos', async () => {
     vi.mocked(checkHealth).mockResolvedValue(true)
     const { unmount } = renderWithProviders(<Settings language="es" onBack={onBack} />)
-    expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/inicio')
+    expect(screen.getByRole('button', { name: /cambiar de modo/i })).toBeInTheDocument()
     unmount()
     renderWithProviders(<Settings language="es" onBack={onBack} />, { user: TEST_TEACHER })
     expect(screen.getByRole('link', { name: /cambiar de modo/i })).toHaveAttribute('href', '/modo')
@@ -89,7 +89,7 @@ describe('Settings', () => {
   it('muestra el modo actual como subtítulo', async () => {
     localStorage.setItem('naturemaps:prefs', JSON.stringify({ mode: 'educativo' }))
     vi.mocked(checkHealth).mockResolvedValue(true)
-    renderWithProviders(<Settings language="es" onBack={onBack} />)
+    renderWithProviders(<Settings language="es" onBack={onBack} />, { user: TEST_TEACHER })
     expect(screen.getByText('Grupo escolar')).toBeInTheDocument()
     // El modo educativo no cambia: sin el aspecto del juego.
     expect(document.querySelector('.adv-skin')).toBeNull()
