@@ -38,6 +38,7 @@ type PickerState = { kind: 'add' } | { kind: 'replace'; index: number } | null;
 
 const DEFAULT_ANCHOR = { latitude: 39.4699, longitude: -0.3763 };
 const INITIAL_CANDIDATES_PAGE = 100;
+const CANDIDATE_GROUP_ORDER: RouteStop['kind'][] = ['planta', 'poi', 'sponsor'];
 
 function metersBetween(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
   const dLat = (b.latitude - a.latitude) * 111_320;
@@ -47,6 +48,12 @@ function metersBetween(a: { latitude: number; longitude: number }, b: { latitude
 
 function stopKindLabel(kind: RouteStop['kind'], t: (key: never) => string): string {
   if (kind === 'planta') return t('routes.stopPlant' as never);
+  if (kind === 'sponsor') return t('routes.stopSponsor' as never);
+  return t('routes.stopPoi' as never);
+}
+
+function stopGroupLabel(kind: RouteStop['kind'], t: (key: never) => string): string {
+  if (kind === 'planta') return t('routes.theme.botanica' as never);
   if (kind === 'sponsor') return t('routes.stopSponsor' as never);
   return t('routes.stopPoi' as never);
 }
@@ -167,6 +174,9 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
   }, [candidates, draft.stops, picker]);
 
   const visibleMatches = available.slice(0, visibleLimit);
+  const groupedMatches = CANDIDATE_GROUP_ORDER
+    .map((kind) => ({ kind, stops: visibleMatches.filter((stop) => stop.kind === kind) }))
+    .filter((group) => group.stops.length > 0);
 
   function openPicker(next: Exclude<PickerState, null>) {
     setVisibleLimit(INITIAL_CANDIDATES_PAGE);
@@ -480,20 +490,30 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
             <p className="text-caption text-muted">{t('routes.stopHint')}</p>
           ) : (
             <ul className="flex flex-1 flex-col gap-1.5 overflow-y-auto pb-2">
-              {visibleMatches.map((candidate) => (
-                <li key={stopKey(candidate)}>
-                  <button
-                    type="button"
-                    onClick={() => handlePick(candidate)}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-catalog-line/60 bg-surface px-3 py-2 text-left text-small text-ink hover:bg-catalog-soft"
-                  >
-                    <span className="min-w-0 flex-1 truncate font-semibold text-ink">{candidate.name}</span>
-                    <span className="shrink-0 text-caption text-muted">
-                      {stopKindLabel(candidate.kind, t)} · {formatDistance(metersBetween(anchor, candidate), lang)}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {groupedMatches.map((group) => {
+                const label = stopGroupLabel(group.kind, t);
+                return (
+                  <li key={group.kind} role="presentation" className="flex flex-col gap-1.5">
+                    <h3 className="sticky top-0 z-10 bg-surface px-1 py-1 text-caption font-semibold uppercase tracking-wider text-muted">{label}</h3>
+                    <ul role="group" aria-label={label} className="flex flex-col gap-1.5">
+                      {group.stops.map((candidate) => (
+                        <li key={stopKey(candidate)}>
+                          <button
+                            type="button"
+                            onClick={() => handlePick(candidate)}
+                            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-catalog-line/60 bg-surface px-3 py-2 text-left text-small text-ink transition-[background-color,transform] duration-150 ease-out hover:bg-catalog-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal/30 active:scale-[0.98]"
+                          >
+                            <span className="min-w-0 flex-1 truncate font-semibold text-ink">{candidate.name}</span>
+                            <span className="shrink-0 text-caption text-muted">
+                              {stopKindLabel(candidate.kind, t)} · {formatDistance(metersBetween(anchor, candidate), lang)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
               {available.length > visibleLimit && (
                 <li>
                   <button
