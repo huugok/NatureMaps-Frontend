@@ -19,6 +19,8 @@ interface GreenAreasResponse {
 // La capa no cambia durante la sesión (el Ayuntamiento la actualiza muy de
 // tarde en tarde) y pesa: se pide una sola vez y se comparte entre pantallas.
 let layerCache: Promise<GreenArea[]> | null = null;
+const detailCache = new Map<string, Promise<GreenAreaDetail>>();
+const areaAtCache = new Map<string, Promise<GreenAreaAt>>();
 
 /** Parques y jardines con su contorno, para la capa del mapa. */
 export function fetchGreenAreas(): Promise<GreenArea[]> {
@@ -37,17 +39,25 @@ export function fetchGreenAreas(): Promise<GreenArea[]> {
   return layerCache;
 }
 
-/** Solo para tests: olvida la capa cacheada. */
+/** Solo para tests: olvida la capa y fichas cacheadas. */
 export function resetGreenAreasCache(): void {
   layerCache = null;
+  detailCache.clear();
+  areaAtCache.clear();
 }
 
 /** Ficha de una zona verde pedida al backend, sin copia local (la usa la descarga). */
 export function fetchGreenAreaDetailOnline(groupSlug: string, lang: Language, signal?: AbortSignal): Promise<GreenAreaDetail> {
-  return apiGet<GreenAreaDetail>(
+  const key = `${groupSlug}:${API_LANGUAGE[lang]}`;
+  const cached = detailCache.get(key);
+  if (cached) return cached;
+  const request = apiGet<GreenAreaDetail>(
     `/green-areas/group/${encodeURIComponent(groupSlug)}?lang=${API_LANGUAGE[lang]}`,
     signal,
   );
+  detailCache.set(key, request);
+  request.catch(() => detailCache.delete(key));
+  return request;
 }
 
 /** Ficha de una zona verde por su identificador legible; sin red, la copia descargada. */
@@ -63,7 +73,17 @@ export async function fetchGreenAreaDetail(groupSlug: string, lang: Language, si
 
 /** Zona verde que contiene un punto o, si no hay, el parque más cercano. */
 export function fetchGreenAreaAt(latitude: number, longitude: number, signal?: AbortSignal): Promise<GreenAreaAt> {
-  return apiGet<GreenAreaAt>(`/green-areas/at?lat=${latitude}&lon=${longitude}`, signal);
+  const key = `${latitude.toFixed(4)}:${longitude.toFixed(4)}`;
+  const cached = areaAtCache.get(key);
+  if (cached) return cached;
+  const request = apiGet<GreenAreaAt>(`/green-areas/at?lat=${latitude}&lon=${longitude}`, signal);
+  if (areaAtCache.size >= 100) {
+    const oldest = areaAtCache.keys().next().value;
+    if (oldest !== undefined) areaAtCache.delete(oldest);
+  }
+  areaAtCache.set(key, request);
+  request.catch(() => areaAtCache.delete(key));
+  return request;
 }
 
 /** Página de plantas de una zona (`GET /green-areas/group/:slug/plants`). */

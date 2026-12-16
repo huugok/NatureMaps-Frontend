@@ -148,12 +148,16 @@ async function fetchJson<T>(url: string, mensaje: string): Promise<T> {
 const speciesListCache = new Map<Language, Promise<FichaListItem[]>>();
 const allSpeciesCache = new Map<Language, Promise<FichaListItem[]>>();
 const floweringSpeciesCache = new Map<string, Promise<FichaListItem[]>>();
+const speciesLocationsCache = new Map<string, Promise<FichaLocation[]>>();
+const dataSourceCache = new Map<string, Promise<FichaDataSource>>();
 
 /** Solo para los tests: olvida las listas ya descargadas. */
 export function clearSpeciesListCache(): void {
   speciesListCache.clear();
   allSpeciesCache.clear();
   floweringSpeciesCache.clear();
+  speciesLocationsCache.clear();
+  dataSourceCache.clear();
 }
 
 /**
@@ -264,18 +268,26 @@ async function downloadAllSpecies(language: Language): Promise<FichaListItem[]> 
 }
 
 /** Carga todas las ubicaciones de una especie; el backend pagina en bloques de hasta 200. */
-export async function getSpeciesLocations(id: number, language: Language): Promise<FichaLocation[]> {
-  const locations: FichaLocation[] = [];
-  let afterLocationId = 0;
-  while (true) {
-    const detail = await fetchJson<FichaDetail>(
-      `${API_URL}/species/${id}?lang=${encodeURIComponent(language)}&locationLimit=200&afterLocationId=${afterLocationId}`,
-      'No se han podido cargar las ubicaciones de la especie',
-    );
-    locations.push(...detail.locations.items);
-    if (detail.locations.nextAfterId === null) return locations;
-    afterLocationId = detail.locations.nextAfterId;
-  }
+export function getSpeciesLocations(id: number, language: Language): Promise<FichaLocation[]> {
+  const key = `${id}:${language}`;
+  const cached = speciesLocationsCache.get(key);
+  if (cached) return cached;
+  const request = (async () => {
+    const locations: FichaLocation[] = [];
+    let afterLocationId = 0;
+    while (true) {
+      const detail = await fetchJson<FichaDetail>(
+        `${API_URL}/species/${id}?lang=${encodeURIComponent(language)}&locationLimit=200&afterLocationId=${afterLocationId}`,
+        'No se han podido cargar las ubicaciones de la especie',
+      );
+      locations.push(...detail.locations.items);
+      if (detail.locations.nextAfterId === null) return locations;
+      afterLocationId = detail.locations.nextAfterId;
+    }
+  })();
+  speciesLocationsCache.set(key, request);
+  request.catch(() => speciesLocationsCache.delete(key));
+  return request;
 }
 
 /** Ficha completa de una especie, con sus ubicaciones reales. */
@@ -294,11 +306,16 @@ export async function getSpeciesDetail(id: number, language: Language): Promise<
 }
 
 /** Consulta los metadatos de una fuente asociada a las ubicaciones de la especie. */
-async function getDataSource(code: string): Promise<FichaDataSource> {
-  return fetchJson<FichaDataSource>(
+function getDataSource(code: string): Promise<FichaDataSource> {
+  const cached = dataSourceCache.get(code);
+  if (cached) return cached;
+  const request = fetchJson<FichaDataSource>(
     `${API_URL}/sources/${encodeURIComponent(code)}`,
     'No se ha podido cargar una fuente de datos',
   );
+  dataSourceCache.set(code, request);
+  request.catch(() => dataSourceCache.delete(code));
+  return request;
 }
 
 /**

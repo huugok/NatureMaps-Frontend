@@ -285,8 +285,8 @@ export const CameraActive: React.FC<CameraActiveProps> = ({
         <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-b from-transparent via-black/80 to-black pointer-events-none" />
       </div>
 
-      {/* Disparador y galería sobre la zona segura inferior. */}
-      <div className="absolute z-10 bottom-0 left-0 right-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/70 to-transparent px-6 pt-16 pb-[max(24px,env(safe-area-inset-bottom))]">
+      {/* Disparador y galería sobre la barra de navegación inferior. */}
+      <div className="absolute z-10 bottom-0 left-0 right-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/75 to-transparent px-6 pt-16 pb-[calc(max(16px,env(safe-area-inset-bottom,0px)+8px)+76px)]">
         <div className="relative flex items-center justify-center px-4 pb-1">
           {/* Botón disparador: captura e identifica de inmediato. */}
           <button

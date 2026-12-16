@@ -587,7 +587,7 @@ const es = {
   'routes.create.shapeHintLineal': 'Inicio y fin quedan abiertos sin volver al inicio.',
   'routes.catalogTitle': 'Mis rutas',
   'routes.filter.all': 'Todo',
-  'routes.filter.short': 'Cortitas',
+  'routes.filter.short': 'Cortas',
   'routes.filter.medium': 'De día',
   'routes.filter.long': 'Largas',
   'routes.filter.button': 'Filtrar',

@@ -98,20 +98,20 @@ export function GreenAreaPage() {
     >
       <ul className="flex flex-wrap gap-2">
         {area.areaM2 !== null && (
-          <li className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-caption font-medium text-accent">
+          <li className="inline-flex items-center gap-1.5 rounded-full border border-catalog-line/70 bg-catalog-soft px-3 py-1 text-caption font-medium text-catalog-dark">
             <Trees size={14} aria-hidden="true" />
             {formatArea(area.areaM2, lang)}
           </li>
         )}
         {area.plants.total > 0 && (
-          <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-caption font-medium text-ink-2">
-            <Leaf size={14} aria-hidden="true" />
+          <li className="liquid-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-caption font-medium text-ink-2">
+            <Leaf size={14} aria-hidden="true" className="text-catalog-dark" />
             {t('area.plants', { count: formatCount(area.plants.total, lang) })}
           </li>
         )}
         {area.plants.species > 0 && (
-          <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-caption font-medium text-ink-2">
-            <Sprout size={14} aria-hidden="true" />
+          <li className="liquid-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-caption font-medium text-ink-2">
+            <Sprout size={14} aria-hidden="true" className="text-catalog-dark" />
             {t('area.species', { count: formatCount(area.plants.species, lang) })}
           </li>
         )}
@@ -176,12 +176,12 @@ export function GreenAreaPage() {
       )}
 
       {area.dataSource && (
-        <section aria-labelledby="area-source" className="mt-3 rounded-card bg-surface-2 p-4">
+        <section aria-labelledby="area-source" className="liquid-glass-card mt-3 rounded-panel p-4">
           <h2 id="area-source" className="text-caption font-semibold uppercase tracking-wider text-muted">
             {t('area.source')}
           </h2>
           <p className="mt-1 text-small text-ink-2">
-            <a href={area.dataSource.url} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">
+            <a href={area.dataSource.url} target="_blank" rel="noreferrer" className="font-semibold text-catalog-dark underline">
               {area.dataSource.provider} · {area.dataSource.name}
             </a>
           </p>

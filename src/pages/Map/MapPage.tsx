@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ArrowLeft, ChevronDown, ChevronUp, Heart, Landmark, Leaf, LocateFixed, MapPinOff, Search, Trash2, Trees, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Heart, Landmark, Leaf, LocateFixed, MapPinOff, Search, Sprout, Trash2, Trees, X } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import { useSavedItems } from '../../hooks/useSavedItems';
 import { poiItemKey } from '../../services/savedItems';
@@ -25,7 +25,7 @@ import {
   startRouteProgress,
 } from '../../services/routeProgress';
 import type { RouteProgress, StopProgressState } from '../../services/routeProgress';
-import { commonNameFor, getSpeciesLocations, getSpeciesDetail } from '../../services/ficha';
+import { commonNameFor, findSpeciesIndexByScientificName, getSpeciesDetail, getSpeciesList, getSpeciesLocations } from '../../services/ficha';
 import { groupNearbyPlants, metersBetween } from '../../services/plantGroups';
 import type { GroupArea, GroupedPlants } from '../../services/plantGroups';
 import { groupOffThread } from './groupOffThread';
@@ -33,6 +33,7 @@ import { clearPaintedRoute, getPaintedRoute, setPaintedRoute } from './paintedRo
 import type { PlantPin } from '../../types/plant';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchGreenAreaPlants, fetchGreenAreas } from '../../services/greenAreas';
+import { fetchNearbyPois } from '../../services/pois';
 import { fetchSponsors } from '../../services/sponsors';
 import { addGreenAreasLayer } from './greenAreasLayer';
 import { addOfflineTileLayer } from './offlineTileLayer';
@@ -50,7 +51,6 @@ const VALENCIA: Coordinates = { latitude: 39.4699, longitude: -0.3763 };
 const NEARBY_PAGE_SIZE = 20000;
 // Muestreo del mapa: se cargan todas las plantas del radio, pero solo se pintan
 // las visibles y se agrupan hasta no pasar de este número de marcadores.
-const MAX_PLANT_MARKERS = 150;
 // Memoria del mapa: sobrevive a entrar y salir de la pestaña. No se guarda en
 // localStorage: al recargar la página se pierde, igual que el resto de la vista.
 const LOCATION_COLOR = '#3b7ddd';
@@ -233,7 +233,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const zoneParam = searchParams.get('zona');
   const selectedZone = zoneParam !== null && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(zoneParam) ? zoneParam : null;
   const [greenAreasToggled, setGreenAreasToggled] = useState(mode === 'aventura');
-  const [discoveredZones, setDiscoveredZones] = useState<string[]>(() => mode === 'aventura' ? readDiscoveredZones() : []);
+  const [, setDiscoveredZones] = useState<string[]>(() => mode === 'aventura' ? readDiscoveredZones() : []);
   // Con el filtro de especie de un parque activo, «Ocultar parques» solo quita
   // el contorno: `?zona=` se queda en la URL porque hace falta para pedir los
   // ejemplares, y por eso la capa se apaga con este estado y no con la URL.
@@ -333,6 +333,56 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const [zoneSpecies, setZoneSpecies] = useState<{ name: string; pins: PlantPin[] } | null>(null);
   const [zoneSpeciesFailed, setZoneSpeciesFailed] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
+  const [mapControlsOpen, setMapControlsOpen] = useState(false);
+  const [previewPlant, setPreviewPlant] = useState<{
+    pin: PlantPin;
+    commonName: string;
+    scientificName: string | null;
+    family: string | null;
+    photoUrl: string | null;
+    summary: string | null;
+  } | null>(null);
+
+  const openPlantPreview = useCallback((pin: PlantPin): boolean => {
+    setExploreOpen(false);
+    setMapControlsOpen(false);
+    const initialCommon = repairTextEncoding(pin.displayName || pin.scientificName || '');
+    const initialScientific = pin.scientificName ? repairTextEncoding(pin.scientificName) : null;
+    setPreviewPlant({
+      pin,
+      commonName: initialCommon,
+      scientificName: initialScientific,
+      family: null,
+      photoUrl: null,
+      summary: null,
+    });
+    void getSpeciesList(lang)
+      .then((items) => {
+        const matched = pin.speciesId != null
+          ? items.find((entry) => entry.id === pin.speciesId)
+          : (() => {
+              const idx = findSpeciesIndexByScientificName(items, pin.scientificName ?? null);
+              return idx !== null ? items[idx] : undefined;
+            })();
+        if (!matched) return;
+        const resolvedCommon = commonNameFor(matched.names, lang) ?? matched.scientificName;
+        setPreviewPlant((current) =>
+          current && current.pin.id === pin.id
+            ? {
+                ...current,
+                pin: current.pin.speciesId == null ? { ...current.pin, speciesId: matched.id } : current.pin,
+                commonName: repairTextEncoding(resolvedCommon),
+                scientificName: repairTextEncoding(matched.scientificName),
+                family: matched.profile?.family ? repairTextEncoding(matched.profile.family) : null,
+                photoUrl: matched.image?.url ?? null,
+                summary: matched.content ? repairTextEncoding(matched.content) : null,
+              }
+            : current,
+        );
+      })
+      .catch(() => undefined);
+    return true;
+  }, [lang]);
   const [exploreTab, setExploreTab] = useState<'near' | 'zone'>('near');
   const [pois, setPois] = useState<Array<{id: number; name: string; lat: number; lon: number; distance: number}>>([]);
   const [sponsors, setSponsors] = useState<Array<{id: number; businessName: string; sponsorLocation: string; latitude: number; longitude: number}>>([]);
@@ -436,29 +486,19 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       return;
     }
     setLoadingPois(true);
-    const query = `[out:json];(nwr[\"tourism\"~\"museum|attraction|viewpoint\"](around:${searchRadius},${center.latitude},${center.longitude});nwr[\"historic\"](around:${searchRadius},${center.latitude},${center.longitude});nwr[\"amenity\"~\"place_of_worship|fountain\"](around:${searchRadius},${center.latitude},${center.longitude}););out center tags;`;
-    const overpassUrl = (endpoint: string) => `${endpoint}?data=${encodeURIComponent(query)}`;
-    const fetchOverpass = (endpoint: string) => fetch(overpassUrl(endpoint), { signal: controller.signal }).then((response) => {
-      if (!response.ok) throw new Error(`Overpass ${response.status}`);
-      return response.json();
-    });
-    fetchOverpass('https://overpass-api.de/api/interpreter')
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) throw error;
-        return fetchOverpass('https://overpass.kumi.systems/api/interpreter');
-      })
-      .then((data: {elements?: Array<{id:number; lat?:number; lon?:number; center?:{lat:number; lon:number}; tags?:{name?:string}}>} ) => {
-        const items = (data.elements ?? [])
-        .map((item) => ({ ...item, lat: item.lat ?? item.center?.lat, lon: item.lon ?? item.center?.lon }))
-        .filter((item) => item.tags?.name && Number.isFinite(item.lat) && Number.isFinite(item.lon))
-        .map((item) => ({
-          id: item.id,
-          name: item.tags!.name!,
-          lat: item.lat!,
-          lon: item.lon!,
-          distance: metersBetween(center, { latitude: item.lat!, longitude: item.lon! }),
-        }))
-        .filter((item) => Number.isFinite(item.distance) && item.distance <= searchRadius);
+    fetchNearbyPois(
+      { latitude: center.latitude, longitude: center.longitude, radius: searchRadius, limit: 400, lang },
+      controller.signal,
+    )
+      .then((list) => {
+        if (controller.signal.aborted) return;
+        const items = list.map((poi) => ({
+          id: poi.id,
+          name: repairTextEncoding(poi.name),
+          lat: poi.latitude,
+          lon: poi.longitude,
+          distance: poi.distance,
+        }));
         poiAreaCache.set(poiCacheKey(center, searchRadius), { savedAt: Date.now(), items });
         setPoisForArea(items);
         setLoadingPois(false);
@@ -857,7 +897,6 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       greenAreasLayerRef.current?.setDiscovered(zones);
     });
   }, [mode]);
-  const zonesTotal = useMemo(() => new Set((greenAreas ?? []).map((area) => area.groupSlug)).size, [greenAreas]);
 
   // Parque seleccionado: se resalta solo ese y el mapa se centra en él. Deja
   // de seguir al usuario para que la siguiente posición no deshaga el encuadre.
@@ -1045,24 +1084,44 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     const visible = [...plantGroups.groups.pins, ...releasedFromParks]
       .filter((pin) => bounds.contains([pin.latitude, pin.longitude]));
     let pins = visible;
-    if (visible.length > MAX_PLANT_MARKERS) {
-      // 16x16 celdas del viewport: el grupo más numeroso de cada celda. Así la
-      // muestra se reparte por el mapa en vez de amontonarse donde hay más.
-      const cols = 16;
-      const rows = 16;
+    if (visible.length > 12) {
+      // Rejilla adaptativa al zoom para evitar sobrecarga visual: agrupa por
+      // celda de pantalla y suma el recuento total de ejemplares de cada celda.
+      const cols = zoom <= 14 ? 4 : zoom === 15 ? 5 : zoom === 16 ? 6 : zoom === 17 ? 8 : 10;
+      const rows = zoom <= 14 ? 6 : zoom === 15 ? 7 : zoom === 16 ? 8 : zoom === 17 ? 10 : 12;
       const west = bounds.getWest();
       const south = bounds.getSouth();
-      const cellWidth = (bounds.getEast() - west) / cols;
-      const cellHeight = (bounds.getNorth() - south) / rows;
-      const best = new Map<string, PlantPin>();
+      const cellWidth = Math.max((bounds.getEast() - west) / cols, 1e-6);
+      const cellHeight = Math.max((bounds.getNorth() - south) / rows, 1e-6);
+      const buckets = new Map<string, { lead: PlantPin; totalCount: number; sumLat: number; sumLon: number; weight: number }>();
       for (const pin of visible) {
         const cx = Math.min(cols - 1, Math.max(0, Math.floor((pin.longitude - west) / cellWidth)));
         const cy = Math.min(rows - 1, Math.max(0, Math.floor((pin.latitude - south) / cellHeight)));
         const key = `${cx}:${cy}`;
-        const current = best.get(key);
-        if (!current || (pin.count ?? 1) > (current.count ?? 1)) best.set(key, pin);
+        const pinCount = pin.count ?? 1;
+        const current = buckets.get(key);
+        if (!current) {
+          buckets.set(key, {
+            lead: pin,
+            totalCount: pinCount,
+            sumLat: pin.latitude * pinCount,
+            sumLon: pin.longitude * pinCount,
+            weight: pinCount,
+          });
+        } else {
+          current.totalCount += pinCount;
+          current.sumLat += pin.latitude * pinCount;
+          current.sumLon += pin.longitude * pinCount;
+          current.weight += pinCount;
+          if (pinCount > (current.lead.count ?? 1)) current.lead = pin;
+        }
       }
-      pins = [...best.values()];
+      pins = [...buckets.values()].map(({ lead, totalCount, sumLat, sumLon, weight }) => ({
+        ...lead,
+        latitude: sumLat / weight,
+        longitude: sumLon / weight,
+        count: totalCount > 1 ? totalCount : lead.count,
+      }));
     }
     // Índice por id: antes se comparaban 7500 áreas con 400 pines (3M
     // comparaciones) en cada repintado.
@@ -1071,21 +1130,21 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       [...(plantGroups?.groups.areasById ?? [])].filter(([id]) => pinIds.has(id)),
     );
     memberAreasRef.current = plantGroups?.groups.areaByMemberId ?? new Map();
-    const handlePlantClick = (pin: PlantPin) => {
+    const onMarkerClick = (pin: PlantPin) => {
       clearGroupArea();
       setExploreOpen(false);
       if (pin.count !== undefined && pin.count > 1) {
         const area = groupAreasRef.current.get(pin.id);
         if (area) drawArea(area.center, area.radius);
       }
-      return onOpenPlant?.(pin) ?? false;
+      return openPlantPreview(pin);
     };
     cancelPlantFramesRef.current?.();
     const progressive = addPlantMarkersProgressively(
       map,
       hiddenSpeciesId === null ? pins : pins.filter((pin) => pin.speciesId !== hiddenSpeciesId),
       popupFor,
-      handlePlantClick,
+      onMarkerClick,
     );
     plantsLayerRef.current = progressive.layer;
     cancelPlantFramesRef.current = progressive.cancel;
@@ -1093,7 +1152,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     repaintPlantsRef.current = paint;
     paint();
     return () => { repaintPlantsRef.current = () => undefined; };
-  }, [plantGroups, lang, clearGroupArea, drawArea, onOpenPlant, t, hiddenSpeciesId, navigate]);
+  }, [plantGroups, lang, clearGroupArea, drawArea, openPlantPreview, t, hiddenSpeciesId, navigate]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1101,18 +1160,76 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     const paint = () => {
     poisLayerRef.current?.remove();
     const bounds = map.getBounds();
+    const zoom = map.getZoom();
     const layer = L.layerGroup();
-    pois.filter((poi) => bounds.contains([poi.lat, poi.lon]))
-      .filter((poi) => locatedPosition === null || metersBetween(locatedPosition, { latitude: poi.lat, longitude: poi.lon }) <= radius)
-      .forEach((poi) => {
-      const marker = L.circleMarker([poi.lat, poi.lon], { radius: 8, color: '#8b5e20', fillColor: '#c58a31', fillOpacity: 1, weight: 2 });
-      // Tooltip al pasar por encima, no permanente: con cientos de POIs, un
-      // nodo DOM visible por punto hunde el render del mapa.
-      marker.bindTooltip(`${escapeHtml(poi.name)} · ${escapeHtml(formatDistance(poi.distance, lang))}`, {
+    const visiblePois = pois
+      .filter((poi) => bounds.contains([poi.lat, poi.lon]))
+      .filter((poi) => locatedPosition === null || metersBetween(locatedPosition, { latitude: poi.lat, longitude: poi.lon }) <= radius);
+
+    const landmarkSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>';
+    const makePoiIcon = (count: number) => L.divIcon({
+      className: 'poi-icon',
+      html: `<span class="poi-pin"><span class="poi-pin__icon">${landmarkSvg}</span>${count > 1 ? `<span class="plant-pin__count">${count}</span>` : ''}</span>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+
+    type PoiCluster = { lat: number; lon: number; items: typeof visiblePois };
+    let clusters: PoiCluster[];
+    if (visiblePois.length > 8 && zoom < 18) {
+      const cols = zoom <= 14 ? 4 : zoom === 15 ? 5 : zoom === 16 ? 7 : 9;
+      const rows = zoom <= 14 ? 5 : zoom === 15 ? 7 : zoom === 16 ? 9 : 11;
+      const west = bounds.getWest();
+      const south = bounds.getSouth();
+      const cellWidth = Math.max((bounds.getEast() - west) / cols, 1e-6);
+      const cellHeight = Math.max((bounds.getNorth() - south) / rows, 1e-6);
+      const mapBuckets = new Map<string, typeof visiblePois>();
+      for (const poi of visiblePois) {
+        const cx = Math.min(cols - 1, Math.max(0, Math.floor((poi.lon - west) / cellWidth)));
+        const cy = Math.min(rows - 1, Math.max(0, Math.floor((poi.lat - south) / cellHeight)));
+        const key = `${cx}:${cy}`;
+        const list = mapBuckets.get(key);
+        if (list) list.push(poi);
+        else mapBuckets.set(key, [poi]);
+      }
+      clusters = [...mapBuckets.values()].map((items) => ({
+        lat: items.reduce((sum, item) => sum + item.lat, 0) / items.length,
+        lon: items.reduce((sum, item) => sum + item.lon, 0) / items.length,
+        items,
+      }));
+    } else {
+      clusters = visiblePois.map((poi) => ({ lat: poi.lat, lon: poi.lon, items: [poi] }));
+    }
+
+    clusters.forEach((cluster) => {
+      const count = cluster.items.length;
+      const primary = cluster.items[0]!;
+      const label = count > 1
+        ? `${escapeHtml(primary.name)} (+${count - 1})`
+        : `${escapeHtml(primary.name)} · ${escapeHtml(formatDistance(primary.distance, lang))}`;
+      const marker = L.marker([cluster.lat, cluster.lon], {
+        icon: makePoiIcon(count),
+        title: primary.name,
+        alt: primary.name,
+        zIndexOffset: 500,
+      });
+      marker.bindTooltip(label, {
         direction: 'top',
-        offset: L.point(0, -8),
+        offset: L.point(0, -14),
         className: 'poi-distance-label',
       });
+      if (count > 1) {
+        marker.on('click', () => {
+          map.flyTo([cluster.lat, cluster.lon], Math.min(18, map.getZoom() + 2));
+        });
+      } else {
+        marker.on('click', () => {
+          setExploreOpen(false);
+          setMapControlsOpen(false);
+          setPreviewPlant(null);
+          openPoiFicha(primary);
+        });
+      }
       marker.addTo(layer);
     });
     poisLayerRef.current = layer.addTo(map);
@@ -1236,7 +1353,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
           return;
         }
         const pins = groupSelectedLocations(locationPins);
-        selectedSpeciesLayerRef.current = addSpeciesLocationMarkers(map, pins, onOpenPlant);
+        selectedSpeciesLayerRef.current = addSpeciesLocationMarkers(map, pins, openPlantPreview);
         if (focusPoint) map.setView(focusPoint, 17);
         else map.fitBounds(L.latLngBounds(locationPins.map((pin): L.LatLngTuple => [pin.latitude, pin.longitude])), { padding: [56, 56], maxZoom: 17 });
         setFocusLoading(false);
@@ -1248,7 +1365,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
           setFocusLoading(false);
         }
       });
-  }, [searchParams, setSearchParams, lang, onOpenPlant, t, selectedZone]);
+  }, [searchParams, setSearchParams, lang, openPlantPreview, t, selectedZone]);
 
   const clearSpeciesSelection = () => {
     speciesFocusRequestRef.current += 1;
@@ -1776,6 +1893,53 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     });
   };
 
+  const centerOnPlant = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    followUserRef.current = false;
+    keepBothVisibleRef.current = false;
+
+    const selectedLayer = selectedSpeciesLayerRef.current;
+    if (selectedLayer) {
+      let targetLatLng: L.LatLng | null = null;
+      const refPoint = currentPositionRef.current
+        ? L.latLng(currentPositionRef.current.latitude, currentPositionRef.current.longitude)
+        : map.getCenter();
+      let bestDist = Number.POSITIVE_INFINITY;
+      selectedLayer.eachLayer((layer) => {
+        if ('getLatLng' in layer && typeof (layer as L.Marker).getLatLng === 'function') {
+          const ll = (layer as L.Marker).getLatLng();
+          const d = refPoint.distanceTo(ll);
+          if (d < bestDist) {
+            bestDist = d;
+            targetLatLng = ll;
+          }
+        }
+      });
+      if (targetLatLng) {
+        map.flyTo(targetLatLng, Math.max(map.getZoom(), 17));
+        return;
+      }
+    }
+
+    const candidates = areaPlants && areaPlants.length > 0
+      ? areaPlants
+      : plantGroups?.groups.pins ?? [];
+    if (candidates.length > 0) {
+      const refLat = currentPositionRef.current?.latitude ?? map.getCenter().lat;
+      const refLon = currentPositionRef.current?.longitude ?? map.getCenter().lng;
+      const nearest = candidates.reduce((best, item) => {
+        const bestDist = Math.hypot(best.latitude - refLat, best.longitude - refLon);
+        const itemDist = Math.hypot(item.latitude - refLat, item.longitude - refLon);
+        return itemDist < bestDist ? item : best;
+      }, candidates[0]!);
+      map.flyTo([nearest.latitude, nearest.longitude], Math.max(map.getZoom(), 17));
+      return;
+    }
+
+    centerOnUser();
+  };
+
   // «Explorar cerca»: reutiliza los grupos ya calculados para el mapa (agrupar
   // 67k plantas de nuevo en cada render era lo que congelaba la interfaz) y
   // muestra solo los primeros 100; el mapa es la vista completa.
@@ -1859,7 +2023,13 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     >
       <div
         ref={mapElementRef}
-        onClick={() => setExploreOpen(false)}
+        onClick={(event) => {
+          setExploreOpen(false);
+          setMapControlsOpen(false);
+          if (!(event.target as HTMLElement | null)?.closest('.leaflet-marker-icon, .leaflet-interactive')) {
+            setPreviewPlant(null);
+          }
+        }}
         className="absolute inset-0 h-full w-full"
       />
 
@@ -1872,25 +2042,96 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         </div>
       )}
 
-      <button type="button" onClick={() => setExploreOpen((open) => !open)} aria-expanded={exploreOpen}
-        className="absolute bottom-24 left-1/2 z-[1000] flex min-h-12 -translate-x-1/2 items-center gap-2 rounded-full bg-surface px-5 text-body font-semibold text-ink shadow-float focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+      <button
+        type="button"
+        onClick={() => setExploreOpen((open) => !open)}
+        aria-expanded={exploreOpen}
+        className="catalog-nav-glass absolute bottom-[calc(max(16px,env(safe-area-inset-bottom,0px)+8px)+66px)] left-1/2 z-[1000] flex min-h-12 -translate-x-1/2 items-center gap-2 rounded-full px-5 text-body font-semibold text-catalog-dark transition-[transform,background-color] hover:bg-catalog-soft/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+      >
         {exploreOpen ? <ChevronDown size={18} /> : <ChevronUp size={18} />} {t('map.explore')}
       </button>
 
-      <aside className={`absolute inset-x-0 bottom-0 z-[1050] rounded-t-3xl bg-surface shadow-float transition-transform duration-300 ${exploreOpen ? 'translate-y-0' : 'translate-y-full'}`} style={{height:'62%'}} aria-label={t('map.explorePanel')}>
-        <div className="flex h-full flex-col px-4 pt-2 pb-[env(safe-area-inset-bottom,0px)]">
+      <div
+        role="toolbar"
+        aria-label={t('map.title')}
+        className="pointer-events-none absolute right-4 bottom-[calc(max(16px,env(safe-area-inset-bottom,0px)+8px)+66px)] z-[1000] flex flex-col items-center gap-2"
+      >
+        <div
+          className={`flex flex-col items-center gap-2 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+            mapControlsOpen
+              ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
+              : 'pointer-events-none translate-y-2 scale-90 opacity-0'
+          }`}
+        >
+          <button
+            type="button"
+            tabIndex={mapControlsOpen ? 0 : -1}
+            onClick={centerOnPlant}
+            aria-label="Centrar planta"
+            title="Centrar planta"
+            className="catalog-nav-glass flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-catalog-dark transition-[transform,background-color] hover:bg-catalog-soft/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+          >
+            <Leaf size={20} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            tabIndex={mapControlsOpen ? 0 : -1}
+            onClick={toggleGreenAreas}
+            aria-pressed={greenAreasOn}
+            aria-label={greenAreasOn ? t('map.greenAreasHide') : t('map.greenAreasShow')}
+            title={greenAreasOn ? t('map.greenAreasHide') : t('map.greenAreasShow')}
+            className={`catalog-nav-glass flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-catalog-dark transition-[transform,background-color] hover:bg-catalog-soft/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal ${
+              greenAreasOn ? 'ring-2 ring-catalog-teal' : ''
+            }`}
+          >
+            <Trees size={20} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            tabIndex={mapControlsOpen ? 0 : -1}
+            onClick={centerOnUser}
+            aria-label={t('map.centerAria')}
+            title={t('map.centerTitle')}
+            className="catalog-nav-glass flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-catalog-dark transition-[transform,background-color] hover:bg-catalog-soft/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+          >
+            <LocateFixed size={20} aria-hidden="true" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMapControlsOpen((open) => !open)}
+          aria-expanded={mapControlsOpen}
+          aria-label="Controles del mapa"
+          title="Controles del mapa"
+          className={`catalog-nav-glass pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-catalog-dark transition-[transform,background-color] hover:bg-catalog-soft/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal ${
+            mapControlsOpen ? 'ring-2 ring-catalog-teal' : ''
+          }`}
+        >
+          <ChevronUp size={20} aria-hidden="true" className={`transition-transform duration-200 ${mapControlsOpen ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+
+      <aside
+        className={`absolute inset-x-0 bottom-0 z-[1050] rounded-t-3xl border-t border-white/85 bg-surface/68 shadow-[inset_0_1px_0_oklch(1_0_0/0.95),0_-12px_34px_oklch(0.25_0.04_198/0.2)] backdrop-blur-2xl backdrop-saturate-[180%] transition-transform duration-300 ${exploreOpen ? 'translate-y-0' : 'translate-y-full'}`}
+        style={{ height: '62%' }}
+        aria-label={t('map.explorePanel')}
+      >
+        <div className="flex h-full flex-col px-4 pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+84px)]">
           <button
             type="button"
             onClick={() => setExploreOpen(false)}
-            className="mx-auto -mt-1 mb-1 flex h-11 w-36 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="mx-auto -mt-1 mb-1 flex h-11 w-36 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
             aria-label={t('map.exploreClose')}
           >
-            <span className="h-1.5 w-12 rounded-full bg-line-strong" aria-hidden="true" />
+            <span className="h-1.5 w-12 rounded-full bg-catalog-line" aria-hidden="true" />
           </button>
-          <div role="tablist" aria-label={t('map.explorePanel')} className="mb-2 flex gap-2">
+          <div role="tablist" aria-label={t('map.explorePanel')} className="mb-2 flex gap-2 rounded-full border border-white/70 bg-white/45 p-1 shadow-[inset_0_1px_0_oklch(1_0_0/0.85)] backdrop-blur-lg">
             <button type="button" role="tab" aria-selected={exploreTab === 'near'}
               onClick={() => setExploreTab('near')}
-              className={`min-h-11 flex-1 rounded-control px-3 text-small font-semibold ${exploreTab === 'near' ? 'bg-accent text-on-accent' : 'bg-surface-2 text-ink'}`}>
+              className={`min-h-10 flex-1 rounded-full px-3 text-small font-semibold transition-colors ${exploreTab === 'near' ? 'catalog-nav-camera text-on-accent' : 'text-catalog-dark hover:bg-surface/60'}`}>
               {t('map.tabNear')}
             </button>
             <button type="button" role="tab" aria-selected={exploreTab === 'zone'}
@@ -1901,7 +2142,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
                   if (center) loadArea({ latitude: center.lat, longitude: center.lng }, radius, 'zone');
                 }
               }}
-              className={`min-h-11 flex-1 rounded-control px-3 text-small font-semibold ${exploreTab === 'zone' ? 'bg-accent text-on-accent' : 'bg-surface-2 text-ink'}`}>
+              className={`min-h-10 flex-1 rounded-full px-3 text-small font-semibold transition-colors ${exploreTab === 'zone' ? 'catalog-nav-camera text-on-accent' : 'text-catalog-dark hover:bg-surface/60'}`}>
               {t('map.tabZone')}
             </button>
           </div>
@@ -1988,19 +2229,19 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         );
       })()}
 
-      <div className="absolute inset-x-0 top-0 z-[1000] px-4 pt-4">
+      <div className="absolute inset-x-0 top-0 z-[1000] px-5 pt-[calc(env(safe-area-inset-top,0px)+var(--app-top-inset)+16px)]">
         <div className="relative w-full">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
           {canGoBack && (
-            <button type="button" onClick={() => navigate(-1)} aria-label={t('common.back')} className="flex size-12 shrink-0 items-center justify-center rounded-full bg-surface text-ink shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <button type="button" onClick={() => navigate(-1)} aria-label={t('common.back')} className="catalog-nav-glass flex size-12 shrink-0 items-center justify-center rounded-full text-catalog-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal">
               <ArrowLeft size={20} aria-hidden="true" />
             </button>
           )}
           <form
             onSubmit={handleSearchSubmit}
-            className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-card bg-surface px-4 shadow-raised"
+            className="catalog-nav-glass flex min-h-[52px] min-w-0 flex-1 items-center gap-3 rounded-full px-5 py-1"
           >
-            <Search size={20} className="shrink-0 text-muted" aria-hidden="true" />
+            <Search size={20} className="shrink-0 text-catalog-dark" aria-hidden="true" />
             <input
               type="text"
               value={query}
@@ -2223,37 +2464,10 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
           onClick={clearRoute}
           aria-label={t('map.clearMap')}
           title={t('map.clearMap')}
-          className="absolute right-4 bottom-52 z-[1000] flex h-12 w-12 items-center justify-center rounded-full bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="catalog-nav-glass absolute right-4 bottom-36 z-[1000] flex h-12 w-12 items-center justify-center rounded-full text-danger transition-[transform,background-color] hover:bg-danger/10 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
         >
-          <Trash2 size={21} aria-hidden="true" />
+          <Trash2 size={20} aria-hidden="true" />
         </button>
-      )}
-
-      <button
-        type="button"
-        onClick={centerOnUser}
-        aria-label={t('map.centerAria')}
-        title={t('map.centerTitle')}
-        className="absolute right-4 bottom-4 z-[1000] flex h-12 w-12 items-center justify-center rounded-full bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <LocateFixed size={21} aria-hidden="true" />
-      </button>
-
-      <button
-        type="button"
-        onClick={toggleGreenAreas}
-        aria-pressed={greenAreasOn}
-        aria-label={greenAreasOn ? t('map.greenAreasHide') : t('map.greenAreasShow')}
-        title={greenAreasOn ? t('map.greenAreasHide') : t('map.greenAreasShow')}
-        className={`absolute right-4 bottom-20 z-[1000] flex h-12 w-12 items-center justify-center rounded-full shadow-float transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${greenAreasOn ? 'bg-accent text-on-accent' : 'bg-surface text-ink hover:bg-surface-2'}`}
-      >
-        <Trees size={21} aria-hidden="true" />
-      </button>
-
-      {mode === 'aventura' && greenAreasOn && zonesTotal > 0 && (
-        <p role="status" data-testid="zones-counter" className="absolute bottom-4 left-4 z-[1000] rounded-full bg-surface px-3 py-1.5 text-caption font-semibold text-ink shadow-float">
-          {t('map.zonesColoured', { done: discoveredZones.length, total: zonesTotal })}
-        </p>
       )}
 
       {locationPermission === 'denied' && (
@@ -2262,9 +2476,9 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
           onClick={() => navigate('/ajustes/permisos')}
           aria-label={t('location.retryAria')}
           title={t('location.retryAria')}
-          className="absolute right-4 bottom-36 z-[1000] flex h-12 w-12 items-center justify-center rounded-full bg-surface text-ink shadow-float transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="catalog-nav-glass absolute right-4 bottom-52 z-[1000] flex h-12 w-12 items-center justify-center rounded-full text-warm-strong transition-[transform,background-color] hover:bg-catalog-soft/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
         >
-          <MapPinOff size={21} aria-hidden="true" />
+          <MapPinOff size={20} aria-hidden="true" />
         </button>
       )}
 
@@ -2272,6 +2486,79 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         <div className="absolute inset-0 z-[1100]">
           <LocationPermissionPrompt onAllow={allowLocation} onDeny={denyLocation} onBack={canGoBack ? () => navigate(-1) : undefined} />
         </div>
+      )}
+
+      {previewPlant && (
+        <article
+          role="dialog"
+          aria-label={previewPlant.commonName}
+          className="preview-card-in absolute top-1/2 left-4 z-[1060] w-[236px] -translate-y-1/2 overflow-hidden rounded-[26px] border border-white/85 bg-surface/94 shadow-[0_16px_40px_oklch(0.22_0.045_200/0.26)] backdrop-blur-xl"
+        >
+          <div className="relative h-32 w-full overflow-hidden bg-catalog-soft">
+            {previewPlant.photoUrl ? (
+              <img
+                src={previewPlant.photoUrl}
+                alt={previewPlant.commonName}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="grid h-full w-full place-items-center text-catalog-teal">
+                <Sprout size={38} aria-hidden="true" />
+              </div>
+            )}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface via-surface/70 to-transparent"
+            />
+            <button
+              type="button"
+              onClick={() => setPreviewPlant(null)}
+              aria-label={t('map.exploreClose')}
+              className="liquid-glass-pill absolute top-2.5 right-2.5 grid size-8 place-items-center rounded-full text-catalog-dark hover:bg-catalog-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2 px-4 pt-1 pb-4">
+            <div className="flex items-center justify-between gap-2 text-caption text-muted">
+              {previewPlant.pin.distance !== undefined ? (
+                <span className="tabular-nums">{formatDistance(previewPlant.pin.distance, lang)}</span>
+              ) : <span />}
+              {previewPlant.pin.count !== undefined && previewPlant.pin.count > 1 && (
+                <span className="rounded-full bg-catalog-soft px-2 py-0.5 font-bold text-catalog-dark tabular-nums">
+                  ×{previewPlant.pin.count}
+                </span>
+              )}
+            </div>
+
+            <h2 className="font-display text-[22px] leading-tight font-semibold text-ink text-balance">
+              {previewPlant.commonName}
+            </h2>
+
+            {previewPlant.summary ? (
+              <p className="line-clamp-2 text-small leading-snug text-ink-2">
+                {previewPlant.summary}
+              </p>
+            ) : previewPlant.scientificName ? (
+              <p className="truncate text-small italic text-muted">
+                {previewPlant.scientificName}
+              </p>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => {
+                const target = previewPlant.pin;
+                setPreviewPlant(null);
+                onOpenPlant?.(target);
+              }}
+              className="catalog-nav-camera mt-1 flex min-h-11 w-full items-center justify-center rounded-full border border-white/40 px-4 text-small font-semibold text-on-accent shadow-[inset_0_1px_0_oklch(1_0_0/0.6),0_6px_16px_-4px_oklch(0.45_0.1_200/0.38)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
+            >
+              {t('map.viewFicha')}
+            </button>
+          </div>
+        </article>
       )}
 
       {selectedZone && selectedZoneBox && zoneSpeciesId === null && !dismissedDownloads.includes(selectedZone) && (

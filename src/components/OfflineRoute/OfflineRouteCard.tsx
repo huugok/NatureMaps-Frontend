@@ -60,7 +60,7 @@ export function OfflineRouteCard({ routeId }: { routeId: number }) {
   };
 
   return (
-    <section aria-label={t('offline.title')} className="rounded-card bg-surface-2 p-4">
+    <section aria-label={t('offline.title')} className="liquid-glass-card rounded-[24px] p-4">
       {!supported ? <p className="text-small text-muted">{t('routeOffline.unsupported')}</p> : <>
         {error && <p role="alert" className="mb-2 text-small text-danger">{t(error)}</p>}
         {record && <p className="mb-2 text-small text-accent">{t(record.tiles ? 'routeOffline.saved' : 'routeOffline.legacy', {
@@ -74,8 +74,8 @@ export function OfflineRouteCard({ routeId }: { routeId: number }) {
             <Button size="sm" variant="ghost" icon={X} disabled={progress.phase === 'saving'} onClick={() => controller.current?.abort()}>{t('offline.cancel')}</Button>
           </div>
         </> : <div className="flex flex-wrap gap-2">
-          <Button icon={Download} disabled={checking || removing} onClick={() => void download()}>{t(record ? 'routeOffline.redownload' : 'routes.download')}</Button>
-          {record && <Button icon={Trash2} variant="ghost" disabled={removing} onClick={() => void remove()}>{t('offline.remove')}</Button>}
+          <Button icon={Download} className="rounded-full" disabled={checking || removing} onClick={() => void download()}>{t(record ? 'routeOffline.redownload' : 'routes.download')}</Button>
+          {record && <Button icon={Trash2} variant="ghost" className="rounded-full" disabled={removing} onClick={() => void remove()}>{t('offline.remove')}</Button>}
         </div>}
         <p className="mt-2 text-small text-muted">{t('routeOffline.includes')}</p>
       </>}

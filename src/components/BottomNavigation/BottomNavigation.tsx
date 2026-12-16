@@ -89,6 +89,8 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
     absolute: 'absolute bottom-[max(16px,calc(env(safe-area-inset-bottom,0px)+8px))] left-0 right-0 z-[1100]',
   }[position];
 
+  const activeIndex = tabs.findIndex((tab) => tab.id === currentTab);
+
   return (
     <nav
       aria-label={t('nav.label')}
@@ -99,6 +101,22 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
         aria-orientation="horizontal"
         className="catalog-nav-glass relative grid h-[52px] w-full grid-cols-5 items-center rounded-full px-1.5"
       >
+        {activeIndex >= 0 && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-1.5 right-1.5 z-0 flex items-center"
+          >
+            <span
+              className="flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{
+                width: `${100 / tabs.length}%`,
+                transform: `translateX(${activeIndex * 100}%)`,
+              }}
+            >
+              <span className="catalog-nav-camera size-[52px] rounded-full" />
+            </span>
+          </span>
+        )}
         {tabs.map((tab, index) => {
           const isActive = currentTab === tab.id;
           const Icon = tab.icon;
@@ -118,16 +136,16 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               tabIndex={isActive ? 0 : -1}
               onClick={() => handleSelectTab(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, index)}
-              className={`group relative flex flex-col items-center justify-center min-h-11 py-0.5 px-0.5 transition duration-150 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-1 active:scale-95 cursor-pointer ${
-                isActive ? 'text-catalog-dark' : 'text-catalog-teal hover:text-catalog-dark'
+              className={`group relative z-10 flex flex-col items-center justify-center min-h-11 py-0.5 px-0.5 transition duration-150 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-1 active:scale-90 cursor-pointer ${
+                isActive ? 'text-on-accent' : 'text-catalog-teal hover:text-catalog-dark'
               }`}
             >
-              <div className={`relative flex items-center justify-center rounded-full transition-colors ${isActive ? 'catalog-nav-camera size-[52px] text-on-accent' : 'size-9'}`}>
+              <div className="relative flex size-9 items-center justify-center rounded-full">
                 <Icon
                   size={isActive ? 28 : 26}
                   strokeWidth={isActive ? 1.8 : 1.6}
                   filled={isActive}
-                  className={`transition-colors duration-150 ${isActive ? 'text-on-accent stroke-current' : 'text-catalog-teal stroke-current group-hover:text-catalog-dark'}`}
+                  className={`transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-active:scale-90 ${isActive ? 'scale-105 text-on-accent stroke-current' : 'text-catalog-teal stroke-current group-hover:text-catalog-dark'}`}
                 />
 
                 {tab.badge !== undefined && tab.badge !== false && (

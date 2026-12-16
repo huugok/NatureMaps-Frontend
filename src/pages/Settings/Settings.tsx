@@ -123,7 +123,7 @@ export function Settings({ language, onBack }: SettingsProps) {
   return (
     <Page title={t('settings.title')} back onBack={onBack} settings={false} adventureSkin className={mode === 'descubridor' ? 'paseo-settings' : undefined}>
       <SectionLabel>{t('settings.languageSection')}</SectionLabel>
-      <section className="rounded-panel bg-surface p-4 shadow-raised ring-1 ring-hero-mist/80">
+      <section className="liquid-glass-card rounded-panel p-4">
         <Link
           to="/ajustes/idioma"
           className="flex min-h-11 items-center gap-3 rounded-card outline-none focus-visible:ring-2 focus-visible:ring-hero-teal"
@@ -165,7 +165,7 @@ export function Settings({ language, onBack }: SettingsProps) {
       </section>
 
       <SectionLabel>{t('settings.permissions')}</SectionLabel>
-      <section className="rounded-panel bg-surface p-4 shadow-raised ring-1 ring-hero-mist/80">
+      <section className="liquid-glass-card rounded-panel p-4">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -221,7 +221,7 @@ export function Settings({ language, onBack }: SettingsProps) {
         <ListItem icon={Palette} title={t('settings.components')} to="/componentes" />
       </List>
       <SectionLabel>{t('settings.mapSection')}</SectionLabel>
-      <div className="rounded-card bg-surface p-4 shadow-raised">
+      <div className="liquid-glass-card rounded-panel p-4">
         <div className="flex items-baseline justify-between gap-3">
           <label htmlFor="nearby-radius" className="text-body font-semibold text-ink">
             {t('settings.mapRadius')}
@@ -240,7 +240,7 @@ export function Settings({ language, onBack }: SettingsProps) {
             setRadius(value)
             saveNearbyRadius(value)
           }}
-          className="mt-3 w-full accent-accent"
+          className="mt-3 w-full accent-catalog-teal"
         />
       </div>
       <SectionLabel>{t('settings.server')}</SectionLabel>

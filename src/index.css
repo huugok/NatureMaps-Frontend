@@ -7,19 +7,19 @@
 */
 @theme {
   /*
-    Paleta “Verde dehesa” en OKLCH.
-    Verde dehesa, papel cálido, tinta verde-negra y ocre.
+    Paleta “Turquesa & Liquid Glass” en OKLCH.
+    Turquesa luminoso, bruma fría, cristal translúcido y tinta azul-petróleo.
   */
   /* Marca */
-  --color-green: oklch(0.445 0.088 151);
+  --color-green: oklch(0.56 0.11 190);
   --color-warm: oklch(0.67 0.105 75);
   --color-warm-strong: oklch(0.49 0.09 65);
   --color-bloom: oklch(0.58 0.19 8);
   --color-bloom-strong: oklch(0.42 0.17 8);
-  /* Paradas patrocinadas: rosa/morado, distinto del verde y del ocre. */
+  /* Paradas patrocinadas: rosa/morado, distinto del turquesa y del ocre. */
   --color-sponsor: oklch(0.62 0.17 330);
   --color-sponsor-strong: oklch(0.43 0.16 330);
-  --color-night: oklch(0.225 0.035 150);
+  --color-night: oklch(0.22 0.045 200);
   /* Acentos turquesa del rediseño del catálogo y su navegación. */
   --color-catalog-teal: oklch(0.66 0.11 200);
   --color-catalog-dark: oklch(0.48 0.095 205);
@@ -28,26 +28,26 @@
   --color-catalog-line: oklch(0.84 0.075 185);
 
   /* Texto y superficies */
-  --color-ink: oklch(0.275 0.018 140);
-  --color-ink-2: oklch(0.43 0.012 145);
-  --color-muted: oklch(0.545 0.01 145);
-  --color-muted-2: oklch(0.705 0.008 140);
-  --color-line: oklch(0.25 0.02 150 / 0.12);
-  --color-line-strong: oklch(0.885 0.01 110);
+  --color-ink: oklch(0.24 0.025 200);
+  --color-ink-2: oklch(0.40 0.022 200);
+  --color-muted: oklch(0.52 0.018 200);
+  --color-muted-2: oklch(0.68 0.015 200);
+  --color-line: oklch(0.48 0.095 205 / 0.14);
+  --color-line-strong: oklch(0.86 0.035 194);
   --color-surface: oklch(1 0 0);
-  --color-surface-2: oklch(0.958 0.008 95);
+  --color-surface-2: oklch(0.962 0.016 192);
   --color-danger: oklch(0.6 0.165 25);
   /* Rojo de los errores de acceso: 6:1 sobre blanco (el danger normal se queda en 4.3:1). */
   --color-danger-strong: #b3261e;
 
-  /* Acento verde de marca (la paleta es fija, no cambia por modo) */
-  --color-accent: oklch(0.445 0.088 151);
-  --color-accent-2: oklch(0.585 0.098 149);
-  --color-accent-soft: oklch(0.945 0.026 132);
+  /* Acento turquesa de marca (coherente con Inicio, Catálogo, Rutas y Auth) */
+  --color-accent: oklch(0.54 0.10 200);
+  --color-accent-2: oklch(0.66 0.11 200);
+  --color-accent-soft: oklch(0.955 0.035 188);
   --color-on-accent: oklch(1 0 0);
   --color-selection: oklch(0.55 0.15 305);
-  --color-app: oklch(0.977 0.008 95);
-  --color-canvas: oklch(0.915 0.008 95);
+  --color-app: oklch(0.985 0.008 196);
+  --color-canvas: oklch(0.935 0.015 196);
   /* Hero del Inicio, muestreado del mockup de alta fidelidad. */
   --color-hero-teal: oklch(0.6 0.095 198);
   --color-hero-mid: oklch(0.68 0.105 196);
@@ -181,6 +181,18 @@
   }
   button:not(:disabled) {
     cursor: pointer;
+  }
+  button:not(:disabled),
+  a[role='button'],
+  [role='tab'] {
+    transition-property: scale, filter, background-color, border-color, color, box-shadow, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out-ui);
+  }
+  button:not(:disabled):active,
+  a[role='button']:active,
+  [role='tab']:active {
+    scale: 0.96;
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);
@@ -428,6 +440,92 @@
   justify-content: center;
 }
 
+/* Tarjetas y botones con acabado "liquid glass" turquesa para todas las pantallas. */
+.liquid-glass-card {
+  background: oklch(1 0 0 / 0.8);
+  border: 1px solid oklch(0.84 0.075 185 / 0.55);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.92),
+    0 6px 20px -4px rgb(110 182 190 / 0.24),
+    0 2px 6px -1px rgb(0 0 0 / 0.04);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+
+.liquid-glass-pill {
+  background: oklch(1 0 0 / 0.78);
+  border: 1px solid oklch(0.84 0.075 185 / 0.6);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.94),
+    0 4px 14px -4px rgb(72 145 156 / 0.22);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+}
+
+.liquid-glass-page {
+  background:
+    radial-gradient(ellipse 95% 30% at 50% 0%, oklch(0.91 0.048 196 / 0.62) 0%, transparent 72%),
+    var(--color-app);
+}
+
+/* Transición suave al cambiar entre secciones de la barra de navegación. */
+@keyframes tab-panel-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tab-panel-enter {
+  animation: tab-panel-enter 200ms var(--ease-out-ui) both;
+}
+
+@keyframes preview-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes preview-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.preview-backdrop-in {
+  animation: preview-backdrop-in 160ms ease-out both;
+}
+
+.preview-card-in {
+  animation: preview-card-in 200ms var(--ease-out-ui) both;
+}
+
+@keyframes ficha-expand-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+    border-radius: 28px;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    border-radius: 0;
+  }
+}
+
+.ficha-expand-in {
+  transform-origin: center center;
+  animation: ficha-expand-in 240ms var(--ease-out-ui) both;
+}
+
 /* Barra inferior de `main` con el mismo acabado de vidrio que el selector. */
 .catalog-nav-glass {
   background: oklch(1 0 0 / 0.42);
@@ -449,25 +547,21 @@
   backdrop-filter: blur(8px);
 }
 
-/* Botones de acceso rápido de Inicio con relieve suave como el selector Paseo/Aventura. */
+/* Botones de acceso rápido de Inicio: acabado suave, limpio y ligero. */
 .home-pill-relief {
-  background: linear-gradient(180deg, var(--color-surface) 0%, oklch(0.97 0.018 190) 100%);
-  border: 1px solid oklch(0.48 0.095 205 / 0.22);
+  background: var(--color-surface);
+  border: 1px solid oklch(0.84 0.05 190 / 0.45);
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.95),
-    inset 0 -2px 0 oklch(0.48 0.095 205 / 0.08),
-    0 6px 16px -4px oklch(0.35 0.06 200 / 0.16),
-    0 2px 4px oklch(0.25 0.04 198 / 0.06);
+    0 2px 10px -2px oklch(0.45 0.06 200 / 0.1),
+    0 1px 2px rgb(0 0 0 / 0.03);
 }
 
 .home-pill-relief:hover {
-  background: linear-gradient(180deg, var(--color-surface) 0%, oklch(0.955 0.025 188) 100%);
+  background: var(--color-catalog-soft);
 }
 
 .home-pill-relief:active {
-  box-shadow:
-    inset 0 2px 4px oklch(0.35 0.06 200 / 0.12),
-    0 2px 6px oklch(0.25 0.04 198 / 0.12);
+  box-shadow: 0 1px 4px oklch(0.45 0.06 200 / 0.12);
 }
 
 
@@ -690,6 +784,33 @@
 
 .plant-pin--unidentified .plant-pin__icon {
   background: var(--color-muted);
+}
+
+/* Marcadores de POI (monumentos y cultura): círculo cálido con icono de monumento
+   y pastilla de recuento cuando se agrupan varios puntos cercanos. */
+.poi-icon {
+  background: transparent;
+  border: 0;
+}
+
+.poi-pin {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
+.poi-pin__icon {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--color-surface);
+  border-radius: 9999px;
+  background: #c58a31;
+  color: var(--color-surface);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 32%);
 }
 
 .plant-pin__label {

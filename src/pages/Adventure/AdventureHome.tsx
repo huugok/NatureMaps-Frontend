@@ -1,4 +1,4 @@
-import { Award, ChevronRight, Circle, Image, Leaf, Lock, MapPinned, Music, Settings as SettingsIcon, UserRound, VolumeX } from 'lucide-react'
+import { Award, ChevronDown, ChevronRight, Circle, Image, Leaf, Lock, MapPinned, Music, Settings as SettingsIcon, UserRound, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
@@ -15,7 +15,6 @@ import { useAdventureFeedback } from './useAdventureFeedback'
 import { Avatar } from './Avatar'
 import { EnergyChip } from './EnergyChip'
 import { NearbyCard } from './NearbyCard'
-import { Companion } from './Companion'
 import { SeedPacks } from './SeedPacks'
 import { useNearbyTarget } from './useNearbyTarget'
 import type { NearbyNudge } from './nudges'
@@ -58,6 +57,23 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
   const navigate = useNavigate()
   // Solo pruebas: aviso de planta cercana simulado para ver al compañero sin salir de casa.
   const [fakeNearby, setFakeNearby] = useState<NearbyNudge | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
   const profile = state.profile!
   const form = profile.titleForm
   const [guide, setGuide] = useState<number | null>(profile.guideSeen ? null : 1)
@@ -160,25 +176,46 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
       title={t('adv.home.title')}
       background={profile.applied.background}
       actions={
-        // Fijo arriba a la derecha, igual que el contador de semillas (que queda a su izquierda).
-        <div className="fixed right-4 top-[calc(20px+var(--app-top-inset)+env(safe-area-inset-top,0px))] z-[1100] flex gap-2">
-          {(
-            <button
-              type="button"
-              onClick={toggleMusic}
-              aria-label={playing ? t('adv.reward.pause') : t('adv.reward.play')}
-              aria-pressed={playing}
-              className={`grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95 ${playing ? 'ring-2 ring-[#29A5AA]' : ''}`}
-            >
-              {playing ? <Music size={20} aria-hidden="true" className="animate-pulse" /> : <VolumeX size={20} aria-hidden="true" />}
-            </button>
+        // Flecha desplegable fija arriba a la derecha que muestra u oculta los botones circulares.
+        <div ref={menuRef} className="fixed right-4 top-[calc(20px+var(--app-top-inset)+env(safe-area-inset-top,0px))] z-[1100] flex flex-col items-center">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label="Opciones"
+            aria-expanded={menuOpen}
+            className={`grid size-11 place-items-center rounded-full adv-icon-btn backdrop-blur-md transition active:scale-95 ${menuOpen || playing ? 'ring-2 ring-[#29A5AA]' : ''}`}
+          >
+            <ChevronDown size={20} aria-hidden="true" className={`transition-transform duration-200 ${menuOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {menuOpen && (
+            <div className="mt-2 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleMusic}
+                aria-label={playing ? t('adv.reward.pause') : t('adv.reward.play')}
+                aria-pressed={playing}
+                className={`liquid-glass-pill grid size-11 place-items-center rounded-full text-[#0B4F52] transition active:scale-95 ${playing ? 'ring-2 ring-[#29A5AA]' : ''}`}
+              >
+                {playing ? <Music size={20} aria-hidden="true" className="text-[#29A5AA] animate-pulse" /> : <VolumeX size={20} aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); navigate('/perfil') }}
+                aria-label={t('profile.title')}
+                className="liquid-glass-pill grid size-11 place-items-center rounded-full text-[#0B4F52] transition active:scale-95"
+              >
+                <UserRound size={20} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); navigate('/ajustes') }}
+                aria-label={t('settings.title')}
+                className="liquid-glass-pill grid size-11 place-items-center rounded-full text-[#0B4F52] transition active:scale-95"
+              >
+                <SettingsIcon size={20} aria-hidden="true" />
+              </button>
+            </div>
           )}
-          <button type="button" onClick={() => navigate('/perfil')} aria-label={t('profile.title')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">
-            <UserRound size={20} aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => navigate('/ajustes')} aria-label={t('settings.title')} className="grid size-11 place-items-center rounded-full adv-icon-btn active:scale-95">
-            <SettingsIcon size={20} aria-hidden="true" />
-          </button>
         </div>
       }
     >
@@ -223,8 +260,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
           <p className="text-caption opacity-80">{t('adv.howto.camera')}</p>
         </section>
       )}
-      {state.capturesEnabled && guide === null && <NearbyCard nearby={nearby} />}
-      <Companion key={fakeNearby?.speciesId ?? 'real'} nearby={fakeNearby ?? nearby} />
+      {state.capturesEnabled && guide === null && <NearbyCard nearby={fakeNearby ?? nearby} />}
       {state.capturesEnabled && state.seeds && guide === null && <SeedPacks seeds={state.seeds} onChange={onChange} />}
 
       <GuideSection step={2} active={guide}>

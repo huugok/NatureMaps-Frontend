@@ -171,7 +171,7 @@ describe('rutas, pestañas y marco', () => {
     fireEvent.click(screen.getByRole('tab', { name: /escanear e identificar/i }))
 
     expect(await screen.findByRole('button', { name: /^permitir cámara$/i })).toBeInTheDocument()
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /escanear e identificar/i })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('el mapa se carga bajo demanda al entrar en la pestaña', async () => {

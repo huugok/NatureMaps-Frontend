@@ -28,14 +28,14 @@ export function ProfilePage() {
 
   return (
     <Page title={t('profile.title')} back settings={false} adventureSkin>
-      <section aria-label={user.name} className="flex items-center gap-4 rounded-card bg-surface p-4 shadow-raised">
+      <section aria-label={user.name} className="liquid-glass-card flex items-center gap-4 rounded-panel p-4">
         {photo
-          ? <img src={photo} alt="" className="size-16 shrink-0 rounded-full object-cover" />
-          : <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-full bg-accent font-display text-[28px] text-on-accent">{initial}</span>}
+          ? <img src={photo} alt="" className="size-16 shrink-0 rounded-full object-cover ring-2 ring-catalog-line" />
+          : <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-catalog-teal to-catalog-dark font-display text-[28px] text-on-accent shadow-catalog-card">{initial}</span>}
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-heading">{user.name}</p>
           <p className="truncate text-small text-muted">{user.email}</p>
-          <p className="mt-1 text-caption font-bold text-accent">{account}</p>
+          <p className="mt-1 inline-flex rounded-full bg-catalog-soft px-2.5 py-0.5 text-caption font-bold text-catalog-dark">{account}</p>
         </div>
       </section>
       <p className="flex items-center gap-2 px-1 text-small text-muted"><Lock size={14} aria-hidden="true" />{t('profile.private')}</p>

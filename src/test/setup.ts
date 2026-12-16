@@ -8,7 +8,15 @@ globalThis.requestAnimationFrame = (callback: FrameRequestCallback) => {
 };
 globalThis.cancelAnimationFrame = () => {};
 
-// La lista de especies se guarda en memoria entre pantallas; cada test empieza sin ella.
+// Las cachés de catálogos se guardan en memoria entre pantallas; cada test empieza sin ellas.
 import { beforeEach } from 'vitest'
 import { clearSpeciesListCache } from '../services/ficha'
-beforeEach(() => clearSpeciesListCache())
+import { resetGreenAreasCache } from '../services/greenAreas'
+import { resetEditorialCache } from '../services/editorial'
+import { resetNearbyPoisCache } from '../services/pois'
+beforeEach(() => {
+  clearSpeciesListCache()
+  resetGreenAreasCache()
+  resetEditorialCache()
+  resetNearbyPoisCache()
+})

@@ -26,7 +26,7 @@ const LEAVES = [
 function AdventureBackground({ background, children }: { background?: string | null; children: ReactNode }) {
   const style = background ? BACKGROUND_STYLES[background] : undefined
   return (
-    <div className="adv-bg relative flex min-h-full flex-col overflow-hidden">
+    <div className="adv-bg relative flex min-h-full flex-1 flex-col overflow-hidden">
       {style && <div aria-hidden="true" className="absolute inset-0" style={{ background: style }} />}
       <div aria-hidden="true" className="auth-halo auth-halo--fast adv-halo">
         <span className="auth-halo__blob auth-halo__blob--1" />
@@ -59,7 +59,7 @@ export function AdventureShell({ title, background, back, actions, children }: A
       <IdleHintPopup />
       <div className="relative flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
         {(title || back || actions) && (
-          <header className="flex items-center gap-3 px-4 pt-[calc(20px+var(--app-top-inset))] pb-3">
+          <header className="flex min-h-[52px] items-center gap-3 px-4 pt-[calc(20px+var(--app-top-inset))] pb-5">
             {back && (
               <button
                 type="button"
@@ -74,7 +74,7 @@ export function AdventureShell({ title, background, back, actions, children }: A
             {actions}
           </header>
         )}
-        <div className={`flex flex-1 flex-col gap-4 px-4 ${withNav ? 'pb-48' : 'pb-6'}`}>{children}</div>
+        <div className={`flex flex-1 flex-col gap-4 px-4 ${withNav ? 'pb-24' : 'pb-6'}`}>{children}</div>
       </div>
     </AdventureBackground>
   )
