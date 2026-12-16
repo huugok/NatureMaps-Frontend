@@ -225,13 +225,14 @@ describe('modo aventura', () => {
     expect(calls.find((c) => c.path === '/aventura/pruebas')?.body).toEqual({ action: 'ruta' })
   })
 
-  it('el panel de pruebas simula el aviso de planta cercana del compañero', async () => {
-    const state = makeState({ testTools: true })
+  it('el panel de pruebas simula el aviso de planta cercana sin murciélago flotante', async () => {
+    const state = makeState({ testTools: true, capturesEnabled: true })
     stubBackend({ 'GET /aventura/estado': () => state })
     renderAt('/aventura/juego')
     fireEvent.click(await screen.findByRole('button', { name: 'Probar aviso de planta cercana' }))
-    expect(await screen.findByRole('button', { name: 'Llévame al mapa' }, { timeout: 7000 })).toBeInTheDocument()
-  }, 10_000)
+    expect(await screen.findByText(/120\s*m/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /murciélago/i })).not.toBeInTheDocument()
+  })
 
   it('la caza de prueba avisa cuando el backend dice que no queda energía', async () => {
     const state = makeState({ testTools: true })
@@ -257,6 +258,7 @@ describe('modo aventura', () => {
       'POST /aventura/eventos': () => ({ recorded: false, xp: 0, newAchievements: [], state }),
     })
     renderAt('/aventura/juego')
+    fireEvent.click(await screen.findByRole('button', { name: 'Opciones' }))
     const mute = await screen.findByRole('button', { name: 'Silenciar la música' })
     expect(mute).toHaveAttribute('aria-pressed', 'true')
     expect(backgroundMusic()).toBe('paseo-por-el-turia')
@@ -277,6 +279,7 @@ describe('modo aventura', () => {
     renderAt('/aventura/juego')
     expect(await screen.findByText(/La música sigue sonando/)).toBeInTheDocument()
     expect(backgroundMusic()).toBe('intro')
+    fireEvent.click(screen.getByRole('button', { name: 'Opciones' }))
     fireEvent.click(screen.getByRole('button', { name: 'Silenciar la música' }))
     expect(backgroundMusic()).toBeNull()
     expect(screen.getByRole('button', { name: 'Poner la música' })).toBeInTheDocument()

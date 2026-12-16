@@ -257,7 +257,7 @@ describe('RoutesList', () => {
     expect(routeCard).not.toHaveClass('route-card-bg')
 
     const allChip = screen.getByRole('button', { name: 'Todo' })
-    const shortChip = screen.getByRole('button', { name: 'Cortitas' })
+    const shortChip = screen.getByRole('button', { name: 'Cortas' })
     expect(allChip).toHaveClass('bg-catalog-teal', 'text-on-accent')
     expect(shortChip).toHaveClass('border-catalog-line', 'bg-surface', 'text-catalog-dark')
 

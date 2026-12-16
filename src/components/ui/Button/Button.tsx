@@ -18,8 +18,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants = {
-  primary: 'bg-accent text-on-accent shadow-raised hover:brightness-95',
-  secondary: 'bg-surface text-accent shadow-raised hover:bg-surface-2',
+  primary: 'bg-accent text-on-accent shadow-catalog-card hover:brightness-95',
+  secondary: 'liquid-glass-card text-accent hover:bg-catalog-soft/60',
   ghost: 'text-accent hover:bg-accent-soft',
 }
 

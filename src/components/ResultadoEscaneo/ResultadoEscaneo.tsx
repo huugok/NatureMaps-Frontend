@@ -91,9 +91,21 @@ export function ResultadoEscaneo({
       role="dialog"
       aria-modal="true"
       aria-label={t('result.title')}
-      className="absolute inset-0 z-[65] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/45 p-3 backdrop-blur-sm"
+      className="preview-backdrop-in absolute inset-0 z-[65] flex items-center justify-center overflow-y-auto overscroll-contain p-4"
     >
-      <div className="flex max-h-full w-full max-w-[390px] flex-col overflow-y-auto rounded-[30px] border border-white/70 bg-surface text-ink shadow-float">
+      {/* Fondo inmersivo con la propia foto capturada suavemente difuminada */}
+      <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-catalog-night/80">
+        {photoUrl !== null && (
+          <img
+            src={photoUrl}
+            alt=""
+            className="h-full w-full scale-105 object-cover blur-[3px]"
+          />
+        )}
+        <div className="absolute inset-0 bg-black/25" />
+      </div>
+
+      <div className="preview-card-in relative z-10 flex max-h-full w-full max-w-[356px] flex-col overflow-y-auto rounded-[28px] border border-white/80 bg-surface/94 text-ink shadow-[0_24px_60px_oklch(0.18_0.045_200/0.45)] backdrop-blur-xl">
         <header className="relative h-40 shrink-0 overflow-hidden bg-catalog-teal">
           {photoUrl !== null ? (
             <img
@@ -118,7 +130,7 @@ export function ResultadoEscaneo({
 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface via-surface/75 to-transparent" />
           {nivel !== null && (
-            <span className="absolute right-4 top-1/2 rounded-full bg-surface/90 px-3 py-1 text-caption font-semibold text-ink shadow-raised">
+            <span className="liquid-glass-pill absolute top-3.5 right-3.5 rounded-full px-3 py-1 text-caption font-semibold text-catalog-dark">
               {t(nivel)}
             </span>
           )}
@@ -175,7 +187,7 @@ export function ResultadoEscaneo({
                   <button
                     type="button"
                     onClick={() => elegida && onOpenPrimary(elegida)}
-                    className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-catalog-teal px-4 text-body font-semibold text-on-accent shadow-raised transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-dark focus-visible:ring-offset-2"
+                    className="catalog-nav-camera mt-4 flex min-h-12 w-full items-center justify-center rounded-full border border-white/40 px-4 text-body font-semibold text-on-accent shadow-[inset_0_1px_0_oklch(1_0_0/0.6),0_6px_18px_-4px_oklch(0.45_0.1_200/0.4)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-dark focus-visible:ring-offset-2"
                   >
                     {t('result.viewCard')}
                   </button>

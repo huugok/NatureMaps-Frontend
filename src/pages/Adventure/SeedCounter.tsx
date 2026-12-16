@@ -14,8 +14,8 @@ function SeedIcon({ size = 26 }: { size?: number }) {
   )
 }
 
-/** En el inicio: desplazamiento a la izquierda de los botones de música, perfil y ajustes (el de música siempre está). */
-const HOME_RIGHT = 172
+/** En el inicio: desplazamiento a la izquierda del botón desplegable de opciones. */
+const HOME_RIGHT = 68
 
 /**
  * Contador de semillas fijo en la esquina superior, a la izquierda del panel de usuario, en todas las pantallas del

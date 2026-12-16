@@ -23,7 +23,7 @@ export function LanguagePage({ language, onBack, onSave }: LanguagePageProps) {
     <>
       <p className="mb-4 text-small text-muted text-pretty">{t('language.description')}</p>
 
-      <fieldset className="overflow-hidden rounded-panel bg-surface shadow-raised ring-1 ring-hero-mist/80">
+      <fieldset className="liquid-glass-card overflow-hidden rounded-panel">
         <legend className="sr-only">{t('language.title')}</legend>
         {LANGUAGES.map((option, index) => (
           <label
@@ -65,15 +65,15 @@ export function LanguagePage({ language, onBack, onSave }: LanguagePageProps) {
   }
 
   return (
-    <section className="w-full px-4 pt-[max(28px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] pb-[calc(24px+env(safe-area-inset-bottom,0px))]">
-      <header className="mb-6 flex items-center gap-2">
+    <section className="liquid-glass-page min-h-full w-full px-4 pt-[max(28px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] pb-[calc(24px+env(safe-area-inset-bottom,0px))]">
+      <header className="mb-6 flex items-center gap-3">
         <button
           type="button"
           onClick={onBack}
           aria-label={t('common.back')}
-          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-teal"
+          className="liquid-glass-pill flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-catalog-dark transition-colors hover:bg-catalog-soft/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-teal"
         >
-          <ArrowLeft size={22} aria-hidden="true" />
+          <ArrowLeft size={20} aria-hidden="true" />
         </button>
         <h1 className="font-display text-title text-balance text-ink">{t('language.title')}</h1>
       </header>

@@ -32,12 +32,13 @@ describe('TabLayout', () => {
     expect(screen.getByRole('tab', { name: /ver rutas/i })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('oculta la navegación inferior en la pestaña de cámara para ocupar toda la pantalla', () => {
+  it('mantiene la navegación inferior en la pestaña de cámara ocupando toda la pantalla', () => {
     renderAt('/escanear')
 
     expect(screen.getByText('Pantalla cámara')).toBeInTheDocument()
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tab-escanear')
     expect(screen.getByRole('tabpanel')).toHaveClass('h-full')
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.getByRole('tablist')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { selected: true })).toHaveAttribute('id', 'tab-escanear')
   })
 })

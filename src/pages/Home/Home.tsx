@@ -273,24 +273,26 @@ export function Home() {
     const container = carouselRef.current
     if (!container) return
     const cards = Array.from(container.children) as HTMLElement[]
-    let nearest = 0
-    let shortest = Number.POSITIVE_INFINITY
-    cards.forEach((card, index) => {
-      const distance = Math.abs(card.offsetLeft - container.offsetLeft - container.scrollLeft)
-      if (distance < shortest) {
-        shortest = distance
-        nearest = index
-      }
-    })
-    setActiveRoute(nearest)
+    if (cards.length <= 1) {
+      setActiveRoute(0)
+      return
+    }
+    const maxScroll = container.scrollWidth - container.clientWidth
+    if (maxScroll <= 0) {
+      setActiveRoute(0)
+      return
+    }
+    const progress = Math.min(1, Math.max(0, container.scrollLeft / maxScroll))
+    setActiveRoute(Math.round(progress * (cards.length - 1)))
   }
 
   const goToRoute = (index: number) => {
     const container = carouselRef.current
-    const card = routeRefs.current[index]
-    if (container && card) {
+    if (container && routeCards.length > 1) {
+      const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth)
+      const left = (index / (routeCards.length - 1)) * maxScroll
       container.scrollTo?.({
-        left: card.offsetLeft - container.offsetLeft,
+        left,
         behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       })
     }
@@ -465,7 +467,7 @@ export function Home() {
         />
       </nav>
 
-      <div aria-hidden="true" className="flex justify-center pt-5 pb-6">
+      <div aria-hidden="true" className="flex justify-center pt-4 pb-2">
         <NatureMapsMark size={38} className="text-catalog-line" />
       </div>
     </div>

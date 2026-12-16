@@ -179,6 +179,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
       title={route.name}
       subtitle={theme}
       back
+      settings={false}
       flush
       actions={(
         <button
@@ -193,7 +194,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
             })}
           aria-pressed={routeFavorite}
           aria-label={routeFavorite ? t('ficha.favoriteRemove') : t('ficha.favoriteAdd')}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-catalog-dark shadow-raised transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+          className="liquid-glass-pill flex size-11 shrink-0 items-center justify-center rounded-full text-catalog-dark transition-colors hover:bg-catalog-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
         >
           <Heart
             size={20}
@@ -205,7 +206,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
       )}
     >
       {!editing && (
-        <div className="h-64 shrink-0 border-y border-line">
+        <div className="mx-4 h-64 shrink-0 overflow-hidden rounded-[26px] border border-catalog-line/55 shadow-catalog-card">
           <RouteMap route={route} onOpenStop={onOpenStop} stopStates={stopStates} />
         </div>
       )}
@@ -219,22 +220,86 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
           />
         </div>
       ) : (
-      <div className="flex flex-1 flex-col gap-4 px-4 py-4">
-        <div className="flex flex-wrap gap-2">
-          <Badge>{theme}</Badge>
-          <Badge>{shape}</Badge>
-          {derivedProgress?.completed && <Badge solid>{t('routes.completed')}</Badge>}
+      <div className="flex flex-1 flex-col gap-3.5 px-4 py-4">
+        <div className="liquid-glass-card flex flex-col gap-3.5 rounded-[24px] p-4">
+          <div className="flex flex-wrap gap-2">
+            <Badge>{theme}</Badge>
+            <Badge>{shape}</Badge>
+            {derivedProgress?.completed && <Badge solid>{t('routes.completed')}</Badge>}
+          </div>
+          {derivedProgress && (
+            <p className="text-small font-semibold tabular-nums text-ink-2">
+              {t('map.routeDiscoveredCount', {
+                total: derivedProgress.totalStops,
+                discovered: derivedProgress.discoveredCount,
+              })}
+            </p>
+          )}
+          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
+            <li className="flex items-center gap-1.5">
+              <RouteIcon aria-hidden className="size-3.5 text-catalog-dark" />
+              {formatDistance(route.distanceMeters, lang)}
+            </li>
+            <li className="flex items-center gap-1.5">
+              <Footprints aria-hidden className="size-3.5 text-catalog-dark" />
+              {formatDuration(route.durationSeconds, lang)}
+            </li>
+            <li className="flex items-center gap-1.5">
+              <MapPin aria-hidden className="size-3.5 text-catalog-dark" />
+              {t('routes.stopsCount', { n: route.stopsCount })}
+            </li>
+          </ul>
+          <p className="text-small leading-relaxed text-ink-2 text-pretty break-words">{route.description}</p>
+
+          {derivedProgress?.completed ? (
+            <div className="flex flex-col gap-3">
+              <p
+                role="status"
+                className="rounded-2xl border border-catalog-line bg-catalog-soft px-4 py-3 text-small font-bold text-catalog-night"
+              >
+                {t('map.routeCompleted')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearRouteProgress(route.id);
+                    setProgress(startRouteProgress(route.id));
+                    navigate(`/mapa?verRuta=${route.id}`);
+                  }}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-catalog-teal px-5 text-small font-bold text-on-accent shadow-catalog-card transition-[transform,background-color] hover:bg-catalog-dark active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
+                >
+                  <RotateCcw size={16} aria-hidden="true" />
+                  {t('routes.restart')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!progress) setProgress(startRouteProgress(route.id));
+                  else saveRouteProgress(progress);
+                  navigate(`/mapa?verRuta=${route.id}`);
+                }}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-catalog-teal px-5 text-small font-bold text-on-accent shadow-catalog-card transition-[transform,background-color] hover:bg-catalog-dark active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
+              >
+                <Footprints size={16} aria-hidden="true" />
+                {progress ? t('map.resumeRoute') : t('routes.start')}
+              </button>
+              {user?.kind === 'user' && (user.isAdmin === true || (route.userId !== 1 && route.userId === user.id)) && !editing && (
+                <button type="button" onClick={() => setEditing(true)}
+                  className="liquid-glass-pill inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-small font-bold text-catalog-dark transition hover:bg-catalog-soft/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2">
+                  <RouteIcon size={16} aria-hidden="true" />{t('routes.edit')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
-        {derivedProgress && (
-          <p className="text-small font-semibold tabular-nums text-ink-2">
-            {t('map.routeDiscoveredCount', {
-              total: derivedProgress.totalStops,
-              discovered: derivedProgress.discoveredCount,
-            })}
-          </p>
-        )}
+
         {access && !derivedProgress?.completed && (
-          <div className="rounded-card bg-surface-2 p-3 text-small text-ink">
+          <div className="liquid-glass-card rounded-[24px] p-4 text-small text-ink">
             <p>{t('routes.accessInfo', {
               distance: formatDistance(access.distanceMeters, lang),
               duration: formatDuration(access.durationSeconds, lang),
@@ -245,72 +310,11 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
                 setApproachingRouteId(route.id);
                 navigate(`/mapa?verRuta=${route.id}&irAlInicio=1`);
               }}
-              className="mt-2 min-h-11 rounded-full bg-accent px-4 text-small font-bold text-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+              className="mt-2.5 min-h-11 rounded-full bg-catalog-teal px-5 text-small font-bold text-on-accent shadow-catalog-card transition hover:bg-catalog-dark active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
             >
               {t('routes.goToRoute')}
             </button>
           </div>
-        )}
-        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
-          <li className="flex items-center gap-1.5">
-            <RouteIcon aria-hidden className="size-3.5" />
-            {formatDistance(route.distanceMeters, lang)}
-          </li>
-          <li className="flex items-center gap-1.5">
-            <Footprints aria-hidden className="size-3.5" />
-            {formatDuration(route.durationSeconds, lang)}
-          </li>
-          <li className="flex items-center gap-1.5">
-            <MapPin aria-hidden className="size-3.5" />
-            {t('routes.stopsCount', { n: route.stopsCount })}
-          </li>
-        </ul>
-        <p className="text-small text-pretty break-words">{route.description}</p>
-
-        {derivedProgress?.completed ? (
-          <div className="flex flex-col gap-3">
-            <p
-              role="status"
-              className="rounded-card border border-catalog-line bg-catalog-soft px-4 py-3 text-small font-bold text-catalog-night"
-            >
-              {t('map.routeCompleted')}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  clearRouteProgress(route.id);
-                  setProgress(startRouteProgress(route.id));
-                  navigate(`/mapa?verRuta=${route.id}`);
-                }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-              >
-                <RotateCcw size={16} aria-hidden="true" />
-                {t('routes.restart')}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!progress) setProgress(startRouteProgress(route.id));
-                else saveRouteProgress(progress);
-                navigate(`/mapa?verRuta=${route.id}`);
-              }}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-            >
-              <Footprints size={16} aria-hidden="true" />
-              {progress ? t('map.resumeRoute') : t('routes.start')}
-            </button>
-          </div>
-        )}
-        {user?.kind === 'user' && (user.isAdmin === true || (route.userId !== 1 && route.userId === user.id)) && !editing && (
-          <button type="button" onClick={() => setEditing(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-small font-bold text-accent shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">
-            <RouteIcon size={16} aria-hidden="true" />{t('routes.edit')}
-          </button>
         )}
         {notice && (
           <p role="status" className="text-caption text-muted">
@@ -319,7 +323,7 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
         )}
         <OfflineRouteCard key={route.id} routeId={route.id} />
 
-        <section aria-label={t('routes.stopsList')}>
+        <section aria-label={t('routes.stopsList')} className="liquid-glass-card rounded-[24px] p-4">
           <h2 className="font-display text-body font-bold">{t('routes.stopsList')}</h2>
           <ol className="mt-2 flex flex-col gap-1">
             {route.stops.map((stop, index) => {

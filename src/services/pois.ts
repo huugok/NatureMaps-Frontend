@@ -19,10 +19,20 @@ export interface FetchNearbyPoisParams {
   lang?: string;
 }
 
-export async function fetchNearbyPois(
+const NEARBY_POIS_TTL_MS = 15 * 60 * 1000;
+const nearbyPoisCache = new Map<string, { at: number; promise: Promise<NearbyPoi[]> }>();
+
+export function resetNearbyPoisCache(): void {
+  nearbyPoisCache.clear();
+}
+
+export function fetchNearbyPois(
   { latitude, longitude, radius = 3000, limit = 400, lang = 'es' }: FetchNearbyPoisParams,
   signal?: AbortSignal,
 ): Promise<NearbyPoi[]> {
+  const key = `${latitude.toFixed(4)}:${longitude.toFixed(4)}:${radius}:${limit}:${lang}`;
+  const hit = nearbyPoisCache.get(key);
+  if (hit && Date.now() - hit.at < NEARBY_POIS_TTL_MS) return hit.promise;
   const query = new URLSearchParams({
     lat: String(latitude),
     lon: String(longitude),
@@ -31,6 +41,13 @@ export async function fetchNearbyPois(
     lang,
     detail: 'lite',
   });
-  const data = await apiGet<{ pois?: NearbyPoi[] }>(`/pois/nearby?${query.toString()}`, signal);
-  return Array.isArray(data.pois) ? data.pois : [];
+  const promise = apiGet<{ pois?: NearbyPoi[] }>(`/pois/nearby?${query.toString()}`, signal)
+    .then((data) => (Array.isArray(data.pois) ? data.pois : []));
+  if (nearbyPoisCache.size >= 50) {
+    const oldest = nearbyPoisCache.keys().next().value;
+    if (oldest !== undefined) nearbyPoisCache.delete(oldest);
+  }
+  nearbyPoisCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => nearbyPoisCache.delete(key));
+  return promise;
 }

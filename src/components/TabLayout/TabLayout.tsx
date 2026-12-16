@@ -1,5 +1,6 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useApp } from '../../context/useApp'
 import type { TabId } from '../../types/navigation'
 import { BottomNavigation, DEFAULT_TABS } from '../BottomNavigation'
 
@@ -14,10 +15,15 @@ function tabFromPath(pathname: string): TabId | null {
 
 /** Pantallas principales: contenido + barra inferior. */
 export function TabLayout() {
+  const { mode } = useApp()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const activeTab = tabFromPath(pathname)
   const mainRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    mainRef.current?.scrollTo?.({ top: 0, behavior: 'auto' })
+  }, [pathname])
 
   const handleSelectTab = (tab: TabId) => {
     if (tab === activeTab) {
@@ -33,20 +39,24 @@ export function TabLayout() {
   return (
     <div className="relative h-full min-h-0">
       <main ref={mainRef} className={`absolute inset-0 overflow-y-auto overscroll-contain ${pathname === '/catalogo' || pathname === '/guardados' || pathname === '/inicio' ? 'bg-surface' : ''}`}>
-        <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className={pathname === '/mapa' || pathname === '/escanear' ? 'h-full' : 'min-h-full'}>
+        <div
+          key={activeTab ?? pathname}
+          role="tabpanel"
+          id={`tabpanel-${activeTab}`}
+          aria-labelledby={`tab-${activeTab}`}
+          className={pathname === '/mapa' || pathname === '/escanear' ? 'h-full tab-panel-enter' : 'flex min-h-full flex-col tab-panel-enter'}
+        >
           <Outlet />
         </div>
-        {pathname !== '/mapa' && pathname !== '/escanear' && !pathname.startsWith('/aventura/') && (
-          <div aria-hidden="true" className="h-48 shrink-0" />
+        {pathname !== '/mapa' && pathname !== '/escanear' && !pathname.startsWith('/aventura/') && !(mode === 'aventura' && pathname === '/ajustes') && (
+          <div aria-hidden="true" className="h-24 shrink-0" />
         )}
       </main>
-      {pathname !== '/escanear' && (
-        <BottomNavigation
-          position="absolute"
-          activeTab={activeTab}
-          onChange={handleSelectTab}
-        />
-      )}
+      <BottomNavigation
+        position="absolute"
+        activeTab={activeTab}
+        onChange={handleSelectTab}
+      />
     </div>
   )
 }

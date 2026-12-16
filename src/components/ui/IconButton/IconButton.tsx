@@ -17,8 +17,8 @@ export function IconButton({ icon: Icon, label, variant = 'default', className, 
       className={cn(
         'grid size-11 shrink-0 place-items-center rounded-full transition-[transform,background-color,box-shadow] active:scale-95 disabled:pointer-events-none disabled:bg-line disabled:text-muted-2 disabled:shadow-none',
         variant === 'accent'
-          ? 'bg-accent text-on-accent hover:brightness-95'
-          : 'bg-surface shadow-raised hover:bg-surface-2',
+          ? 'bg-accent text-on-accent shadow-catalog-card hover:brightness-95'
+          : 'liquid-glass-pill text-catalog-dark hover:bg-catalog-soft/70',
         className,
       )}
       {...rest}

@@ -508,13 +508,14 @@ describe('MapPage', () => {
     leaflet.map.setView.mockClear();
     leaflet.map.flyTo.mockClear();
     const onClick = leaflet.marker.on.mock.calls.find(([event]) => event === 'click')?.[1] as () => void;
-    onClick();
+    act(() => { onClick(); });
     const areaCall = (leaflet.circleFactory.mock.calls as unknown as Array<[unknown, { className?: string }]>)
       .find(([, options]) => options.className === 'plant-group-area');
     expect(areaCall).toBeDefined();
     expect(leaflet.map.fitBounds).not.toHaveBeenCalled();
     expect(leaflet.map.setView).not.toHaveBeenCalled();
     expect(leaflet.map.flyTo).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: /ver ficha/i }));
     expect(onOpenPlant).toHaveBeenCalledWith(expect.objectContaining({
       speciesId: 3,
       count: 2,
@@ -561,7 +562,8 @@ describe('MapPage', () => {
     leaflet.map.setView.mockClear();
     leaflet.map.flyTo.mockClear();
     const onClick = leaflet.marker.on.mock.calls.find(([event]) => event === 'click')?.[1] as () => void;
-    onClick();
+    act(() => { onClick(); });
+    fireEvent.click(await screen.findByRole('button', { name: /ver ficha/i }));
 
     expect(onOpenPlant).toHaveBeenCalledWith(expect.objectContaining({
       id: 7,
@@ -1808,10 +1810,12 @@ describe('MapPage', () => {
       access.path.map((p) => [p.latitude, p.longitude]),
       expect.objectContaining({ dashArray: '6 6' }),
     );
-    expect(leaflet.polylineFactory).toHaveBeenCalledWith(
-      monumentos.path.map((p) => [p.latitude, p.longitude]),
-      expect.not.objectContaining({ dashArray: '6 6' }),
-    );
+    await waitFor(() => {
+      expect(leaflet.polylineFactory).toHaveBeenCalledWith(
+        monumentos.path.map((p) => [p.latitude, p.longitude]),
+        expect.not.objectContaining({ dashArray: '6 6' }),
+      );
+    });
     // A > 50 m no arranca todavía.
     expect(loadActiveRouteProgress()).toBeNull();
     expect(screen.queryByText(/descubiertas/)).not.toBeInTheDocument();

@@ -720,7 +720,7 @@ export default function App() {
         {/* Por encima de los panes de Leaflet (marcadores 600, popups 700,
             controles 1000): con un z-index menor el mapa tapa la ficha. */}
         {ficha !== null && fichaVisible && (
-          <div className="absolute inset-0 z-[1200] overflow-y-auto overscroll-contain bg-surface-2">
+          <div className="ficha-expand-in absolute inset-0 z-[1200] overflow-y-auto overscroll-contain bg-surface-2">
       <FichaPlantaPage
               species={ficha.species}
               photos={fotosDeFicha(ficha.species, ficha.pendingPhoto)}

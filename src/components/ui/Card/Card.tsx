@@ -11,8 +11,8 @@ export function Card({ variant = 'default', className, ...rest }: Props) {
       className={cn(
         'rounded-card p-4',
         variant === 'accent'
-          ? 'bg-accent text-on-accent'
-          : 'bg-surface shadow-raised',
+          ? 'bg-accent text-on-accent shadow-catalog-card'
+          : 'liquid-glass-card',
         className,
       )}
       {...rest}
