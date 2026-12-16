@@ -49,12 +49,11 @@ describe('ResultadoEscaneo — UT F05 (RF18 · PA 689)', () => {
     renderResultado();
 
     expect(screen.getByRole('img', { name: 'Foto escaneada de la planta' })).toBeInTheDocument();
-    expect(screen.getByText('Tu foto')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Especie más probable' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Jacaranda mimosifolia')).toBeInTheDocument();
-    expect(screen.getByText('Jacaranda · Bignoniaceae')).toBeInTheDocument();
+    expect(screen.getByText('Jacaranda')).toBeInTheDocument();
+    expect(screen.getByText('Jacaranda mimosifolia · Bignoniaceae')).toBeInTheDocument();
     expect(screen.getByText('82%')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: /Jacaranda mimosifolia/ })).toHaveAttribute(
       'aria-valuenow',
@@ -64,10 +63,12 @@ describe('ResultadoEscaneo — UT F05 (RF18 · PA 689)', () => {
   });
 
   it('si no hay foto pinta el marcador verde de la cabecera', () => {
-    renderResultado({ photoUrl: null });
+    const { container } = renderResultado({ photoUrl: null });
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(screen.getByText('Tu foto')).toBeInTheDocument();
+    const header = container.querySelector('header');
+    expect(header).toHaveClass('bg-catalog-teal');
+    expect(header?.querySelector('svg')).toBeInTheDocument();
   });
 
   it('el botón «Ver ficha» abre la especie más probable', async () => {
@@ -88,15 +89,15 @@ describe('ResultadoEscaneo — UT F05 (RF18 · PA 689)', () => {
     expect(screen.queryByRole('button', { name: 'Ver ficha' })).not.toBeInTheDocument();
   });
 
-  it('«Usar esta foto en la ficha» guarda la muestra en la especie más probable', async () => {
-    const onSavePhoto = vi.fn();
-    renderResultado({ onSavePhoto });
+  it('al seleccionar una alternativa y pulsar «Ver ficha» abre la especie elegida', async () => {
+    const onOpenPrimary = vi.fn();
+    renderResultado({ onOpenPrimary, selectedName: 'Paulownia tomentosa' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Usar esta foto en la ficha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ver ficha' }));
 
-    expect(onSavePhoto).toHaveBeenCalledTimes(1);
-    expect(onSavePhoto).toHaveBeenCalledWith(
-      expect.objectContaining({ scientificName: 'Jacaranda mimosifolia' }),
+    expect(onOpenPrimary).toHaveBeenCalledTimes(1);
+    expect(onOpenPrimary).toHaveBeenCalledWith(
+      expect.objectContaining({ scientificName: 'Paulownia tomentosa' }),
     );
   });
 

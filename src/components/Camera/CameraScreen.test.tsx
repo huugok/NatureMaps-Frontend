@@ -81,10 +81,11 @@ describe('CameraScreen Component', () => {
     });
 
     expect(screen.getByText(/encuadra la hoja, flor o fruto/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /planta/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /elegir de la galería/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /activar flash/i })).toBeInTheDocument();
   });
 
-  it('updates instructions when switching to Monumento o calle in active camera', async () => {
+  it('shows monument instructions when opened in Monumento o calle mode', async () => {
     const mockTrack = { stop: vi.fn(), applyConstraints: vi.fn() };
     const mockStream = {
       getTracks: () => [mockTrack],
@@ -99,18 +100,14 @@ describe('CameraScreen Component', () => {
       configurable: true,
     });
 
-    render(<MemoryRouter><CameraScreen onClose={vi.fn()} /></MemoryRouter>);
+    render(<MemoryRouter><CameraScreen onClose={vi.fn()} initialMode="monumento" /></MemoryRouter>);
 
     fireEvent.click(screen.getByRole('button', { name: /^permitir cámara$/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/encuadra la hoja, flor o fruto/i)).toBeInTheDocument();
+      expect(screen.getByText(/encuadra el monumento o la calle/i)).toBeInTheDocument();
     });
 
-    const monumentoBtn = screen.getByRole('button', { name: /monumento o calle/i });
-    fireEvent.click(monumentoBtn);
-
-    expect(screen.getByText(/encuadra el monumento o la calle/i)).toBeInTheDocument();
     expect(screen.getByText(/te diremos qué es y su importancia cultural/i)).toBeInTheDocument();
   });
 
@@ -142,7 +139,7 @@ describe('CameraScreen — escaneo desde la galería (UT F05)', () => {
     fireEvent.change(input, { target: { files: [file] } });
   };
 
-  it('una foto de la galería se ve en la vista previa y se puede identificar', async () => {
+  it('una foto de la galería se ve en la vista previa e inicia la identificación directamente', async () => {
     const onIdentifyPhoto = vi.fn();
     render(<MemoryRouter><CameraScreen onClose={vi.fn()} onIdentifyPhoto={onIdentifyPhoto} /></MemoryRouter>);
 
@@ -151,8 +148,6 @@ describe('CameraScreen — escaneo desde la galería (UT F05)', () => {
     await waitFor(() =>
       expect(screen.getByAltText('Vista previa de la foto capturada')).toBeInTheDocument(),
     );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Identificar foto' }));
 
     expect(onIdentifyPhoto).toHaveBeenCalledTimes(1);
     expect(onIdentifyPhoto.mock.calls[0]?.[0]).toMatch(/^data:image/);
