@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,8 +7,9 @@ import { AuthProvider } from '../../context/AuthContext'
 import type { SessionUser } from '../../types/auth'
 import { TEST_TEACHER } from '../../test/renderWithProviders'
 import { RouteDetail } from './RouteDetail'
-import { fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes'
+import { fetchRouteAccess, fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes'
 import type { RouteDetail as RouteDetailData } from '../../services/routes'
+import { loadApproachingRouteId, loadRouteProgress, saveRouteProgress, stopProgressId } from '../../services/routeProgress'
 
 // La ficha habla con GET /routes/:id a través de services/routes; se simula el
 // servicio (el contrato HTTP lo cubren los tests del backend).
@@ -17,6 +18,7 @@ vi.mock('../../services/routes', async (importOriginal) => {
   return {
     ...actual,
     fetchRouteDetail: vi.fn(),
+    fetchRouteAccess: vi.fn(),
   }
 })
 
@@ -81,6 +83,7 @@ vi.mock('leaflet', () => ({
 }));
 
 const mockFetchRouteDetail = vi.mocked(fetchRouteDetail)
+const mockFetchRouteAccess = vi.mocked(fetchRouteAccess)
 
 const route: RouteDetailData = {
   id: 7,
@@ -135,7 +138,9 @@ function renderDetail(id = '7', onOpenStop?: (stop: RouteDetailData['stops'][num
 
 describe('RouteDetail', () => {
   beforeEach(() => {
+    window.localStorage.clear()
     vi.clearAllMocks()
+    mockFetchRouteAccess.mockRejectedValue(new Error('not mocked'))
     leaflet.created.length = 0
   })
 
@@ -194,6 +199,7 @@ describe('RouteDetail', () => {
     renderDetail('7', onOpenStop)
 
     await screen.findByRole('heading', { name: 'Historia bajo los árboles' })
+    await waitFor(() => expect(leaflet.created.length).toBeGreaterThanOrEqual(3))
     // Plantas abren ficha; POIs y patrocinadores también responden al toque
     // para mostrar su etiqueta. Se busca el handler que llama a onOpenStop.
     await waitFor(() => expect(leaflet.created.some((instance) => instance.on.mock.calls.length > 0)).toBe(true))
@@ -251,6 +257,91 @@ describe('RouteDetail', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se pudieron cargar las rutas. Comprueba tu conexión e inténtalo de nuevo.',
     )
+  })
+
+  it('NM-20 PA1: una ruta completada muestra el estado final y permite volver a realizarla', async () => {
+    const user = userEvent.setup()
+    saveRouteProgress({
+      routeId: 7,
+      startedAt: 1700000000000,
+      currentStop: 2,
+      discoveredStopIds: route.stops.map(stopProgressId),
+      completed: true,
+    })
+    mockFetchRouteDetail.mockResolvedValue(route)
+
+    renderDetail()
+
+    expect(await screen.findByText('Completada')).toBeInTheDocument()
+    expect(screen.getByText('2 paradas · 2/2 descubiertas')).toBeInTheDocument()
+    expect(screen.getByText('¡Enhorabuena! ¡Has llegado hasta el final de la ruta!')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reanudar ruta' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Volver a realizar la ruta' }))
+    expect(screen.getByText('mapa?verRuta=7')).toBeInTheDocument()
+    expect(loadRouteProgress(7)?.completed).toBe(false)
+    expect(loadRouteProgress(7)?.discoveredStopIds).toEqual([])
+  })
+
+  it('NM-20 PA2: una ruta en curso muestra «Reanudar ruta» con el contador persistido', async () => {
+    saveRouteProgress({
+      routeId: 7,
+      startedAt: 1700000000000,
+      currentStop: 1,
+      discoveredStopIds: [stopProgressId(route.stops[0]!)],
+      completed: false,
+    })
+    mockFetchRouteDetail.mockResolvedValue(route)
+
+    renderDetail()
+
+    expect(await screen.findByText('2 paradas · 1/2 descubiertas')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reanudar ruta' })).toBeInTheDocument()
+  })
+
+  it('NM-20: «Ir a la ruta» navega con verRuta+irAlInicio y marca la ruta como aproximándose', async () => {
+    const user = userEvent.setup()
+    mockFetchRouteDetail.mockResolvedValue(route)
+    mockFetchRouteAccess.mockResolvedValue({
+      distanceMeters: 350,
+      durationSeconds: 240,
+      start: route.start,
+      path: [route.start, { latitude: 39.4702, longitude: -0.376 }],
+    })
+
+    renderDetail()
+
+    await user.click(await screen.findByRole('button', { name: 'Ir a la ruta' }))
+    expect(screen.getByText('Mapa principal')).toBeInTheDocument()
+    expect(screen.getByText('mapa?verRuta=7&irAlInicio=1')).toBeInTheDocument()
+    expect(loadApproachingRouteId()).toBe(7)
+  })
+
+  it('una ruta completada oculta «Ir a la ruta» aunque llegue la respuesta de acceso', async () => {
+    saveRouteProgress({
+      routeId: 7,
+      startedAt: 1700000000000,
+      currentStop: 2,
+      discoveredStopIds: route.stops.map(stopProgressId),
+      completed: true,
+    })
+    mockFetchRouteDetail.mockResolvedValue(route)
+    mockFetchRouteAccess.mockResolvedValue({
+      distanceMeters: 350,
+      durationSeconds: 240,
+      start: route.start,
+      path: [route.start, { latitude: 39.4702, longitude: -0.376 }],
+    })
+
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: 'Volver a realizar la ruta' })).toBeInTheDocument()
+    await waitFor(() => expect(mockFetchRouteAccess).toHaveBeenCalled())
+    await act(async () => {
+      await mockFetchRouteAccess.mock.results[0]?.value
+    })
+    expect(screen.queryByRole('button', { name: 'Ir a la ruta' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Volver a realizar la ruta' })).toBeInTheDocument()
   })
 
   it('muestra Editar ruta solo al dueño o a un administrador', async () => {

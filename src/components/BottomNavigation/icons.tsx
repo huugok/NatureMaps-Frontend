@@ -24,9 +24,21 @@ export const HomeNavIcon: React.FC<IconProps> = ({ size = 24, className = '', st
 );
 
 export const MapNavIcon: React.FC<IconProps> = ({ size = 24, className = '', strokeWidth = 2, filled = false }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
-    <circle cx="12" cy="10" r="2.5" fill={filled ? 'var(--color-catalog-soft)' : 'none'} />
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    {filled ? (
+      <path
+        d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM12 6.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 1 0 0-6.4Z"
+        fill="currentColor"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        stroke="none"
+      />
+    ) : (
+      <>
+        <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+        <circle cx="12" cy="10" r="2.8" />
+      </>
+    )}
   </svg>
 );
 

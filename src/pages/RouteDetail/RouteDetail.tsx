@@ -1,14 +1,25 @@
-// Merge con NM-20 (#62): priorizar la UI y tokens de esta rama en la cabecera y el editor.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Footprints, MapPin, Route as RouteIcon } from 'lucide-react';
+import { Footprints, Heart, MapPin, RotateCcw, Route as RouteIcon } from 'lucide-react';
 import { OfflineRouteCard, SavedStopCards } from '../../components/OfflineRoute';
 import { Page } from '../../components/Page';
 import { Badge } from '../../components/ui/Badge';
 import { useApp } from '../../context/useApp';
 import { useAuth } from '../../context/useAuth';
+import { useSavedItems } from '../../hooks/useSavedItems';
+import { routeItemKey } from '../../services/savedItems';
 import { useLocationPermission } from '../../components/Location';
 import { formatDistance, formatDuration } from '../../i18n/format';
+import {
+  ROUTE_PROGRESS_EVENT,
+  clearRouteProgress,
+  deriveRouteProgress,
+  loadRouteProgress,
+  saveRouteProgress,
+  setApproachingRouteId,
+  startRouteProgress,
+} from '../../services/routeProgress';
+import type { RouteProgress } from '../../services/routeProgress';
 import { fetchRouteAccess, fetchRouteDetail, RouteUnavailableOfflineError } from '../../services/routes';
 import type { RouteAccess, RouteDetail as RouteDetailData, RouteStop } from '../../services/routes';
 import { RouteMap } from './RouteMap';
@@ -34,6 +45,7 @@ export interface RouteDetailProps {
 export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
   const { t, lang } = useApp();
   const { user } = useAuth();
+  const { isFavorite, toggleFavorite, recordHistory } = useSavedItems();
   const navigate = useNavigate();
   const { id } = useParams();
   const [state, setState] = useState<DetailState>({ status: 'loading' });
@@ -44,6 +56,26 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
   const { position } = useLocationPermission();
 
   const routeId = id !== undefined && /^\d+$/.test(id) ? Number(id) : null;
+  const [progress, setProgress] = useState<RouteProgress | null>(() => (
+    routeId !== null ? loadRouteProgress(routeId) : null
+  ));
+
+  useEffect(() => {
+    const sync = () => setProgress(routeId !== null ? loadRouteProgress(routeId) : null);
+    sync();
+    window.addEventListener(ROUTE_PROGRESS_EVENT, sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      window.removeEventListener(ROUTE_PROGRESS_EVENT, sync);
+      window.removeEventListener('focus', sync);
+    };
+  }, [routeId]);
+
+  const derivedProgress = useMemo(
+    () => (progress && state.status === 'ready' ? deriveRouteProgress(progress, state.route.stops) : null),
+    [progress, state],
+  );
+  const stopStates = useMemo(() => derivedProgress?.stopStates, [derivedProgress]);
 
   useEffect(() => {
     if (routeId === null) return;
@@ -61,6 +93,18 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
       cancelled = true;
     };
   }, [routeId, attempt]);
+
+  useEffect(() => {
+    if (state.status !== 'ready') return;
+    recordHistory({
+      kind: 'route',
+      itemKey: routeItemKey(state.route.id),
+      title: state.route.name,
+      subtitle: state.route.theme,
+      routeId: state.route.id,
+      interaction: 'visited',
+    });
+  }, [state.status, state.status === 'ready' ? state.route.id : null, recordHistory]);
 
   // Como en Google Maps: al abrir la ficha se calcula distancia y tiempo al
   // inicio. El seguimiento en tiempo real empieza al pulsar «Ir a la ruta».
@@ -119,6 +163,8 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
   }
 
   const route = state.route;
+  const routeKey = routeItemKey(route.id);
+  const routeFavorite = isFavorite('route', routeKey);
   const theme = route.theme === 'botanica'
     ? t('routes.theme.botanica')
     : route.theme === 'cultural'
@@ -134,10 +180,33 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
       subtitle={theme}
       back
       flush
+      actions={(
+        <button
+          type="button"
+          onClick={() =>
+            toggleFavorite({
+              kind: 'route',
+              itemKey: routeKey,
+              title: route.name,
+              subtitle: theme,
+              routeId: route.id,
+            })}
+          aria-pressed={routeFavorite}
+          aria-label={routeFavorite ? t('ficha.favoriteRemove') : t('ficha.favoriteAdd')}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-catalog-dark shadow-raised transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+        >
+          <Heart
+            size={20}
+            fill={routeFavorite ? 'currentColor' : 'none'}
+            className={routeFavorite ? 'text-danger' : 'text-catalog-dark'}
+            aria-hidden="true"
+          />
+        </button>
+      )}
     >
       {!editing && (
         <div className="h-64 shrink-0 border-y border-line">
-          <RouteMap route={route} onOpenStop={onOpenStop} />
+          <RouteMap route={route} onOpenStop={onOpenStop} stopStates={stopStates} />
         </div>
       )}
       {editing ? (
@@ -154,15 +223,30 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
         <div className="flex flex-wrap gap-2">
           <Badge>{theme}</Badge>
           <Badge>{shape}</Badge>
+          {derivedProgress?.completed && <Badge solid>{t('routes.completed')}</Badge>}
         </div>
-        {access && (
+        {derivedProgress && (
+          <p className="text-small font-semibold tabular-nums text-ink-2">
+            {t('map.routeDiscoveredCount', {
+              total: derivedProgress.totalStops,
+              discovered: derivedProgress.discoveredCount,
+            })}
+          </p>
+        )}
+        {access && !derivedProgress?.completed && (
           <div className="rounded-card bg-surface-2 p-3 text-small text-ink">
             <p>{t('routes.accessInfo', {
               distance: formatDistance(access.distanceMeters, lang),
               duration: formatDuration(access.durationSeconds, lang),
             })}</p>
-            <button type="button" onClick={() => navigate(`/mapa?verRuta=${route.id}&irAlInicio=1`)}
-              className="mt-2 min-h-11 rounded-full bg-accent px-4 text-small font-bold text-on-accent">
+            <button
+              type="button"
+              onClick={() => {
+                setApproachingRouteId(route.id);
+                navigate(`/mapa?verRuta=${route.id}&irAlInicio=1`);
+              }}
+              className="mt-2 min-h-11 rounded-full bg-accent px-4 text-small font-bold text-on-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+            >
               {t('routes.goToRoute')}
             </button>
           </div>
@@ -183,19 +267,48 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
         </ul>
         <p className="text-small text-pretty break-words">{route.description}</p>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => navigate(`/mapa?verRuta=${route.id}`)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95"
-          >
-            <Footprints size={16} aria-hidden="true" />
-            {t('routes.start')}
-          </button>
-        </div>
+        {derivedProgress?.completed ? (
+          <div className="flex flex-col gap-3">
+            <p
+              role="status"
+              className="rounded-card border border-catalog-line bg-catalog-soft px-4 py-3 text-small font-bold text-catalog-night"
+            >
+              {t('map.routeCompleted')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  clearRouteProgress(route.id);
+                  setProgress(startRouteProgress(route.id));
+                  navigate(`/mapa?verRuta=${route.id}`);
+                }}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+              >
+                <RotateCcw size={16} aria-hidden="true" />
+                {t('routes.restart')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!progress) setProgress(startRouteProgress(route.id));
+                else saveRouteProgress(progress);
+                navigate(`/mapa?verRuta=${route.id}`);
+              }}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-small font-bold text-on-accent transition-[transform,background-color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+            >
+              <Footprints size={16} aria-hidden="true" />
+              {progress ? t('map.resumeRoute') : t('routes.start')}
+            </button>
+          </div>
+        )}
         {user?.kind === 'user' && (user.isAdmin === true || (route.userId !== 1 && route.userId === user.id)) && !editing && (
           <button type="button" onClick={() => setEditing(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-small font-bold text-accent shadow-raised">
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 text-small font-bold text-accent shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">
             <RouteIcon size={16} aria-hidden="true" />{t('routes.edit')}
           </button>
         )}
@@ -210,19 +323,32 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
           <h2 className="font-display text-body font-bold">{t('routes.stopsList')}</h2>
           <ol className="mt-2 flex flex-col gap-1">
             {route.stops.map((stop, index) => {
+              const stopState = derivedProgress?.stopStates[index];
+              const isDiscovered = stopState === 'discovered';
+              const isActive = stopState === 'active';
+              const badgeColor = isDiscovered
+                ? 'var(--color-catalog-teal)'
+                : stop.kind === 'planta'
+                  ? 'var(--color-accent)'
+                  : stop.kind === 'sponsor'
+                    ? 'var(--color-sponsor)'
+                    : 'var(--color-place)';
               const label = (
                 <>
                   <span
-                    className="grid size-6 shrink-0 place-items-center rounded-full text-caption font-bold text-on-accent"
-                    style={{ backgroundColor: stop.kind === 'planta' ? 'var(--color-accent)' : stop.kind === 'sponsor' ? 'var(--color-sponsor)' : 'var(--color-place)' }}
+                    className={`grid size-6 shrink-0 place-items-center rounded-full text-caption font-bold text-on-accent ${isActive ? 'ring-2 ring-accent ring-offset-1' : ''}`}
+                    style={{ backgroundColor: badgeColor }}
+                    data-stop-state={stopState}
                     aria-hidden
                   >
-                    {index + 1}
+                    {isDiscovered ? '✓' : index + 1}
                   </span>
                   <span className="min-w-0 flex-1 text-balance break-words">
                     {stop.name}
                     <span className="ml-2 text-caption text-muted">
                       {stop.kind === 'planta' ? t('routes.stopPlant') : stop.kind === 'sponsor' ? t('routes.stopSponsor') : t('routes.stopPoi')}
+                      {isDiscovered && ` · ${t('routes.stopDiscovered')}`}
+                      {isActive && ` · ${t('routes.stopActive')}`}
                     </span>
                   </span>
                 </>

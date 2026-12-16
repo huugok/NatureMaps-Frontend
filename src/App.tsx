@@ -5,6 +5,7 @@ import type { CameraMode } from './components/Camera';
 import { FullLayout } from './components/FullLayout';
 import { TabLayout } from './components/TabLayout';
 import { useApp } from './context/useApp';
+import { useAuth } from './context/useAuth';
 import { useAppFrameScale } from './hooks/useAppFrameScale';
 import { Components } from './pages/Components';
 import {
@@ -19,6 +20,19 @@ import type {
 import type { FichaEspecie, IdentificacionFicha } from './pages/FichaPlanta';
 import { ArticlePage, Discover } from './pages/Discover';
 import { GreenAreaPage } from './pages/GreenArea';
+import {
+  ClassLayout,
+  ClassPicker,
+  ClassResults,
+  ClassStudents,
+  ClassTest,
+  CreateClass,
+  OwnQuestion,
+  StudentResult,
+  StudentTest,
+  TeacherDashboard,
+  TeacherLayout,
+} from './pages/Educativo';
 import { Home } from './pages/Home';
 import {
   AdventureAchievements,
@@ -55,8 +69,11 @@ import { RouteDetail } from './pages/RouteDetail';
 import { routeStopToPlantPin } from './pages/Map/routeOverlay';
 import type { RouteStop } from './services/routes';
 import { Search } from './pages/Search';
-import { DownloadsSettings, LanguageSettings, PermissionsSettings, Settings } from './pages/Settings';
+import { SavedPage } from './pages/Saved';
+import type { SavedItemTarget } from './services/savedItems';
+import { plantItemKey, recordHistoryItem, syncSavedFromBackend } from './services/savedItems';
 import { ProfilePage } from './pages/Profile';
+import { DownloadsSettings, LanguageSettings, PermissionsSettings, Settings } from './pages/Settings';
 import { identifyPlant } from './services/identify';
 import {
   commonNameFor,
@@ -151,9 +168,13 @@ function fotosDeFicha(especie: FichaEspecie, pendingPhoto?: string | null): stri
 
 export default function App() {
   const { lang, setLang, t, mode } = useApp();
+  const { user } = useAuth();
   const frameScale = useAppFrameScale();
   const navigate = useNavigate();
   const location = useLocation();
+  useEffect(() => {
+    if (!location.pathname.startsWith('/aventura/') && location.pathname !== '/escanear') stopBackgroundMusic();
+  }, [location.pathname]);
   const [identificationStatus, setIdentificationStatus] = useState<IdentificationStatus>('idle');
   const [identificationResults, setIdentificationResults] = useState<PlantIdentification | null>(null);
   const [identificationError, setIdentificationError] = useState<string | null>(null);
@@ -161,18 +182,15 @@ export default function App() {
   const [, setSpeciesPhotosRevision] = useState(0);
 
   const [fichaList, setFichaList] = useState<FichaListState>({ status: 'loading' });
+
+  useEffect(() => {
+    void syncSavedFromBackend(user?.id);
+  }, [user?.id]);
   const [fichaListAttempt, setFichaListAttempt] = useState(0);
   const [fichaIndex, setFichaIndex] = useState(0);
   const [fichaDetail, setFichaDetail] = useState<FichaDetailState>({ status: 'loading' });
   const [fichaDetailAttempt, setFichaDetailAttempt] = useState(0);
   const [ficha, setFicha] = useState<FichaAbierta | null>(null);
-
-  // La música de fondo del modo aventura solo suena dentro del modo (y en la cámara de caza);
-  // la intro tiene su propio tema, así que allí también se para.
-  useEffect(() => {
-    const path = location.pathname;
-    if (!path.startsWith('/aventura/') && path !== '/escanear') stopBackgroundMusic();
-  }, [location.pathname]);
 
   // Catálogo que alimenta la ficha y su navegación. Se recarga al cambiar idioma.
   useEffect(() => {
@@ -237,6 +255,27 @@ export default function App() {
     setIdentificationStatus('idle');
   };
 
+  const registerCapture = async (result: PlantIdentification, photo: string) => {
+    const best = result.bestMatch ? result.results[0] : undefined;
+    if (!best) return;
+    try {
+      const capture = await captureSpecies({ scientificName: best.scientificName });
+      if (capture.status === 'registrada') recordZoneHere();
+      const key = captureKey(capture.speciesId, best.scientificName);
+      void saveCapturePhoto(key, photo);
+      saveCaptureInfo(key, { commonNames: best.commonNames ?? [], family: best.family ?? null });
+      const items = fichaList.status === 'ready' ? fichaList.items : [];
+      const speciesIndex = findSpeciesIndexByScientificName(items, best.scientificName);
+      const name = speciesIndex === null
+        ? best.commonNames?.[0] ?? best.scientificName
+        : commonNameFor(items[speciesIndex].names, lang) ?? best.scientificName;
+      const state: CaptureResultState = { result: capture, name, photo };
+      navigate('/aventura/captura', { state });
+    } catch {
+      // Si falla el servicio, se conserva el resultado normal de identificación.
+    }
+  };
+
   const handleIdentifyPhoto = async (dataUrl: string, cameraMode: CameraMode) => {
     if (cameraMode !== 'planta') return;
 
@@ -252,31 +291,6 @@ export default function App() {
     } catch (error) {
       setIdentificationError(error instanceof Error ? error.message : t('camera.error'));
       setIdentificationStatus('error');
-    }
-  };
-
-  /**
-   * Modo aventura (NM-29): la mejor coincidencia de Pl@ntNet se apunta como caza y se
-   * enseña el resultado (registrada, ya registrada, fuera del catálogo o sin energía).
-   * Si no hay coincidencia clara o falla la red, se queda el resultado normal de la cámara.
-   */
-  const registerCapture = async (result: PlantIdentification, photo: string) => {
-    // Solo si Pl@ntNet da una especie con confianza suficiente (bestMatch).
-    const best = result.bestMatch ? result.results[0] : undefined;
-    if (!best) return;
-    try {
-      const capture = await captureSpecies({ scientificName: best.scientificName });
-      if (capture.status === 'registrada') recordZoneHere();
-      void saveCapturePhoto(captureKey(capture.speciesId, best.scientificName), photo);
-      saveCaptureInfo(captureKey(capture.speciesId, best.scientificName), { commonNames: best.commonNames ?? [], family: best.family ?? null });
-      const items = fichaList.status === 'ready' ? fichaList.items : [];
-      const index = findSpeciesIndexByScientificName(items, best.scientificName);
-      const common = index === null ? null : commonNameFor(items[index].names, lang);
-      const name = common ?? best.commonNames?.[0] ?? best.scientificName;
-      const state: CaptureResultState = { result: capture, name, photo };
-      navigate('/aventura/captura', { state });
-    } catch {
-      /* sin perfil o sin conexión: la cámara sigue mostrando la identificación */
     }
   };
 
@@ -296,8 +310,18 @@ export default function App() {
       : null;
 
     if (items === null || identifiedIndex === null) {
+      const identifiedSpecies = fichaDesdeIdentificacion(match, photo, lang);
+      recordHistoryItem({
+        kind: 'plant',
+        itemKey: plantItemKey(identifiedSpecies),
+        title: identifiedSpecies.commonName || identifiedSpecies.scientificName,
+        subtitle: identifiedSpecies.scientificName,
+        imageUrl: photo ?? identifiedSpecies.photoUrl,
+        scientificName: identifiedSpecies.scientificName,
+        interaction: 'identified',
+      }, user?.id);
       setFicha({
-        species: fichaDesdeIdentificacion(match, photo, lang),
+        species: identifiedSpecies,
         identification: identificacion,
         pendingPhoto,
         fromIdentification,
@@ -306,8 +330,19 @@ export default function App() {
     }
 
     const item = items[identifiedIndex];
+    const listSpecies = fichaDesdeItemLista(item, lang);
+    recordHistoryItem({
+      kind: 'plant',
+      itemKey: plantItemKey(listSpecies),
+      title: listSpecies.commonName || listSpecies.scientificName,
+      subtitle: listSpecies.scientificName,
+      imageUrl: photo ?? listSpecies.photoUrl,
+      speciesId: listSpecies.id,
+      scientificName: listSpecies.scientificName,
+      interaction: 'identified',
+    }, user?.id);
     setFicha({
-      species: fichaDesdeItemLista(item, lang),
+      species: listSpecies,
       identification: identificacion,
       pendingPhoto,
       fromIdentification,
@@ -380,8 +415,19 @@ export default function App() {
     // científico reportado coincide (incluido «x»/«×»), se abre esa ficha.
     const speciesId = item?.id ?? plant.speciesId ?? undefined;
     if (speciesId === undefined) return false;
+    const initialSpecies = item ? fichaDesdeItemLista(item, lang) : fichaDesdePlanta(plant);
+    recordHistoryItem({
+      kind: 'plant',
+      itemKey: plantItemKey(initialSpecies),
+      title: initialSpecies.commonName || initialSpecies.scientificName,
+      subtitle: initialSpecies.scientificName,
+      imageUrl: initialSpecies.photoUrl,
+      speciesId: initialSpecies.id,
+      scientificName: initialSpecies.scientificName,
+      interaction: 'visited',
+    }, user?.id);
     setFicha({
-      species: item ? fichaDesdeItemLista(item, lang) : fichaDesdePlanta(plant),
+      species: initialSpecies,
       identification: null,
       origin,
     });
@@ -463,13 +509,28 @@ export default function App() {
                 <Route path="/alumno" element={<StudentAccessPage />} />
               </Route>
               <Route path="/alumno/listo" element={<StudentWelcomePage />} />
+              <Route path="/alumno/test" element={<StudentTest />} />
+              <Route path="/alumno/resultado" element={<StudentResult />} />
             </Route>
 
             <Route element={<RequireAccount />}>
+            {/* Modo educativo (profesor): panel, clases, resultados y test final. */}
+            <Route element={<TeacherLayout />}>
+              <Route path="/profesor" element={<TeacherDashboard />} />
+              <Route path="/profesor/resultados" element={<ClassPicker tab="resultados" />} />
+              <Route path="/profesor/tests" element={<ClassPicker tab="test" />} />
+              <Route path="/profesor/clases/nueva" element={<CreateClass />} />
+              <Route path="/profesor/clases/:code" element={<ClassLayout />}>
+                <Route index element={<Navigate to="resultados" replace />} />
+                <Route path="resultados" element={<ClassResults />} />
+                <Route path="alumnos" element={<ClassStudents />} />
+                <Route path="test" element={<ClassTest />} />
+                <Route path="test/pregunta" element={<OwnQuestion />} />
+              </Route>
+            </Route>
             <Route element={<TabLayout />}>
               <Route path="/inicio" element={<Home />} />
-              <Route path="/ajustes" element={<Settings language={lang} onBack={() => navigate('/inicio')} />} />
-              <Route path="/perfil" element={<ProfilePage />} />
+              <Route path="/ajustes" element={<Settings language={lang} onBack={() => navigate(mode === 'educativo' ? '/profesor' : '/inicio')} />} />
               <Route
                 path="/escanear"
                 element={
@@ -497,7 +558,18 @@ export default function App() {
               <Route path="/rutas" element={<RoutesList />} />
               <Route path="/rutas/nueva" element={<RouteCreate />} />
               <Route path="/floracion" element={<FloweringPlants onSelectSpecies={(item) => {
-                setFicha({ species: fichaDesdeItemLista(item, lang), identification: null });
+                const selected = fichaDesdeItemLista(item, lang);
+                recordHistoryItem({
+                  kind: 'plant',
+                  itemKey: plantItemKey(selected),
+                  title: selected.commonName || selected.scientificName,
+                  subtitle: selected.scientificName,
+                  imageUrl: selected.photoUrl,
+                  speciesId: selected.id,
+                  scientificName: selected.scientificName,
+                  interaction: 'searched',
+                }, user?.id);
+                setFicha({ species: selected, identification: null });
                 getSpeciesDetail(item.id, lang)
                   .then((detail) => fichaDesdeDetalleConFuentes(detail, lang))
                   .then((species) => setFicha((actual) => actual?.species.id === item.id
@@ -507,14 +579,53 @@ export default function App() {
               }} />} />
               <Route path="/rutas/:id" element={<RouteDetail onOpenStop={handleOpenRouteStop} />} />
               <Route path="/catalogo" element={<Search onSelectSpecies={(item) => {
-                setFicha({ species: fichaDesdeItemLista(item, lang), identification: null });
+                const selected = fichaDesdeItemLista(item, lang);
+                recordHistoryItem({
+                  kind: 'plant',
+                  itemKey: plantItemKey(selected),
+                  title: selected.commonName || selected.scientificName,
+                  subtitle: selected.scientificName,
+                  imageUrl: selected.photoUrl,
+                  speciesId: selected.id,
+                  scientificName: selected.scientificName,
+                  interaction: 'searched',
+                }, user?.id);
+                setFicha({ species: selected, identification: null });
                 getSpeciesDetail(item.id, lang)
                   .then((detail) => fichaDesdeDetalleConFuentes(detail, lang))
                   .then((species) => setFicha((actual) => actual?.species.id === item.id ? { ...actual, species } : actual))
                   .catch(() => undefined);
               }} />} />
+              <Route
+                path="/guardados"
+                element={
+                  <SavedPage
+                    onOpenPlantItem={(savedItem: SavedItemTarget) => {
+                      const items = fichaList.status === 'ready' ? fichaList.items : [];
+                      const matched = savedItem.speciesId !== undefined
+                        ? items.find((entry) => entry.id === savedItem.speciesId)
+                        : undefined;
+                      const initialSpecies: FichaEspecie = matched
+                        ? fichaDesdeItemLista(matched, lang)
+                        : {
+                            id: savedItem.speciesId,
+                            commonName: savedItem.title,
+                            scientificName: savedItem.scientificName ?? savedItem.title,
+                            photoUrl: savedItem.imageUrl,
+                          };
+                      setFicha({ species: initialSpecies, identification: null });
+                      if (savedItem.speciesId !== undefined) {
+                        const targetId = savedItem.speciesId;
+                        getSpeciesDetail(targetId, lang)
+                          .then((detail) => fichaDesdeDetalleConFuentes(detail, lang))
+                          .then((species) => setFicha((actual) => actual?.species.id === targetId ? { ...actual, species } : actual))
+                          .catch(() => undefined);
+                      }
+                    }}
+                  />
+                }
+              />
               <Route path="/buscar" element={<Navigate to="/catalogo" replace />} />
-              {/* Modo aventura, con la caza de especies (NM-29). */}
               <Route path="/aventura/juego" element={<AdventureHome />} />
               <Route path="/aventura/misiones" element={<AdventureMissions />} />
               <Route path="/aventura/logros" element={<AdventureAchievements />} />
@@ -534,6 +645,7 @@ export default function App() {
             </Route>
 
             <Route element={<FullLayout />}>
+              <Route path="/perfil" element={<ProfilePage />} />
               <Route path="/modo" element={<ModeSelect />} />
               <Route path="/aventura" element={<AdventureIntro />} />
               <Route path="/aventura/datos" element={<AdventureData />} />

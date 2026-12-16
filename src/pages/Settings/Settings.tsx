@@ -1,6 +1,6 @@
 import { Camera, ChevronRight, Download, Languages, MapPin, Palette, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Page } from '../../components/Page'
 import { List } from '../../components/ui/List'
 import { ListItem } from '../../components/ui/ListItem'
@@ -9,6 +9,7 @@ import { StatusDot } from '../../components/ui/StatusDot'
 import { getModeOption } from '../../constants/modes'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
+import { introSeen } from '../Adventure'
 import { formatDistance } from '../../i18n/format'
 import { checkHealth } from '../../services/api'
 import {
@@ -35,14 +36,22 @@ const SHORT_LANGUAGE_NAMES: Record<Language, string> = {
 }
 
 export function Settings({ language, onBack }: SettingsProps) {
-  const { mode, setLang, t } = useApp()
-  const { user, startModeChoice } = useAuth()
+  const { mode, setMode, setLang, t } = useApp()
+  const { user, rememberMode, endModeChoice } = useAuth()
+  const navigate = useNavigate()
   const [locationState, setLocationState] = useState<PermissionState>('checking')
   const [cameraState, setCameraState] = useState<PermissionState>('checking')
 
   // Quien juega o pasea vuelve al Inicio azul para elegir Paseo o Aventura. El profesor sigue en la
   // lista de modos porque ahí puede elegir también el modo educativo.
   const personal = user?.kind === 'user' && user.role === 'usuario'
+  const targetMode = mode === 'aventura' ? 'descubridor' : 'aventura'
+  const changeMode = () => {
+    setMode(targetMode)
+    rememberMode(targetMode)
+    endModeChoice()
+    navigate(targetMode === 'aventura' ? (introSeen() ? '/aventura/juego' : '/aventura') : '/inicio', { replace: true })
+  }
   const [server, setServer] = useState<'checking' | 'ok' | 'error'>('checking')
   const [radius, setRadius] = useState(readNearbyRadius)
 
@@ -112,7 +121,7 @@ export function Settings({ language, onBack }: SettingsProps) {
   const cameraBadge = statusBadge('camera', cameraState)
 
   return (
-    <Page title={t('settings.title')} back onBack={onBack} settings={false} adventureSkin>
+    <Page title={t('settings.title')} back onBack={onBack} settings={false} adventureSkin className={mode === 'descubridor' ? 'paseo-settings' : undefined}>
       <SectionLabel>{t('settings.languageSection')}</SectionLabel>
       <section className="rounded-panel bg-surface p-4 shadow-raised ring-1 ring-hero-mist/80">
         <Link
@@ -204,9 +213,9 @@ export function Settings({ language, onBack }: SettingsProps) {
         <ListItem
           icon={RefreshCw}
           title={t('settings.changeMode')}
-          subtitle={mode ? t(getModeOption(mode).titleKey) : undefined}
-          to={personal ? '/inicio' : '/modo'}
-          onClick={personal ? startModeChoice : undefined}
+          subtitle={personal ? t(getModeOption(targetMode).titleKey) : mode ? t(getModeOption(mode).titleKey) : undefined}
+          to={personal ? undefined : '/modo'}
+          onClick={personal ? changeMode : undefined}
         />
         <ListItem icon={Download} title={t('settings.downloads')} to="/ajustes/descargas" />
         <ListItem icon={Palette} title={t('settings.components')} to="/componentes" />

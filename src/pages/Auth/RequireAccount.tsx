@@ -5,9 +5,9 @@ import { useAuth } from '../../context/useAuth'
 import { DEFAULT_PERSONAL_MODE, homePath, PERSONAL_MODES } from './destination'
 
 /**
- * Protege la app: sin sesión se vuelve al inicio; un alumno solo ve su pantalla de
- * acceso (su modo educativo llega después); si falta modo o es inválido se asigna el
- * modo personal guardado (o el por defecto) sin redirigir a /modo.
+ * Protege la app: sin sesión se vuelve al inicio; un alumno solo ve su bienvenida y su
+ * test (rutas /alumno, fuera de aquí); el modo educativo es solo de profesores. Si falta
+ * modo o es inválido se asigna el personal guardado (o el por defecto) sin ir a /modo.
  */
 export function RequireAccount() {
   const { user } = useAuth()

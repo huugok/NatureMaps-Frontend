@@ -99,6 +99,25 @@
     0 0 0 1px rgb(0 0 0 / 0.06),
     0 1px 2px rgb(0 0 0 / 0.05),
     0 6px 16px -6px rgb(0 0 0 / 0.08);
+  /* Modo educativo: pantalla blanca con un difuminado verde arriba y módulos con contorno resaltado. */
+  --color-edu-ink: #12312f;
+  --color-edu-green: #1f7a4d;
+  --color-edu-leaf: #4cb782;
+  --color-edu-line: #8fd0a8;
+  --color-edu-soft: #e3f5ea;
+  --color-edu-mint: #cbefd9;
+  --color-edu-deep: #165c3a;
+  --color-edu-muted: #3f6b52;
+  --color-edu-track: #cde5d6;
+  --color-edu-lilac: #e4dcfa;
+  --color-edu-lilac-ink: #4b2f9e;
+  --color-edu-amber: #fcebcb;
+  --color-edu-amber-ink: #6b3e00;
+  --color-edu-rose: #fde7f0;
+  --color-edu-rose-ink: #8a2150;
+  --color-edu-blue: #e1ecfb;
+  --color-edu-blue-ink: #1f4f96;
+  --shadow-edu: 0 6px 14px rgb(31 122 77 / 0.2);
   --shadow-catalog-card:
     0 6px 20px -4px rgb(142 192 194 / 0.28),
     0 2px 6px -1px rgb(0 0 0 / 0.04);
@@ -430,6 +449,27 @@
   backdrop-filter: blur(8px);
 }
 
+/* Botones de acceso rápido de Inicio con relieve suave como el selector Paseo/Aventura. */
+.home-pill-relief {
+  background: linear-gradient(180deg, var(--color-surface) 0%, oklch(0.97 0.018 190) 100%);
+  border: 1px solid oklch(0.48 0.095 205 / 0.22);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.95),
+    inset 0 -2px 0 oklch(0.48 0.095 205 / 0.08),
+    0 6px 16px -4px oklch(0.35 0.06 200 / 0.16),
+    0 2px 4px oklch(0.25 0.04 198 / 0.06);
+}
+
+.home-pill-relief:hover {
+  background: linear-gradient(180deg, var(--color-surface) 0%, oklch(0.955 0.025 188) 100%);
+}
+
+.home-pill-relief:active {
+  box-shadow:
+    inset 0 2px 4px oklch(0.35 0.06 200 / 0.12),
+    0 2px 6px oklch(0.25 0.04 198 / 0.12);
+}
+
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -583,6 +623,43 @@
   color: var(--color-surface);
   font-size: 9px;
   line-height: 1;
+}
+
+/* Estados de seguimiento de paradas (NM-20, PA3): completadas en turquesa,
+   siguiente parada destacada y pendientes atenuadas. */
+.route-stop__check {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-surface);
+  border-radius: 9999px;
+  background: var(--color-catalog-teal);
+  color: var(--color-surface);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.route-stop--discovered .route-stop__number {
+  background: var(--color-catalog-dark);
+}
+
+.route-stop--active {
+  transform: scale(1.15);
+  border-radius: 9999px;
+  box-shadow: 0 0 0 3px var(--color-accent), 0 2px 8px rgb(0 0 0 / 35%);
+}
+
+.route-stop--active .route-stop__number {
+  background: var(--color-accent);
+}
+
+.route-stop--pending {
+  opacity: 0.78;
 }
 
 /* Plantas del mapa (F03.1): hoja + nombre, distintas de la ubicación y del lugar buscado. */
@@ -1127,6 +1204,20 @@
 }
 .adv-skin input[type='range'] {
   accent-color: #29A5AA;
+}
+
+/* Ajustes de Paseo siguen la paleta azul del Inicio, no la paleta verde base. */
+.paseo-settings .bg-accent-soft {
+  background: rgb(0 174 190 / 0.12);
+}
+.paseo-settings .text-accent {
+  color: #008D9A;
+}
+.paseo-settings .bg-accent {
+  background: #00AEBE;
+}
+.paseo-settings input[type='range'] {
+  accent-color: #00AEBE;
 }
 
 /* El logo de acceso es blanco: en el modo aventura se tiñe de turquesa oscuro. */

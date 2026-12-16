@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authService from '../../services/auth'
+import * as educationService from '../../services/education'
 import { renderWithProviders, TEST_TEACHER, TEST_USER } from '../../test/renderWithProviders'
 import type { SessionUser, StudentUser } from '../../types/auth'
 import { useAuth } from '../../context/useAuth'
@@ -45,6 +46,7 @@ const screens = (
     <Route path="/" element={<HomeRedirect />} />
     <Route element={<RequireAccount />}>
       <Route path="/inicio" element={<InicioStub />} />
+      <Route path="/profesor" element={<p>Panel del profesor</p>} />
       <Route path="/modo" element={<p>Elegir modo</p>} />
     </Route>
   </Routes>
@@ -124,8 +126,7 @@ describe('acceso: inicio, modo y login', () => {
     fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profe@test.es' } })
     fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
-    expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
-    expect(screen.queryByText('Selector de modo')).not.toBeInTheDocument()
+    expect(await screen.findByText('Panel del profesor')).toBeInTheDocument()
     expect(prefs().mode).toBe('educativo')
     expect(updateMode).not.toHaveBeenCalled()
   })
@@ -139,7 +140,7 @@ describe('acceso: inicio, modo y login', () => {
     fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'profe@test.es' } })
     fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: 'secreta123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
-    expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(await screen.findByText('Panel del profesor')).toBeInTheDocument()
     expect(prefs().mode).toBe('educativo')
     expect(updateMode).not.toHaveBeenCalled()
     academicRender.unmount()
@@ -382,7 +383,7 @@ describe('registro', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/confirmar que eres profesor/i)
     fireEvent.click(screen.getByRole('checkbox', { name: /certifico que soy profesor/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-    expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(await screen.findByText('Panel del profesor')).toBeInTheDocument()
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ isTeacher: true }))
     expect(prefs().mode).toBe('educativo')
   })
@@ -433,6 +434,10 @@ describe('registro', () => {
 
 describe('acceso de alumnos', () => {
   beforeEach(() => {
+    vi.spyOn(educationService, 'fetchStudentTest').mockResolvedValue({
+      published: true, className: '4º ESO B', classCode: 'VLC2026', routeName: 'Ruta del Turia',
+      questions: [{ id: 1, type: 'true_false', prompt: '¿Las hojas hacen la fotosíntesis?', options: ['Verdadero', 'Falso'] }], result: null,
+    })
     localStorage.clear()
     // Guardar el modo en la cuenta no sale a la red en los tests.
     vi.spyOn(authService, 'updateMode').mockImplementation(async (mode) => ({ ...(mode === 'educativo' ? TEST_TEACHER : TEST_USER), mode }))
@@ -445,7 +450,7 @@ describe('acceso de alumnos', () => {
     expect(screen.getByRole('heading', { name: /acceso de alumnos/i })).toBeInTheDocument()
   })
 
-  it('con código y correo dados de alta muestra el acceso correcto y el aviso de próximamente', async () => {
+  it('con código y correo dados de alta muestra el acceso correcto y la entrada al test final', async () => {
     const studentLogin = vi.spyOn(authService, 'studentLogin').mockResolvedValue(STUDENT)
     renderAt('/alumno')
     fireEvent.change(screen.getByLabelText(/código de clase/i), { target: { value: 'vlc-2026' } })
@@ -454,7 +459,7 @@ describe('acceso de alumnos', () => {
     expect(await screen.findByRole('heading', { name: 'Inicio de sesión correcto' })).toBeInTheDocument()
     expect(studentLogin).toHaveBeenCalledWith('VLC2026', 'lucia@alumnos.es')
     expect(screen.getByText(/hola, lucía\. estás en la clase «4º eso b» \(vlc2026\)/i)).toBeInTheDocument()
-    expect(screen.getByText(/disponible próximamente/i)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Empezar el test' })).toBeInTheDocument()
   })
 
   it('si el correo no está en esa clase lo dice sin entrar', async () => {
