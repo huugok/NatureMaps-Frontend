@@ -43,7 +43,7 @@ import type { PlantPin } from '../../types/plant';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchGreenAreaPlants, fetchGreenAreas } from '../../services/greenAreas';
 import { fetchNearbyPois } from '../../services/pois';
-import { fetchSponsors } from '../../services/sponsors';
+import { fetchSponsors, SPONSORS_ENABLED } from '../../services/sponsors';
 import { addGreenAreasLayer } from './greenAreasLayer';
 import { addOfflineTileLayer } from './offlineTileLayer';
 import { OfflineSavedToast, OfflineZoneCard } from '../../components/OfflineZone';
@@ -1341,6 +1341,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   // Comercios patrocinadores: se piden una vez (viven en las rutas) y se pintan
   // como los POIs, pero en rosa/morado y sin ficha: solo su etiqueta al tocar.
   useEffect(() => {
+    if (!SPONSORS_ENABLED) return;
     const controller = new AbortController();
     fetchSponsors(controller.signal)
       .then(setSponsors)
@@ -1349,6 +1350,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   }, []);
 
   useEffect(() => {
+    if (!SPONSORS_ENABLED) return;
     const map = mapRef.current;
     if (!map) return;
     const paint = () => {
