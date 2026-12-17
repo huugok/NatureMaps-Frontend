@@ -454,12 +454,15 @@
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
+/* `backwards` (sin `forwards`) para que al terminar la entrada no quede un
+   `transform` activo que atrape los `position: fixed` (modales, compañero, menú)
+   dentro del contenedor con scroll en lugar del marco `.app-frame`. */
 .tab-panel-enter {
-  animation: tab-panel-enter 200ms var(--ease-out-ui) both;
+  animation: tab-panel-enter 200ms var(--ease-out-ui) backwards;
 }
 
 @keyframes preview-backdrop-in {

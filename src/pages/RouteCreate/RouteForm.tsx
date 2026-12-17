@@ -11,7 +11,7 @@ import { isUnreachable } from '../../services/offlineError';
 import { fetchNearbyPois } from '../../services/pois';
 import { createRoute, removeRoute, saveRoute } from '../../services/routes';
 import type { RouteDetail, RouteStop } from '../../services/routes';
-import { fetchSponsors } from '../../services/sponsors';
+import { fetchSponsors, SPONSORS_ENABLED } from '../../services/sponsors';
 import { RouteMap } from '../RouteDetail/RouteMap';
 import {
   addPoint,
@@ -82,7 +82,7 @@ export function RouteForm({ mode, initialRoute, onSaved, onDeleted, onCancel }: 
       const [poisRes, treesRes, sponsorsRes] = await Promise.allSettled([
         fetchNearbyPois({ latitude: anchor.latitude, longitude: anchor.longitude, radius: 10_000, limit: 1000, lang }, controller.signal),
         fetchNearbyTrees({ latitude: anchor.latitude, longitude: anchor.longitude, radius: 10_000, limit: 2000, lang }, controller.signal),
-        fetchSponsors(controller.signal),
+        SPONSORS_ENABLED ? fetchSponsors(controller.signal) : Promise.resolve([]),
       ]);
       if (controller.signal.aborted) return;
 

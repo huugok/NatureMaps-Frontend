@@ -12,8 +12,6 @@ export interface CameraPermissionDeniedProps {
 }
 
 export const CameraPermissionDenied: React.FC<CameraPermissionDeniedProps> = ({
-  mode,
-  onModeChange,
   onOpenSettings,
   onSelectFromGallery,
   onBack,
@@ -30,31 +28,6 @@ export const CameraPermissionDenied: React.FC<CameraPermissionDeniedProps> = ({
         >
           <ArrowLeft size={20} strokeWidth={2.2} />
         </button>
-
-        <div className="inline-flex items-center rounded-full border border-white/15 bg-black/25 p-1 text-caption font-medium">
-          <button
-            type="button"
-            onClick={() => onModeChange('planta')}
-            className={`min-h-10 cursor-pointer rounded-full px-3 transition duration-150 ${
-              mode === 'planta'
-                ? 'bg-surface font-bold text-ink shadow-xs'
-                : 'text-white/80 hover:text-white'
-            }`}
-          >
-            {t('camera.modePlant')}
-          </button>
-          <button
-            type="button"
-            onClick={() => onModeChange('monumento')}
-            className={`min-h-10 cursor-pointer rounded-full px-3 transition duration-150 ${
-              mode === 'monumento'
-                ? 'bg-surface font-bold text-ink shadow-xs'
-                : 'text-white/80 hover:text-white'
-            }`}
-          >
-            {t('camera.modeMonument')}
-          </button>
-        </div>
 
         <div className="w-11" />
       </div>

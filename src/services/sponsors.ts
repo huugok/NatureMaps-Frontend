@@ -11,6 +11,9 @@ export interface Sponsor {
   longitude: number;
 }
 
+/** Paradas patrocinadas dormidas temporalmente en el mapa principal y el creador de rutas. */
+export const SPONSORS_ENABLED = false;
+
 const TTL_MS = 60 * 60 * 1000;
 
 export async function fetchSponsors(signal?: AbortSignal): Promise<Sponsor[]> {

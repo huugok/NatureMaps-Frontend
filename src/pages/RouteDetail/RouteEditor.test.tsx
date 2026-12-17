@@ -11,7 +11,7 @@ import { RouteEditor } from './RouteEditor'
 
 vi.mock('../../services/pois', () => ({ fetchNearbyPois: vi.fn() }))
 vi.mock('../../services/nearby', () => ({ fetchNearbyTrees: vi.fn() }))
-vi.mock('../../services/sponsors', () => ({ fetchSponsors: vi.fn() }))
+vi.mock('../../services/sponsors', () => ({ fetchSponsors: vi.fn(), SPONSORS_ENABLED: false }))
 vi.mock('../../services/routes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/routes')>()
   return { ...actual, saveRoute: vi.fn(), removeRoute: vi.fn() }

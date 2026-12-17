@@ -45,14 +45,12 @@ describe('CameraScreen Component', () => {
     ).toBeInTheDocument();
   });
 
-  it('allows toggling between Planta and Monumento o calle in the denied state', async () => {
+  it('hides the Planta / Monumento o calle toggle in the denied state', async () => {
     render(<MemoryRouter><CameraScreen onClose={vi.fn()} /></MemoryRouter>);
 
     fireEvent.click(await screen.findByRole('button', { name: /^no permitir cámara$/i }));
 
-    const monumentoBtn = screen.getByRole('button', { name: /monumento o calle/i });
-    fireEvent.click(monumentoBtn);
-    expect(monumentoBtn).toHaveClass('font-bold');
+    expect(screen.queryByRole('button', { name: /monumento o calle/i })).not.toBeInTheDocument();
   });
 
   it('transitions to active camera view when permission is allowed', async () => {
