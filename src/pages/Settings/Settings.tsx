@@ -13,11 +13,11 @@ import { introSeen } from '../Adventure'
 import { formatDistance } from '../../i18n/format'
 import { checkHealth } from '../../services/api'
 import {
-  NEARBY_RADIUS_MAX,
-  NEARBY_RADIUS_MIN,
-  NEARBY_RADIUS_STEP,
+  NEARBY_RADIUS_SLIDER_MAX,
+  nearbyRadiusToSlider,
   readNearbyRadius,
   saveNearbyRadius,
+  sliderToNearbyRadius,
 } from '../../services/nearby'
 import { readBrowserPermission, type PermissionState } from '../../services/browserPermissions'
 import { isPermissionEnabled } from '../../services/permissionPreferences'
@@ -231,12 +231,13 @@ export function Settings({ language, onBack }: SettingsProps) {
         <input
           id="nearby-radius"
           type="range"
-          min={NEARBY_RADIUS_MIN}
-          max={NEARBY_RADIUS_MAX}
-          step={NEARBY_RADIUS_STEP}
-          value={radius}
+          aria-valuetext={formatDistance(radius, language)}
+          min={0}
+          max={NEARBY_RADIUS_SLIDER_MAX}
+          step={1}
+          value={nearbyRadiusToSlider(radius)}
           onChange={(event) => {
-            const value = Number(event.target.value)
+            const value = sliderToNearbyRadius(Number(event.target.value))
             setRadius(value)
             saveNearbyRadius(value)
           }}

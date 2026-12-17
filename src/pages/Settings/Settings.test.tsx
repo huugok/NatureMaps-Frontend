@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readBrowserPermission } from '../../services/browserPermissions'
 import { checkHealth } from '../../services/api'
+import { nearbyRadiusToSlider } from '../../services/nearby'
 import { renderWithProviders, TEST_TEACHER } from '../../test/renderWithProviders'
 import { Settings } from './Settings'
 
@@ -108,13 +109,13 @@ describe('Settings', () => {
     renderWithProviders(<Settings language="es" onBack={onBack} />)
 
     const slider = screen.getByLabelText('Radio para mostrar plantas cercanas (excepto en modo aventura)')
-    expect(slider).toHaveValue('1000')
+    expect(slider).toHaveValue(String(nearbyRadiusToSlider(1000)))
     expect(screen.getByText('1 km')).toBeInTheDocument()
 
-    fireEvent.change(slider, { target: { value: '2500' } })
+    fireEvent.change(slider, { target: { value: String(nearbyRadiusToSlider(2000)) } })
 
-    expect(localStorage.getItem('naturemaps:radius')).toBe('2500')
-    expect(screen.getByText('2,5 km')).toBeInTheDocument()
+    expect(localStorage.getItem('naturemaps:radius')).toBe('2000')
+    expect(screen.getByText('2 km')).toBeInTheDocument()
   })
 
   it('recupera el radio guardado y lo muestra formateado', async () => {
@@ -122,7 +123,7 @@ describe('Settings', () => {
     vi.mocked(checkHealth).mockResolvedValue(true)
     renderWithProviders(<Settings language="es" onBack={onBack} />)
 
-    expect(screen.getByLabelText('Radio para mostrar plantas cercanas (excepto en modo aventura)')).toHaveValue('700')
+    expect(screen.getByLabelText('Radio para mostrar plantas cercanas (excepto en modo aventura)')).toHaveValue(String(nearbyRadiusToSlider(700)))
     expect(screen.getByText('700 m')).toBeInTheDocument()
     await screen.findByText('Conectado')
   })

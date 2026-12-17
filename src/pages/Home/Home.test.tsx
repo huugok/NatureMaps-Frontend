@@ -87,12 +87,12 @@ describe('Home', () => {
     expect(JSON.parse(localStorage.getItem('naturemaps:prefs') ?? '{}').mode).toBe('aventura')
   })
 
-  it('eligiendo modo (tras el login o «Cambiar de modo») muestra el selector aunque el modo guardado sea aventura, sin ninguno marcado', () => {
+  it('eligiendo modo (tras el login o «Cambiar de modo») muestra el selector aunque el modo guardado sea aventura, con Paseo marcado por defecto', () => {
     setMode('aventura')
     renderChoosing()
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hola, miles de plantas te están esperando')
-    expect(screen.getByRole('button', { name: 'Paseo' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Paseo' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Aventura' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByText('Intro aventura')).not.toBeInTheDocument()
   })

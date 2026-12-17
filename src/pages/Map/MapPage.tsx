@@ -11,12 +11,12 @@ import { formatDistance, formatDuration, repairTextEncoding } from '../../i18n/f
 import {
   effectiveNearbyRadius,
   fetchNearbyTrees,
-  NEARBY_RADIUS_MAX,
-  NEARBY_RADIUS_MIN,
-  NEARBY_RADIUS_STEP,
+  NEARBY_RADIUS_SLIDER_MAX,
+  nearbyRadiusToSlider,
   readNearbyRadius,
   saveNearbyRadius,
   saveNearbyTreesCache,
+  sliderToNearbyRadius,
 } from '../../services/nearby';
 import { RouteUnavailableOfflineError, fetchRouteAccess, fetchRouteDetail } from '../../services/routes';
 import type { RouteAccess, RouteDetail } from '../../services/routes';
@@ -51,7 +51,7 @@ import type { GreenAreasLayer } from './greenAreasLayer';
 import { readDiscoveredZones, subscribeDiscoveredZones } from '../Adventure/discoveredZones';
 import { addParkMarkers, clusterPlantsByPark } from './parkClusters';
 import type { GreenArea } from '../../types/greenArea';
-import { addPlantMarkersProgressively } from './plantMarkers';
+import { addPlantMarkersProgressively, createPoiIcon } from './plantMarkers';
 import { addRouteOverlay, createSponsorStopIcon, fitRouteBounds, routeStopToPlantPin } from './routeOverlay';
 
 const VALENCIA: Coordinates = { latitude: 39.4699, longitude: -0.3763 };
@@ -865,6 +865,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   }, [locationPermission, locatedPosition, radius]);
 
   // El círculo azul y el punto de ubicación solo salen con GPS.
+  // Si al entrar al mapa la ubicación está activada, centramos en cuanto llega.
   useEffect(() => {
     if (locatedPosition === null) {
       userMarkerRef.current?.remove();
@@ -873,7 +874,14 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       searchAreaCircleRef.current = null;
       return;
     }
+    currentPositionRef.current = locatedPosition;
+    setUserCoords(locatedPosition);
     drawUser(locatedPosition);
+    const map = mapRef.current;
+    if (map && followUserRef.current) {
+      followUserRef.current = false;
+      map.setView([locatedPosition.latitude, locatedPosition.longitude], Math.max(map.getZoom(), 16), { animate: true });
+    }
   }, [locatedPosition, drawUser]);
 
   // Etiquetas de plantas junto al icono solo a partir del zoom de la UT 908.
@@ -1248,13 +1256,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       .filter((poi) => bounds.contains([poi.lat, poi.lon]))
       .filter((poi) => locatedPosition === null || metersBetween(locatedPosition, { latitude: poi.lat, longitude: poi.lon }) <= radius);
 
-    const landmarkSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>';
-    const makePoiIcon = (count: number) => L.divIcon({
-      className: 'poi-icon',
-      html: `<span class="poi-pin"><span class="poi-pin__icon">${landmarkSvg}</span>${count > 1 ? `<span class="plant-pin__count">${count}</span>` : ''}</span>`,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
-    });
+    const makePoiIcon = (count: number) => createPoiIcon(count);
 
     type PoiCluster = { lat: number; lon: number; items: typeof visiblePois };
     let clusters: PoiCluster[];
@@ -2140,44 +2142,27 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         <div
           role="dialog"
           aria-label={t('settings.mapRadius')}
-          className="preview-card-down catalog-nav-glass absolute top-20 inset-x-4 z-[1065] mx-auto max-w-[360px] rounded-3xl px-4 py-3.5 text-catalog-dark"
+          className="preview-card-down catalog-nav-glass absolute top-[calc(env(safe-area-inset-top,0px)+var(--app-top-inset)+84px)] inset-x-4 z-[1065] mx-auto flex max-w-[340px] items-center gap-3 rounded-full px-4 py-3 text-catalog-dark"
         >
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="map-nearby-radius" className="text-small font-semibold text-catalog-dark">
-              {t('settings.mapRadius')}
-            </label>
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-full bg-catalog-teal/15 px-2.5 py-0.5 text-caption font-bold tabular-nums whitespace-nowrap text-catalog-dark">
-                {formatDistance(radius, lang)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setRadiusOpen(false)}
-                aria-label={t('map.exploreClose')}
-                className="grid size-7 place-items-center rounded-full text-catalog-dark/80 transition hover:bg-catalog-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
-              >
-                <X size={15} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
           <input
             id="map-nearby-radius"
             type="range"
-            min={NEARBY_RADIUS_MIN}
-            max={NEARBY_RADIUS_MAX}
-            step={NEARBY_RADIUS_STEP}
-            value={sliderRadius}
+            aria-label={t('settings.mapRadius')}
+            aria-valuetext={formatDistance(radius, lang)}
+            min={0}
+            max={NEARBY_RADIUS_SLIDER_MAX}
+            step={1}
+            value={nearbyRadiusToSlider(sliderRadius)}
             onChange={(event) => {
-              const value = Number(event.target.value);
+              const value = sliderToNearbyRadius(Number(event.target.value));
               setSliderRadius(value);
               saveNearbyRadius(value);
             }}
-            className="mt-3 w-full accent-catalog-teal"
+            className="w-full accent-catalog-teal outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
           />
-          <div className="mt-1 flex justify-between text-[11px] font-medium tabular-nums text-catalog-dark/70">
-            <span>{formatDistance(NEARBY_RADIUS_MIN, lang)}</span>
-            <span>{formatDistance(NEARBY_RADIUS_MAX, lang)}</span>
-          </div>
+          <span className="shrink-0 text-small font-bold tabular-nums whitespace-nowrap text-catalog-dark">
+            {formatDistance(radius, lang)}
+          </span>
         </div>
       )}
 

@@ -15,6 +15,7 @@ import { useAdventureFeedback } from './useAdventureFeedback'
 import { Avatar } from './Avatar'
 import { EnergyChip } from './EnergyChip'
 import { NearbyCard } from './NearbyCard'
+import { Companion } from './Companion'
 import { SeedPacks } from './SeedPacks'
 import { useNearbyTarget } from './useNearbyTarget'
 import type { NearbyNudge } from './nudges'
@@ -261,6 +262,7 @@ function AdventureHomeView({ state, onChange, nearby }: { state: AdventureState;
         </section>
       )}
       {state.capturesEnabled && guide === null && <NearbyCard nearby={fakeNearby ?? nearby} />}
+      <Companion key={fakeNearby?.speciesId ?? 'real'} nearby={fakeNearby ?? nearby} />
       {state.capturesEnabled && state.seeds && guide === null && <SeedPacks seeds={state.seeds} onChange={onChange} />}
 
       <GuideSection step={2} active={guide}>
@@ -443,7 +445,7 @@ function GuideBubble({ step, form, onNext, onSkip }: { step: number; form: Title
   return (
     <>
       <div aria-hidden="true" className="fixed inset-0 z-[1250] bg-[#12393A]/40" />
-      <div role="dialog" aria-modal="true" aria-label={t('adv.guide.label')} className="fixed inset-x-4 bottom-6 z-[1270] rounded-card bg-surface p-5 text-ink shadow-float">
+      <div role="dialog" aria-modal="true" aria-label={t('adv.guide.label')} className="fixed inset-x-4 bottom-[calc(max(16px,env(safe-area-inset-bottom,0px)+8px)+68px)] z-[1270] rounded-card bg-surface p-5 text-ink shadow-float">
         <p className="text-body">{step === 2 ? formText('guide2', lang, form) : t(`adv.guide.${step}` as Parameters<typeof t>[0])}</p>
         <div className="mt-4 flex items-center gap-3">
           <span className="text-caption font-bold text-muted">{t('adv.guide.step', { n: step, total: GUIDE_STEPS })}</span>

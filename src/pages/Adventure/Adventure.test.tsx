@@ -225,13 +225,13 @@ describe('modo aventura', () => {
     expect(calls.find((c) => c.path === '/aventura/pruebas')?.body).toEqual({ action: 'ruta' })
   })
 
-  it('el panel de pruebas simula el aviso de planta cercana sin murciélago flotante', async () => {
+  it('el panel de pruebas simula el aviso de planta cercana con el murciélago compañero', async () => {
     const state = makeState({ testTools: true, capturesEnabled: true })
     stubBackend({ 'GET /aventura/estado': () => state })
     renderAt('/aventura/juego')
     fireEvent.click(await screen.findByRole('button', { name: 'Probar aviso de planta cercana' }))
     expect(await screen.findByText(/120\s*m/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /murciélago/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /murciélago/i })).toBeInTheDocument()
   })
 
   it('la caza de prueba avisa cuando el backend dice que no queda energía', async () => {

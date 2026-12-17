@@ -20,7 +20,7 @@ export const CameraPermissionDenied: React.FC<CameraPermissionDeniedProps> = ({
 }) => {
   const { t } = useApp();
   return (
-    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#3c3e3d] p-5 pt-[max(32px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] text-white">
+    <div className="relative flex h-full w-full flex-col justify-between overflow-y-auto overscroll-contain bg-[#3c3e3d] px-5 pt-[max(32px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] pb-[calc(max(16px,env(safe-area-inset-bottom,0px)+8px)+68px)] text-white">
       <div className="relative z-10 flex w-full items-center justify-between">
         <button
           type="button"
@@ -87,7 +87,7 @@ export const CameraPermissionDenied: React.FC<CameraPermissionDeniedProps> = ({
         </div>
       </div>
 
-      <div className="relative z-10 flex items-center justify-center pb-4 pt-2">
+      <div className="relative z-10 flex items-center justify-center pt-3">
         <div
           aria-hidden="true"
           className="size-16 cursor-not-allowed rounded-full border-2 border-white/25 bg-white/10 opacity-45"

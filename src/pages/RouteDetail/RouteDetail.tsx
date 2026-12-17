@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Footprints, Heart, MapPin, RotateCcw, Route as RouteIcon } from 'lucide-react';
+import { Footprints, Heart, Landmark, MapPin, RotateCcw, Route as RouteIcon } from 'lucide-react';
 import { OfflineRouteCard, SavedStopCards } from '../../components/OfflineRoute';
 import { Page } from '../../components/Page';
 import { Badge } from '../../components/ui/Badge';
@@ -340,12 +340,34 @@ export function RouteDetail({ onOpenStop }: RouteDetailProps = {}) {
               const label = (
                 <>
                   <span
-                    className={`grid size-6 shrink-0 place-items-center rounded-full text-caption font-bold text-on-accent ${isActive ? 'ring-2 ring-accent ring-offset-1' : ''}`}
-                    style={{ backgroundColor: badgeColor }}
+                    className={`relative grid size-7 shrink-0 place-items-center rounded-full ${isActive ? 'ring-2 ring-accent ring-offset-1' : ''}`}
                     data-stop-state={stopState}
                     aria-hidden
                   >
-                    {isDiscovered ? '✓' : index + 1}
+                    {stop.kind === 'planta' ? (
+                      <span className="plant-pin__icon">
+                        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                          <path d="M20 4C10 4 4 9 4 16c0 1.5.4 2.9 1.1 4C6.5 14 11 11 16 10c-4 2-7 5-8.5 10.5C16 20 20 13 20 4Z" fill="currentColor" />
+                        </svg>
+                      </span>
+                    ) : stop.kind === 'sponsor' ? (
+                      <span
+                        className="grid size-7 place-items-center rounded-full border-2 border-surface text-caption font-bold text-on-accent shadow-sm"
+                        style={{ backgroundColor: badgeColor }}
+                      >
+                        ★
+                      </span>
+                    ) : (
+                      <span className="poi-pin__icon">
+                        <Landmark size={14} strokeWidth={2.2} aria-hidden="true" />
+                      </span>
+                    )}
+                    <span
+                      className="absolute -top-1 -right-1 grid min-w-4 h-4 place-items-center rounded-full px-1 text-[10px] leading-none font-bold text-on-accent shadow-sm"
+                      style={{ backgroundColor: isDiscovered ? 'var(--color-catalog-teal)' : 'var(--color-ink)' }}
+                    >
+                      {isDiscovered ? '✓' : index + 1}
+                    </span>
                   </span>
                   <span className="min-w-0 flex-1 text-balance break-words">
                     {stop.name}

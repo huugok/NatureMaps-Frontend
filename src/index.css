@@ -412,28 +412,6 @@
   transform: translateX(100%);
 }
 
-/* Recién entrada o al cambiar de modo: ninguna opción marcada, sin la pastilla de cristal. */
-.hero-segment[data-mode='none']::before {
-  opacity: 0;
-}
-
-/* Sin ninguna opción marcada, el interruptor late suave para invitar a elegir. */
-@media (prefers-reduced-motion: no-preference) {
-  .hero-segment[data-mode='none'] {
-    animation: hero-segment-invite 2.4s ease-in-out infinite;
-  }
-}
-
-@keyframes hero-segment-invite {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.04);
-  }
-}
-
 .hero-segment button {
   position: relative;
   z-index: 1;
@@ -715,18 +693,6 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-}
-
-/* El icono base del POI se clona dentro de `.route-stop`, así que la regla
-   `.route-stop-icon span` ya no alcanza: se reaplica aquí con los mismos
-   colores que el mapa principal. */
-.route-stop--poi > span:first-child {
-  position: absolute;
-  inset: 4px;
-  border: 2px solid #8b5e20;
-  border-radius: 9999px;
-  background: #c58a31;
-  box-shadow: 0 1px 5px rgb(0 0 0 / 35%);
 }
 
 .route-stop-icon--sponsor {

@@ -50,6 +50,66 @@ export function createPlantIcon(pin: PlantPin): L.DivIcon {
   });
 }
 
+function landmarkIcon(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  const lines: Array<[string, string, string, string]> = [
+    ['3', '22', '21', '22'],
+    ['6', '18', '6', '11'],
+    ['10', '18', '10', '11'],
+    ['14', '18', '14', '11'],
+    ['18', '18', '18', '11'],
+  ];
+  for (const [x1, y1, x2, y2] of lines) {
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('x1', x1);
+    line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2);
+    line.setAttribute('y2', y2);
+    svg.appendChild(line);
+  }
+  const roof = document.createElementNS(SVG_NS, 'polygon');
+  roof.setAttribute('points', '12 2 20 7 4 7');
+  svg.appendChild(roof);
+  return svg;
+}
+
+/**
+ * Icono de un monumento/POI del mapa: círculo ocre con icono de monumento y,
+ * si agrupa varios POIs cercanos, pastilla con el recuento.
+ */
+export function createPoiIcon(count = 1): L.DivIcon {
+  const root = document.createElement('span');
+  root.className = 'poi-pin';
+
+  const badge = document.createElement('span');
+  badge.className = 'poi-pin__icon';
+  badge.appendChild(landmarkIcon());
+  root.append(badge);
+
+  if (count > 1) {
+    const countEl = document.createElement('span');
+    countEl.className = 'plant-pin__count';
+    countEl.textContent = String(count);
+    root.append(countEl);
+  }
+
+  return L.divIcon({
+    className: 'poi-icon',
+    html: root,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
 /** Dibuja las plantas en una capa propia y devuelve la capa. `popupFor` permite
  * añadir un popup por marcador (vía cercanas: nombre y distancia) y
  * `onOpenPlant` responde al toque de un marcador: abre su ficha (F03.1) y, en
@@ -74,7 +134,7 @@ export function addPlantMarkersProgressively(
         icon: createPlantIcon(pin), title: pin.displayName, alt: pin.displayName,
       });
       const popup = popupFor?.(pin);
-      if (popup) marker.bindPopup(popup, { closeButton: false, autoPan: false });
+      if (!onOpenPlant && popup) marker.bindPopup(popup, { closeButton: false, autoPan: false });
       if (onOpenPlant) marker.on('click', () => {
         const hasFicha = onOpenPlant(pin);
         if (!hasFicha && popup) marker.bindPopup(popup, { closeButton: false, autoPan: false }).openPopup();
