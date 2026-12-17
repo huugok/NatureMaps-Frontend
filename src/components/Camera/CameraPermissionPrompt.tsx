@@ -17,7 +17,7 @@ export const CameraPermissionPrompt: React.FC<CameraPermissionPromptProps> = ({
 }) => {
   const { t } = useApp();
   return (
-    <div className="flex h-full w-full flex-col justify-between bg-[#3c3e3d] p-5 pt-[max(32px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] text-white overflow-y-auto overscroll-contain">
+    <div className="flex h-full w-full flex-col justify-between bg-[#3c3e3d] px-5 pt-[max(32px,calc(env(safe-area-inset-top)+var(--app-top-inset)))] pb-[calc(max(16px,env(safe-area-inset-bottom,0px)+8px)+68px)] text-white overflow-y-auto overscroll-contain">
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -78,7 +78,7 @@ export const CameraPermissionPrompt: React.FC<CameraPermissionPromptProps> = ({
         </button>
       </div>
 
-      <div className="relative flex items-center justify-center pb-4 pt-2">
+      <div className="relative flex items-center justify-center pt-3">
         <div
           aria-hidden="true"
           className="size-16 rounded-full bg-white/95 opacity-85 ring-4 ring-hero-mist/80"

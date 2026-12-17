@@ -47,6 +47,23 @@ export const DEFAULT_NEARBY_RADIUS = NEARBY_RADIUS_AVENTURA;
 export const NEARBY_RADIUS_MIN = 100;
 export const NEARBY_RADIUS_MAX = 10000;
 export const NEARBY_RADIUS_STEP = 100;
+export const NEARBY_RADIUS_SLIDER_MAX = 100;
+
+/** Convierte una posición lineal (0–100) en un radio en metros usando escala logarítmica. */
+export function sliderToNearbyRadius(position: number): number {
+  const t = Math.min(1, Math.max(0, position / NEARBY_RADIUS_SLIDER_MAX));
+  const raw = NEARBY_RADIUS_MIN * Math.pow(NEARBY_RADIUS_MAX / NEARBY_RADIUS_MIN, t);
+  const step = raw < 1000 ? 100 : raw < 3000 ? 200 : raw < 5000 ? 500 : 1000;
+  const snapped = Math.round(raw / step) * step;
+  return Math.min(NEARBY_RADIUS_MAX, Math.max(NEARBY_RADIUS_MIN, snapped));
+}
+
+/** Convierte un radio en metros a su posición (0–100) en el deslizador logarítmico. */
+export function nearbyRadiusToSlider(meters: number): number {
+  const clamped = Math.min(NEARBY_RADIUS_MAX, Math.max(NEARBY_RADIUS_MIN, meters));
+  const ratio = Math.log(clamped / NEARBY_RADIUS_MIN) / Math.log(NEARBY_RADIUS_MAX / NEARBY_RADIUS_MIN);
+  return Math.round(ratio * NEARBY_RADIUS_SLIDER_MAX);
+}
 
 /** Radio de cercanas según el modo: aventura fijo, resto el del deslizador. */
 export function effectiveNearbyRadius(mode: Mode | null, sliderRadius: number): number {

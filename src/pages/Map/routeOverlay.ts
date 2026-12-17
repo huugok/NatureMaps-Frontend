@@ -3,7 +3,7 @@ import L from 'leaflet';
 import type { StopProgressState } from '../../services/routeProgress';
 import type { RouteDetail, RouteStop } from '../../services/routes';
 import type { PlantPin } from '../../types/plant';
-import { createPlantIcon } from './plantMarkers';
+import { createPlantIcon, createPoiIcon } from './plantMarkers';
 
 // Dibujo del recorrido de una ruta sobre cualquier mapa Leaflet (la ficha de la
 // ruta y el mapa principal comparten el mismo código). El recorrido llega
@@ -17,14 +17,9 @@ import { createPlantIcon } from './plantMarkers';
 
 export const ROUTE_LINE_COLOR = 'var(--color-catalog-dark)';
 
-/** Icono de una parada de POI: punto de la paleta, sin hoja ni etiqueta. */
+/** Icono de una parada de POI: mismo marcador de monumento que el mapa principal. */
 export function createPoiStopIcon(): L.DivIcon {
-  return L.divIcon({
-    className: 'route-stop-icon',
-    html: '<span aria-hidden="true"></span>',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
-  });
+  return createPoiIcon(1);
 }
 
 /** Icono de una parada patrocinada: mismo punto que el POI pero en rosa/morado. */

@@ -296,6 +296,10 @@ export function Home() {
     setActiveRoute(index)
   }
 
+  const visualMode = picked ?? (choosingMode ? 'descubridor' : mode)
+  const paseoSelected = visualMode === 'descubridor'
+  const aventuraSelected = visualMode === 'aventura'
+
   return (
     <div className="flex min-h-full flex-col bg-surface">
       <section
@@ -309,23 +313,23 @@ export function Home() {
             <p className={`text-small font-semibold ${heroText}`}>{heroDate}</p>
             <p className={`mt-0.5 text-small ${heroSubtext}`}>{placeLabel ?? t('home.hero.city')}</p>
           </div>
-          <div role="group" aria-label={t('home.hero.modeGroup')} data-mode={picked ?? (choosingMode ? 'none' : mode)} className="hero-segment flex shrink-0 items-center rounded-full p-1">
+          <div role="group" aria-label={t('home.hero.modeGroup')} data-mode={visualMode} className="hero-segment flex shrink-0 items-center rounded-full p-1">
             <button
               type="button"
-              aria-pressed={picked ? picked === 'descubridor' : !choosingMode && mode === 'descubridor'}
+              aria-pressed={paseoSelected}
               onClick={() => chooseMode('descubridor')}
               className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                (picked ? picked === 'descubridor' : !choosingMode && mode === 'descubridor') ? 'font-semibold text-hero-ink' : heroSubtext
+                paseoSelected ? 'font-semibold text-hero-ink' : heroSubtext
               }`}
             >
               {t('home.hero.paseo')}
             </button>
             <button
               type="button"
-              aria-pressed={picked === 'aventura' || (!choosingMode && mode === 'aventura')}
+              aria-pressed={aventuraSelected}
               onClick={() => chooseMode('aventura')}
               className={`flex min-h-8 w-[88px] items-center rounded-full text-small outline-none focus-visible:ring-2 focus-visible:ring-on-accent ${
-                (picked ? picked === 'aventura' : !choosingMode && mode === 'aventura') ? 'font-semibold text-[#144c34]' : heroSubtext
+                aventuraSelected ? 'font-semibold text-[#144c34]' : heroSubtext
               }`}
             >
               {t('home.hero.aventura')}
