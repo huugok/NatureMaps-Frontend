@@ -10,7 +10,7 @@ import { LegalSheet, type LegalDoc } from './LegalSheet'
 import { authErrorMessage, focusFirstInvalid } from './authErrors'
 import { signInDestination, type AuthScope } from './destination'
 
-type Field = 'name' | 'email' | 'password' | 'confirm' | 'terms'
+type Field = 'name' | 'email' | 'password' | 'confirm' | 'teacher' | 'terms'
 
 export interface RegisterPageProps {
   /** En Académico se pide certificar que se es profesor; en Personal, no. */
@@ -55,10 +55,11 @@ export function RegisterPage({ scope }: RegisterPageProps) {
     else if (password.length < PASSWORD_MIN_LENGTH) errors.password = t('auth.error.passwordShort')
     if (confirm.length === 0) errors.confirm = t('auth.error.required')
     else if (confirm !== password) errors.confirm = t('auth.error.passwordMismatch')
+    if (academic && !isTeacher) errors.teacher = t('auth.register.teacherRequired')
     if (!acceptTerms) errors.terms = t('auth.register.termsRequired')
     setFieldErrors(errors)
-    setError(academic && !isTeacher ? t('auth.register.teacherRequired') : null)
-    if (Object.values(errors).some(Boolean) || (academic && !isTeacher)) return setAttempt((n) => n + 1)
+    setError(null)
+    if (Object.values(errors).some(Boolean)) return setAttempt((n) => n + 1)
     setSending(true)
     try {
       const user = await register({ name: name.trim(), email: email.trim(), password, isTeacher: academic && isTeacher, acceptTerms })
@@ -114,6 +115,7 @@ export function RegisterPage({ scope }: RegisterPageProps) {
           type="password"
           name="new-password"
           autoComplete="new-password"
+          placeholder={t('auth.passwordPlaceholder')}
           revealable
           hint={t('auth.passwordHint')}
           value={password}
@@ -130,6 +132,7 @@ export function RegisterPage({ scope }: RegisterPageProps) {
           type="password"
           name="confirm-password"
           autoComplete="new-password"
+          placeholder={t('auth.passwordConfirmPlaceholder')}
           revealable
           value={confirm}
           error={fieldErrors.confirm}
@@ -141,7 +144,15 @@ export function RegisterPage({ scope }: RegisterPageProps) {
         />
 
         {academic && (
-          <AuthCheckbox checked={isTeacher} onChange={setIsTeacher} hint={t('auth.register.teacherHint')}>
+          <AuthCheckbox
+            checked={isTeacher}
+            error={fieldErrors.teacher}
+            onChange={(checked) => {
+              setIsTeacher(checked)
+              clearFieldError('teacher')
+            }}
+            hint={t('auth.register.teacherHint')}
+          >
             {t('auth.register.teacher')}
           </AuthCheckbox>
         )}
@@ -154,7 +165,7 @@ export function RegisterPage({ scope }: RegisterPageProps) {
             clearFieldError('terms')
           }}
         >
-          <span className="text-[16px] leading-snug">
+          <span>
             {t('auth.register.acceptPrefix')}
             <LegalLink onClick={() => setLegalDoc('terms')}>{t('auth.register.termsLink')}</LegalLink>
             {t('auth.register.acceptMiddle')}

@@ -334,11 +334,10 @@ describe('Home', () => {
     expect(screen.getByText('Juego aventura')).toBeInTheDocument()
   })
 
-  it('el botón «Modo juego» de la tarjeta de aventura entra en el juego', async () => {
+  it('al elegir modo conserva el aspecto de Paseo y no muestra la tarjeta de modo aventura', () => {
     setMode('aventura')
     renderChoosing()
-    expect(screen.getByRole('link', { name: /escanear ahora/i })).toHaveAttribute('href', '/escanear')
-    fireEvent.click(screen.getByRole('button', { name: 'Modo juego' }))
-    expect(await screen.findByText(/(Intro|Juego) aventura/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Portada de Inicio' })).toHaveAttribute('data-mode', 'descubridor')
+    expect(screen.queryByRole('button', { name: 'Modo juego' })).not.toBeInTheDocument()
   })
 })

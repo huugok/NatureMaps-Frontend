@@ -8,7 +8,16 @@ import { useSavedItems } from '../../hooks/useSavedItems';
 import { poiItemKey } from '../../services/savedItems';
 import { LocationPermissionPrompt, useLocationPermission } from '../../components/Location';
 import { formatDistance, formatDuration, repairTextEncoding } from '../../i18n/format';
-import { effectiveNearbyRadius, fetchNearbyTrees, readNearbyRadius, saveNearbyTreesCache } from '../../services/nearby';
+import {
+  effectiveNearbyRadius,
+  fetchNearbyTrees,
+  NEARBY_RADIUS_MAX,
+  NEARBY_RADIUS_MIN,
+  NEARBY_RADIUS_STEP,
+  readNearbyRadius,
+  saveNearbyRadius,
+  saveNearbyTreesCache,
+} from '../../services/nearby';
 import { RouteUnavailableOfflineError, fetchRouteAccess, fetchRouteDetail } from '../../services/routes';
 import type { RouteAccess, RouteDetail } from '../../services/routes';
 import {
@@ -334,6 +343,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
   const [zoneSpeciesFailed, setZoneSpeciesFailed] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [mapControlsOpen, setMapControlsOpen] = useState(false);
+  const [radiusOpen, setRadiusOpen] = useState(false);
   const [previewPlant, setPreviewPlant] = useState<{
     pin: PlantPin;
     commonName: string;
@@ -342,10 +352,74 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     photoUrl: string | null;
     summary: string | null;
   } | null>(null);
+  const [previewAnchor, setPreviewAnchor] = useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+    placement: 'up' | 'down';
+    arrowLeft: number;
+  } | null>(null);
+  const previewCardRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!previewPlant) {
+      setPreviewAnchor(null);
+      return;
+    }
+    const map = mapRef.current;
+    if (!map || typeof map.getSize !== 'function' || typeof map.latLngToContainerPoint !== 'function') {
+      setPreviewAnchor(null);
+      return;
+    }
+    const CARD_W = 236;
+    const PAD = 12;
+    const TOP_SAFE = 84;
+    const BOTTOM_SAFE = 100;
+    const PIN_GAP = 24;
+
+    const update = () => {
+      const size = map.getSize();
+      if (!size || size.x <= 0 || size.y <= 0) {
+        setPreviewAnchor(null);
+        return;
+      }
+      const point = map.latLngToContainerPoint([previewPlant.pin.latitude, previewPlant.pin.longitude]);
+      const cardH = previewCardRef.current?.offsetHeight || 300;
+      const spaceAbove = point.y - TOP_SAFE - PIN_GAP;
+      const spaceBelow = size.y - BOTTOM_SAFE - point.y - PIN_GAP;
+      const placement: 'up' | 'down' = spaceAbove >= cardH || spaceAbove >= spaceBelow ? 'up' : 'down';
+      const maxLeft = Math.max(PAD, size.x - CARD_W - PAD);
+      const left = Math.min(Math.max(PAD, point.x - CARD_W / 2), maxLeft);
+      const arrowLeft = Math.min(Math.max(24, point.x - left), CARD_W - 24);
+
+      if (placement === 'up') {
+        const rawBottom = size.y - (point.y - PIN_GAP);
+        const maxBottom = Math.max(PAD, size.y - TOP_SAFE - cardH);
+        const bottom = Math.min(Math.max(PAD, rawBottom), maxBottom);
+        setPreviewAnchor({ left, bottom, placement, arrowLeft });
+      } else {
+        const rawTop = point.y + PIN_GAP;
+        const maxTop = Math.max(TOP_SAFE, size.y - BOTTOM_SAFE - cardH);
+        const top = Math.min(Math.max(TOP_SAFE, rawTop), maxTop);
+        setPreviewAnchor({ left, top, placement, arrowLeft });
+      }
+    };
+
+    update();
+    map.on('move', update);
+    map.on('zoom', update);
+    map.on('resize', update);
+    return () => {
+      map.off('move', update);
+      map.off('zoom', update);
+      map.off('resize', update);
+    };
+  }, [previewPlant]);
 
   const openPlantPreview = useCallback((pin: PlantPin): boolean => {
     setExploreOpen(false);
     setMapControlsOpen(false);
+    setRadiusOpen(false);
     const initialCommon = repairTextEncoding(pin.displayName || pin.scientificName || '');
     const initialScientific = pin.scientificName ? repairTextEncoding(pin.scientificName) : null;
     setPreviewPlant({
@@ -416,7 +490,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
 
   // Plantas del mapa: sin posición conocida se pintan las globales (UT 908);
   // en cuanto hay posición, las cercanas al usuario con parámetros por modo.
-  const [sliderRadius] = useState(readNearbyRadius);
+  const [sliderRadius, setSliderRadius] = useState(readNearbyRadius);
   // Aventura fija 1 km; paseo usa el valor del deslizador de Ajustes.
   const radius = effectiveNearbyRadius(mode, sliderRadius);
   const [plants, setPlantsState] = useState<PlantPin[] | null>(null);
@@ -425,6 +499,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     byId: Map<number, GroupArea>; byMember: Map<number, GroupArea>;
   }>({ byId: new Map(), byMember: new Map() });
   const [plantProgress, setPlantProgress] = useState<{ loaded: number, total: number } | null>(null);
+  const [initialPlantsPending, setInitialPlantsPending] = useState(true);
   const [showPlantToast, setShowPlantToast] = useState(false);
   const [toastExiting, setToastExiting] = useState(false);
   const [toastKey, setToastKey] = useState(0);
@@ -535,7 +610,13 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
     }, 3500);
   }, []);
 
-  /** Marca de ubicación y círculo azul: solo existen si hay GPS. */
+  const initialToastShownRef = useRef(false);
+  useEffect(() => {
+    if (initialToastShownRef.current) return;
+    if (!initialPlantsPending || locationPermission === 'prompt') return;
+    initialToastShownRef.current = true;
+    openPlantToast();
+  }, [initialPlantsPending, locationPermission, openPlantToast]);
   const drawUser = useCallback((coords: Coordinates) => {
     const map = mapRef.current;
     if (!map) return;
@@ -671,6 +752,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         }
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         if (toastHideRef.current) clearTimeout(toastHideRef.current);
+        setInitialPlantsPending(false);
         setPlantProgress(null);
         setShowPlantToast(false);
         setToastExiting(false);
@@ -1980,13 +2062,16 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
 
   const trackingCardVisible = !accessActive && trackingActive && activeRouteDetail !== null && derivedProgress !== null;
   const hasTopRouteCard = accessInfo !== null || trackingCardVisible;
-  const plantProgressContent = plantProgress ? (
+  const visiblePlantProgress =
+    plantProgress ?? (initialPlantsPending && locationPermission !== 'prompt' && !plantsFailed ? { loaded: 0, total: 0 } : null);
+  const plantProgressIndeterminate = visiblePlantProgress !== null && visiblePlantProgress.total === 0;
+  const plantProgressContent = visiblePlantProgress ? (
     <>
       {showPlantToast && (
         <span
           key={toastKey}
           role="status"
-          className={`rounded-full border border-line bg-surface px-3 py-2 text-caption font-semibold text-ink shadow-raised ${toastExiting ? 'plant-progress-card--leaving' : 'plant-progress-card--entering'}`}
+          className={`catalog-nav-glass rounded-full px-3.5 py-2 text-caption font-semibold text-catalog-dark ${toastExiting ? 'plant-progress-card--leaving' : 'plant-progress-card--entering'}`}
         >
           {t('map.loadingPlants')}
         </span>
@@ -1995,21 +2080,29 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         type="button"
         onClick={openPlantToast}
         aria-label={t('map.loadingPlants')}
-        className="plant-progress-ring"
+        className="plant-progress-ring catalog-nav-glass"
         title={t('map.loadingPlants')}
       >
-        <svg viewBox="0 0 36 36" className="h-7 w-7 -rotate-90" aria-hidden="true">
-          <circle cx="18" cy="18" r="15" fill="none" stroke="var(--color-surface)" strokeWidth="4" />
+        <svg
+          viewBox="0 0 36 36"
+          className={`h-7 w-7 ${plantProgressIndeterminate ? 'animate-spin' : '-rotate-90'}`}
+          aria-hidden="true"
+        >
+          <circle cx="18" cy="18" r="15" fill="none" stroke="oklch(1 0 0 / 0.55)" strokeWidth="3.5" />
           <circle
             cx="18"
             cy="18"
             r="15"
             fill="none"
             stroke="var(--color-accent)"
-            strokeWidth="4"
+            strokeWidth="3.5"
             strokeLinecap="round"
             strokeDasharray={2 * Math.PI * 15}
-            strokeDashoffset={2 * Math.PI * 15 * (1 - Math.min(1, plantProgress.loaded / Math.max(plantProgress.total, 1)))}
+            strokeDashoffset={
+              plantProgressIndeterminate
+                ? 2 * Math.PI * 15 * 0.65
+                : 2 * Math.PI * 15 * (1 - Math.min(1, visiblePlantProgress.loaded / Math.max(visiblePlantProgress.total, 1)))
+            }
           />
         </svg>
       </button>
@@ -2026,6 +2119,7 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         onClick={(event) => {
           setExploreOpen(false);
           setMapControlsOpen(false);
+          setRadiusOpen(false);
           if (!(event.target as HTMLElement | null)?.closest('.leaflet-marker-icon, .leaflet-interactive')) {
             setPreviewPlant(null);
           }
@@ -2042,9 +2136,57 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
         </div>
       )}
 
+      {radiusOpen && mode !== 'aventura' && (
+        <div
+          role="dialog"
+          aria-label={t('settings.mapRadius')}
+          className="preview-card-down catalog-nav-glass absolute top-20 inset-x-4 z-[1065] mx-auto max-w-[360px] rounded-3xl px-4 py-3.5 text-catalog-dark"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="map-nearby-radius" className="text-small font-semibold text-catalog-dark">
+              {t('settings.mapRadius')}
+            </label>
+            <div className="flex items-center gap-1.5">
+              <span className="rounded-full bg-catalog-teal/15 px-2.5 py-0.5 text-caption font-bold tabular-nums whitespace-nowrap text-catalog-dark">
+                {formatDistance(radius, lang)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRadiusOpen(false)}
+                aria-label={t('map.exploreClose')}
+                className="grid size-7 place-items-center rounded-full text-catalog-dark/80 transition hover:bg-catalog-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <input
+            id="map-nearby-radius"
+            type="range"
+            min={NEARBY_RADIUS_MIN}
+            max={NEARBY_RADIUS_MAX}
+            step={NEARBY_RADIUS_STEP}
+            value={sliderRadius}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              setSliderRadius(value);
+              saveNearbyRadius(value);
+            }}
+            className="mt-3 w-full accent-catalog-teal"
+          />
+          <div className="mt-1 flex justify-between text-[11px] font-medium tabular-nums text-catalog-dark/70">
+            <span>{formatDistance(NEARBY_RADIUS_MIN, lang)}</span>
+            <span>{formatDistance(NEARBY_RADIUS_MAX, lang)}</span>
+          </div>
+        </div>
+      )}
+
       <button
         type="button"
-        onClick={() => setExploreOpen((open) => !open)}
+        onClick={() => {
+          setRadiusOpen(false);
+          setExploreOpen((open) => !open);
+        }}
         aria-expanded={exploreOpen}
         className="catalog-nav-glass absolute bottom-[calc(max(16px,env(safe-area-inset-bottom,0px)+8px)+66px)] left-1/2 z-[1000] flex min-h-12 -translate-x-1/2 items-center gap-2 rounded-full px-5 text-body font-semibold text-catalog-dark transition-[transform,background-color] hover:bg-catalog-soft/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
       >
@@ -2063,6 +2205,27 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
               : 'pointer-events-none translate-y-2 scale-90 opacity-0'
           }`}
         >
+          {mode !== 'aventura' && (
+            <button
+              type="button"
+              tabIndex={mapControlsOpen ? 0 : -1}
+              onClick={() => {
+                setPreviewPlant(null);
+                setExploreOpen(false);
+                setMapControlsOpen(false);
+                setRadiusOpen((open) => !open);
+              }}
+              aria-expanded={radiusOpen}
+              aria-label={`${t('settings.mapRadius')}: ${formatDistance(radius, lang)}`}
+              title={`${t('settings.mapRadius')}: ${formatDistance(radius, lang)}`}
+              className={`catalog-nav-glass flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[11px] leading-none font-bold tracking-tight tabular-nums text-catalog-dark transition-[transform,background-color] hover:bg-catalog-soft/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal ${
+                radiusOpen ? 'ring-2 ring-catalog-teal' : ''
+              }`}
+            >
+              {radius >= 1000 ? `${Number((radius / 1000).toFixed(1))}km` : `${radius}m`}
+            </button>
+          )}
+
           <button
             type="button"
             tabIndex={mapControlsOpen ? 0 : -1}
@@ -2102,7 +2265,12 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
 
         <button
           type="button"
-          onClick={() => setMapControlsOpen((open) => !open)}
+          onClick={() => {
+            setMapControlsOpen((open) => {
+              if (open) setRadiusOpen(false);
+              return !open;
+            });
+          }}
           aria-expanded={mapControlsOpen}
           aria-label="Controles del mapa"
           title="Controles del mapa"
@@ -2489,76 +2657,107 @@ export function MapPage({ onOpenPlant }: MapPageProps = {}) {
       )}
 
       {previewPlant && (
-        <article
-          role="dialog"
-          aria-label={previewPlant.commonName}
-          className="preview-card-in absolute top-1/2 left-4 z-[1060] w-[236px] -translate-y-1/2 overflow-hidden rounded-[26px] border border-white/85 bg-surface/94 shadow-[0_16px_40px_oklch(0.22_0.045_200/0.26)] backdrop-blur-xl"
+        <div
+          key={previewPlant.pin.id}
+          style={
+            previewAnchor
+              ? {
+                  left: `${previewAnchor.left}px`,
+                  top: previewAnchor.top !== undefined ? `${previewAnchor.top}px` : undefined,
+                  bottom: previewAnchor.bottom !== undefined ? `${previewAnchor.bottom}px` : undefined,
+                  transformOrigin: `${previewAnchor.arrowLeft}px ${previewAnchor.placement === 'up' ? '100%' : '0%'}`,
+                }
+              : undefined
+          }
+          className={
+            previewAnchor
+              ? `${previewAnchor.placement === 'up' ? 'preview-card-up' : 'preview-card-down'} absolute z-[1060] w-[236px]`
+              : 'preview-card-in absolute top-1/2 left-4 z-[1060] w-[236px] -translate-y-1/2'
+          }
         >
-          <div className="relative h-32 w-full overflow-hidden bg-catalog-soft">
-            {previewPlant.photoUrl ? (
-              <img
-                src={previewPlant.photoUrl}
-                alt={previewPlant.commonName}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="grid h-full w-full place-items-center text-catalog-teal">
-                <Sprout size={38} aria-hidden="true" />
-              </div>
-            )}
-            <div
+          {previewAnchor && (
+            <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface via-surface/70 to-transparent"
+              style={{ left: `${previewAnchor.arrowLeft}px` }}
+              className={
+                previewAnchor.placement === 'up'
+                  ? 'pointer-events-none absolute -bottom-1.5 z-10 size-3 -translate-x-1/2 rotate-45 border-r border-b border-white/85 bg-surface/94'
+                  : 'pointer-events-none absolute -top-1.5 z-10 size-3 -translate-x-1/2 rotate-45 border-t border-l border-white/85 bg-catalog-soft'
+              }
             />
-            <button
-              type="button"
-              onClick={() => setPreviewPlant(null)}
-              aria-label={t('map.exploreClose')}
-              className="liquid-glass-pill absolute top-2.5 right-2.5 grid size-8 place-items-center rounded-full text-catalog-dark hover:bg-catalog-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
-            >
-              <X size={15} aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="flex flex-col gap-2 px-4 pt-1 pb-4">
-            <div className="flex items-center justify-between gap-2 text-caption text-muted">
-              {previewPlant.pin.distance !== undefined ? (
-                <span className="tabular-nums">{formatDistance(previewPlant.pin.distance, lang)}</span>
-              ) : <span />}
-              {previewPlant.pin.count !== undefined && previewPlant.pin.count > 1 && (
-                <span className="rounded-full bg-catalog-soft px-2 py-0.5 font-bold text-catalog-dark tabular-nums">
-                  ×{previewPlant.pin.count}
-                </span>
+          )}
+          <article
+            ref={previewCardRef}
+            role="dialog"
+            aria-label={previewPlant.commonName}
+            className="relative overflow-hidden rounded-[26px] border border-white/85 bg-surface/94 shadow-[0_16px_40px_oklch(0.22_0.045_200/0.26)] backdrop-blur-xl"
+          >
+            <div className="relative h-32 w-full overflow-hidden bg-catalog-soft">
+              {previewPlant.photoUrl ? (
+                <img
+                  src={previewPlant.photoUrl}
+                  alt={previewPlant.commonName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="grid h-full w-full place-items-center text-catalog-teal">
+                  <Sprout size={38} aria-hidden="true" />
+                </div>
               )}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface via-surface/70 to-transparent"
+              />
+              <button
+                type="button"
+                onClick={() => setPreviewPlant(null)}
+                aria-label={t('map.exploreClose')}
+                className="liquid-glass-pill absolute top-2.5 right-2.5 grid size-8 place-items-center rounded-full text-catalog-dark hover:bg-catalog-soft/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
             </div>
 
-            <h2 className="font-display text-[22px] leading-tight font-semibold text-ink text-balance">
-              {previewPlant.commonName}
-            </h2>
+            <div className="flex flex-col gap-2 px-4 pt-1 pb-4">
+              <div className="flex items-center justify-between gap-2 text-caption text-muted">
+                {previewPlant.pin.distance !== undefined ? (
+                  <span className="tabular-nums">{formatDistance(previewPlant.pin.distance, lang)}</span>
+                ) : <span />}
+                {previewPlant.pin.count !== undefined && previewPlant.pin.count > 1 && (
+                  <span className="rounded-full bg-catalog-soft px-2 py-0.5 font-bold text-catalog-dark tabular-nums">
+                    ×{previewPlant.pin.count}
+                  </span>
+                )}
+              </div>
 
-            {previewPlant.summary ? (
-              <p className="line-clamp-2 text-small leading-snug text-ink-2">
-                {previewPlant.summary}
-              </p>
-            ) : previewPlant.scientificName ? (
-              <p className="truncate text-small italic text-muted">
-                {previewPlant.scientificName}
-              </p>
-            ) : null}
+              <h2 className="font-display text-[22px] leading-tight font-semibold text-ink text-balance">
+                {previewPlant.commonName}
+              </h2>
 
-            <button
-              type="button"
-              onClick={() => {
-                const target = previewPlant.pin;
-                setPreviewPlant(null);
-                onOpenPlant?.(target);
-              }}
-              className="catalog-nav-camera mt-1 flex min-h-11 w-full items-center justify-center rounded-full border border-white/40 px-4 text-small font-semibold text-on-accent shadow-[inset_0_1px_0_oklch(1_0_0/0.6),0_6px_16px_-4px_oklch(0.45_0.1_200/0.38)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
-            >
-              {t('map.viewFicha')}
-            </button>
-          </div>
-        </article>
+              {previewPlant.summary ? (
+                <p className="line-clamp-2 text-small leading-snug text-ink-2">
+                  {previewPlant.summary}
+                </p>
+              ) : previewPlant.scientificName ? (
+                <p className="truncate text-small italic text-muted">
+                  {previewPlant.scientificName}
+                </p>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => {
+                  const target = previewPlant.pin;
+                  setPreviewPlant(null);
+                  onOpenPlant?.(target);
+                }}
+                className="catalog-nav-camera mt-1 flex min-h-11 w-full items-center justify-center rounded-full border border-white/40 px-4 text-small font-semibold text-on-accent shadow-[inset_0_1px_0_oklch(1_0_0/0.6),0_6px_16px_-4px_oklch(0.45_0.1_200/0.38)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-catalog-teal focus-visible:ring-offset-2"
+              >
+                {t('map.viewFicha')}
+              </button>
+            </div>
+          </article>
+        </div>
       )}
 
       {selectedZone && selectedZoneBox && zoneSpeciesId === null && !dismissedDownloads.includes(selectedZone) && (

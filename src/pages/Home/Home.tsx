@@ -10,11 +10,8 @@ import {
   CloudRain,
   CloudSnow,
   CloudSun,
-  Compass,
-  Gamepad2,
   Heart,
   Moon,
-  ScanLine,
   Sun,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -303,7 +300,7 @@ export function Home() {
     <div className="flex min-h-full flex-col bg-surface">
       <section
         aria-label={t('home.hero.label')}
-        data-mode={mode}
+        data-mode="descubridor"
         className={`home-hero flex min-h-[395px] shrink-0 flex-col px-4 pb-10 pt-[calc(env(safe-area-inset-top)+var(--app-top-inset)+1.25rem)] ${heroText}`}
       >
         <div aria-hidden="true" className="home-hero-fade" />
@@ -347,36 +344,6 @@ export function Home() {
           </span>
         </div>
       </section>
-
-      {mode === 'aventura' && (
-        <section aria-label={t('home.aventura.badge')} className="mt-4 px-4">
-          <div className="rounded-panel bg-[#eefbe0] p-4 ring-1 ring-[#144c34]/12">
-            <div className="flex items-center gap-2 text-[#144c34]">
-              <Compass size={16} strokeWidth={2} aria-hidden="true" />
-              <span className="text-caption font-semibold uppercase tracking-wide">{t('home.aventura.badge')}</span>
-            </div>
-            <p className="mt-1.5 font-display text-heading text-ink">{t('home.aventura.title')}</p>
-            <p className="mt-1 text-small text-muted text-pretty">{t('home.aventura.desc')}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link
-                to="/escanear"
-                className="inline-flex min-h-10 items-center gap-2 rounded-full bg-hero-teal px-4 py-2 text-small font-semibold text-on-accent shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-ink active:scale-[0.98]"
-              >
-                <ScanLine size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{t('home.aventura.cta')}</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => chooseMode('aventura')}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-surface px-4 py-2 text-small font-semibold text-hero-ink ring-1 ring-hero-teal shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-hero-ink active:scale-[0.98]"
-              >
-                <Gamepad2 size={16} strokeWidth={2} aria-hidden="true" />
-                <span>{t('home.aventura.play')}</span>
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
 
       <section aria-label={t('home.routeCarousel')} className="mt-4">
         <h2 className="px-4 font-display text-[22px] leading-snug text-ink text-balance">
@@ -438,18 +405,36 @@ export function Home() {
           aria-label={t('home.featuredAria')}
           className="group relative block h-[200px] overflow-hidden rounded-panel bg-night shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <img
-            key={featured?.id ?? 'fallback'}
-            src={featured?.image?.url ?? '/images/home/featured.jpg'}
-            alt=""
-            className="absolute inset-0 size-full object-cover ring-1 ring-inset ring-black/10 transition-transform group-hover:scale-105"
-          />
+          {featuredPlants.length > 0 ? (
+            featuredPlants.map((plant, index) => {
+              const active = index === featuredIndex
+              return (
+                <img
+                  key={plant.id}
+                  src={plant.image?.url ?? '/images/home/featured.jpg'}
+                  alt=""
+                  aria-hidden={!active}
+                  className={`absolute inset-0 size-full object-cover ring-1 ring-inset ring-black/10 transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none ${
+                    active ? 'scale-100 opacity-100 group-hover:scale-105' : 'scale-105 opacity-0'
+                  }`}
+                />
+              )
+            })
+          ) : (
+            <img
+              src="/images/home/featured.jpg"
+              alt=""
+              className="absolute inset-0 size-full object-cover ring-1 ring-inset ring-black/10 transition-transform duration-500 group-hover:scale-105"
+            />
+          )}
           <div className="absolute inset-0 bg-night/50" />
-          <div className="absolute inset-x-0 top-0 p-4">
+          <div className="absolute inset-x-0 top-0 p-4 pr-16">
             <p className="font-display text-small text-on-accent/90">{t('home.featuredPlant')}</p>
-            <p className="mt-0.5 font-display text-heading text-on-accent text-balance">{featuredName}</p>
+            <p key={featured?.id ?? 'fallback'} className="featured-title-in mt-0.5 font-display text-heading text-on-accent text-balance">
+              {featuredName}
+            </p>
           </div>
-          <span className="absolute right-4 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-warm text-night">
+          <span className="catalog-nav-camera absolute right-4 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-white/45 text-on-accent shadow-[inset_0_1px_0_oklch(1_0_0/0.65),0_8px_20px_-4px_oklch(0.35_0.09_200/0.55)] backdrop-blur-md transition-[transform,filter] duration-200 group-hover:scale-105 group-hover:brightness-110 group-active:scale-95">
             <ArrowRight size={20} strokeWidth={2.4} aria-hidden="true" />
           </span>
         </Link>

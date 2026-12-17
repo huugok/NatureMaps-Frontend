@@ -91,7 +91,7 @@ export function ResultadoEscaneo({
       role="dialog"
       aria-modal="true"
       aria-label={t('result.title')}
-      className="preview-backdrop-in absolute inset-0 z-[65] flex items-center justify-center overflow-y-auto overscroll-contain p-4"
+      className="preview-backdrop-in absolute inset-0 z-[65] flex items-center justify-center overflow-y-auto overscroll-contain px-4 pt-[max(16px,calc(env(safe-area-inset-top)+12px))] pb-[calc(max(16px,env(safe-area-inset-bottom,0px)+8px)+84px)]"
     >
       {/* Fondo inmersivo con la propia foto capturada suavemente difuminada */}
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-catalog-night/80">
@@ -105,7 +105,7 @@ export function ResultadoEscaneo({
         <div className="absolute inset-0 bg-black/25" />
       </div>
 
-      <div className="preview-card-in relative z-10 flex max-h-full w-full max-w-[356px] flex-col overflow-y-auto rounded-[28px] border border-white/80 bg-surface/94 text-ink shadow-[0_24px_60px_oklch(0.18_0.045_200/0.45)] backdrop-blur-xl">
+      <div className="preview-card-in relative z-10 flex max-h-full w-full max-w-[356px] flex-col overflow-y-auto rounded-[28px] border border-line/60 bg-surface text-ink shadow-[0_20px_50px_oklch(0.18_0.045_200/0.35)]">
         <header className="relative h-40 shrink-0 overflow-hidden bg-catalog-teal">
           {photoUrl !== null ? (
             <img
@@ -130,7 +130,7 @@ export function ResultadoEscaneo({
 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface via-surface/75 to-transparent" />
           {nivel !== null && (
-            <span className="liquid-glass-pill absolute top-3.5 right-3.5 rounded-full px-3 py-1 text-caption font-semibold text-catalog-dark">
+            <span className="absolute top-3.5 right-3.5 rounded-full bg-surface px-3 py-1 text-caption font-semibold text-catalog-dark shadow-raised">
               {t(nivel)}
             </span>
           )}

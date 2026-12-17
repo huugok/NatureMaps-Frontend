@@ -61,6 +61,10 @@ export function studentLogin(classCode: string, email: string): Promise<SessionU
   return postUser('/auth/alumno', { classCode, email })
 }
 
+export function demoLogin(name: string, isTeacher = false): Promise<SessionUser> {
+  return postUser('/auth/demo', { name, isTeacher })
+}
+
 export async function fetchCurrentUser(signal?: AbortSignal): Promise<SessionUser> {
   const res = await request('/auth/me', signal ? { signal } : {})
   return ((await res.json()) as { user: SessionUser }).user

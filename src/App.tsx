@@ -55,6 +55,7 @@ import {
   HomeRedirect,
   LoginPage,
   PublicOnly,
+  DemoAccessPage,
   RegisterPage,
   RequireAccount,
   ScopeSelectPage,
@@ -506,6 +507,8 @@ export default function App() {
                 <Route path="/login/academico" element={<LoginPage scope="academico" />} />
                 <Route path="/registro/personal" element={<RegisterPage scope="personal" />} />
                 <Route path="/registro/academico" element={<RegisterPage scope="academico" />} />
+                <Route path="/demo/personal" element={<DemoAccessPage scope="personal" />} />
+                <Route path="/demo/academico" element={<DemoAccessPage scope="academico" />} />
                 <Route path="/alumno" element={<StudentAccessPage />} />
               </Route>
               <Route path="/alumno/listo" element={<StudentWelcomePage />} />
