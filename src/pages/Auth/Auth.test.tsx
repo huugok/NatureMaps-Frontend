@@ -7,6 +7,7 @@ import { renderWithProviders, TEST_TEACHER, TEST_USER } from '../../test/renderW
 import type { SessionUser, StudentUser } from '../../types/auth'
 import { useAuth } from '../../context/useAuth'
 import { ModeSelect } from '../ModeSelect'
+import { DemoAccessPage } from './DemoAccessPage'
 import { LoginPage } from './LoginPage'
 import { RegisterPage } from './RegisterPage'
 import { HomeRedirect, PublicOnly, RequireAccount } from './RequireAccount'
@@ -40,6 +41,8 @@ const screens = (
       <Route path="/login/academico" element={<LoginPage scope="academico" />} />
       <Route path="/registro/personal" element={<RegisterPage scope="personal" />} />
       <Route path="/registro/academico" element={<RegisterPage scope="academico" />} />
+      <Route path="/demo/personal" element={<DemoAccessPage scope="personal" />} />
+      <Route path="/demo/academico" element={<DemoAccessPage scope="academico" />} />
       <Route path="/alumno" element={<StudentAccessPage />} />
     </Route>
     <Route path="/alumno/listo" element={<StudentWelcomePage />} />
@@ -380,8 +383,10 @@ describe('registro', () => {
     renderAt('/registro/academico')
     fill()
     fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/confirmar que eres profesor/i)
-    fireEvent.click(screen.getByRole('checkbox', { name: /certifico que soy profesor/i }))
+    const teacher = screen.getByRole('checkbox', { name: /certifico que soy profesor/i })
+    expect(teacher).toHaveAttribute('aria-invalid', 'true')
+    expect(teacher).toHaveAccessibleDescription(/confirmar que eres profesor/i)
+    fireEvent.click(teacher)
     fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
     expect(await screen.findByText('Panel del profesor')).toBeInTheDocument()
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ isTeacher: true }))
@@ -477,7 +482,9 @@ describe('acceso de alumnos', () => {
     fireEvent.change(screen.getByLabelText(/código de clase/i), { target: { value: 'ab' } })
     fireEvent.change(screen.getByLabelText(/correo electrónico/i), { target: { value: 'lucia@alumnos.es' } })
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/entre 4 y 12/i)
+    const code = screen.getByLabelText(/código de clase/i)
+    expect(code).toHaveAttribute('aria-invalid', 'true')
+    expect(code).toHaveAccessibleDescription(/entre 4 y 12/i)
     expect(studentLogin).not.toHaveBeenCalled()
   })
 
@@ -488,5 +495,39 @@ describe('acceso de alumnos', () => {
     fireEvent.click(screen.getByRole('button', { name: /cerrar sesión/i }))
     await waitFor(() => expect(logout).toHaveBeenCalled())
     expect(await screen.findByRole('heading', { name: /bienvenido/i })).toBeInTheDocument()
+  })
+})
+
+describe('cuenta demo', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.spyOn(authService, 'updateMode').mockImplementation(async (mode) => ({ ...(mode === 'educativo' ? TEST_TEACHER : TEST_USER), mode }))
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('Personal: permite entrar con cuenta demo poniendo solo el nombre', async () => {
+    const demoLogin = vi.spyOn(authService, 'demoLogin').mockResolvedValue({ ...TEST_USER, name: 'Hugo' })
+    renderAt('/login/personal')
+    fireEvent.click(screen.getByRole('button', { name: /entrar con cuenta demo/i }))
+    expect(screen.getByRole('heading', { name: 'Cuenta demo' })).toBeInTheDocument()
+
+    // Sin nombre marca el campo como obligatorio.
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(screen.getByLabelText(/^nombre$/i)).toHaveAttribute('aria-invalid', 'true')
+    expect(demoLogin).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText(/^nombre$/i), { target: { value: ' Hugo ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByText('Pantalla de inicio')).toBeInTheDocument()
+    expect(demoLogin).toHaveBeenCalledWith('Hugo', false)
+  })
+
+  it('Académico: la cuenta demo entra como profesor al panel educativo', async () => {
+    const demoLogin = vi.spyOn(authService, 'demoLogin').mockResolvedValue({ ...TEST_TEACHER, name: 'Profe Invitado' })
+    renderAt('/demo/academico')
+    fireEvent.change(screen.getByLabelText(/^nombre$/i), { target: { value: 'Profe Invitado' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByText('Panel del profesor')).toBeInTheDocument()
+    expect(demoLogin).toHaveBeenCalledWith('Profe Invitado', true)
   })
 })

@@ -508,6 +508,57 @@
   animation: preview-card-in 200ms var(--ease-out-ui) both;
 }
 
+@keyframes preview-card-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes preview-card-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.preview-card-up {
+  animation: preview-card-up 190ms var(--ease-out-ui) both;
+}
+
+.preview-card-down {
+  animation: preview-card-down 190ms var(--ease-out-ui) both;
+}
+
+@keyframes featured-title-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.featured-title-in {
+  animation: featured-title-in 320ms var(--ease-out-ui) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .featured-title-in {
+    animation: none;
+  }
+}
+
 @keyframes ficha-expand-in {
   from {
     opacity: 0;
@@ -1138,16 +1189,14 @@
   outline-offset: 3px;
 }
 
-/* Indicador de carga de plantas: anillo verde que se va completando. */
+/* Indicador de carga de plantas: anillo glass que gira al inicio y se va completando. */
 .plant-progress-ring {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   flex: none;
   place-items: center;
   border-radius: 9999px;
-  background: var(--color-surface);
-  box-shadow: 0 1px 5px rgb(0 0 0 / 25%);
 }
 
 /* La tarjeta se estrecha/estira por el lado izquierdo: el borde derecho

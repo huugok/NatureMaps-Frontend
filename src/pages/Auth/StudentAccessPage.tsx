@@ -1,12 +1,12 @@
 import { KeyRound, Mail } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
 import { useAuth } from '../../context/useAuth'
 import { CLASS_CODE_PATTERN, EMAIL_PATTERN, normalizeClassCode, studentLogin } from '../../services/auth'
 import { AuthButton, AuthError, AuthField } from './AuthControls'
 import { AuthLayout } from './AuthLayout'
-import { authErrorMessage } from './authErrors'
+import { authErrorMessage, focusFirstInvalid } from './authErrors'
 
 /**
  * Acceso de alumnos (como una sala de Socrative): código de clase que da el profesor
@@ -19,14 +19,24 @@ export function StudentAccessPage() {
   const [classCode, setClassCode] = useState('')
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<{ classCode?: string; email?: string }>({})
+  const [attempt, setAttempt] = useState(0)
   const [sending, setSending] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  useEffect(() => focusFirstInvalid(formRef.current), [attempt])
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const code = normalizeClassCode(classCode)
-    if (!CLASS_CODE_PATTERN.test(code)) return setError(t('auth.error.classCodeInvalid'))
-    if (!EMAIL_PATTERN.test(email.trim())) return setError(t('auth.error.emailInvalid'))
+    const errors: { classCode?: string; email?: string } = {}
+    if (code.length === 0) errors.classCode = t('auth.error.required')
+    else if (!CLASS_CODE_PATTERN.test(code)) errors.classCode = t('auth.error.classCodeInvalid')
+    if (email.trim().length === 0) errors.email = t('auth.error.required')
+    else if (!EMAIL_PATTERN.test(email.trim())) errors.email = t('auth.error.emailInvalid')
+    setFieldErrors(errors)
     setError(null)
+    if (errors.classCode || errors.email) return setAttempt((n) => n + 1)
     setSending(true)
     try {
       const user = await studentLogin(code, email.trim())
@@ -42,7 +52,7 @@ export function StudentAccessPage() {
 
   return (
     <AuthLayout title={t('auth.student.title')} subtitle={t('auth.student.subtitle')} onBack={() => navigate('/login/academico')}>
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         <AuthField
           icon={KeyRound}
           label={t('auth.classCode')}
@@ -52,7 +62,11 @@ export function StudentAccessPage() {
           spellCheck={false}
           placeholder={t('auth.classCodePlaceholder')}
           value={classCode}
-          onChange={(event) => setClassCode(event.target.value.toUpperCase())}
+          error={fieldErrors.classCode}
+          onChange={(event) => {
+            setClassCode(event.target.value.toUpperCase())
+            setFieldErrors((current) => ({ ...current, classCode: undefined }))
+          }}
           maxLength={16}
           required
         />
@@ -65,7 +79,11 @@ export function StudentAccessPage() {
           inputMode="email"
           placeholder={t('auth.emailPlaceholder')}
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          error={fieldErrors.email}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            setFieldErrors((current) => ({ ...current, email: undefined }))
+          }}
           required
         />
         <AuthError message={error} />

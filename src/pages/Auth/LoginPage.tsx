@@ -1,4 +1,4 @@
-import { GraduationCap, Lock, Mail } from 'lucide-react'
+import { GraduationCap, Lock, Mail, User } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
@@ -92,6 +92,7 @@ export function LoginPage({ scope }: LoginPageProps) {
           type="password"
           name="password"
           autoComplete="current-password"
+          placeholder={t('auth.passwordPlaceholder')}
           revealable
           value={password}
           error={fieldErrors.password}
@@ -113,6 +114,11 @@ export function LoginPage({ scope }: LoginPageProps) {
           {t('auth.login.register')}
         </Link>
       </p>
+
+      <AuthButton variant="glass" onClick={() => navigate(`/demo/${scope}`)}>
+        <User size={20} aria-hidden="true" />
+        {t('auth.demo.button')}
+      </AuthButton>
 
       {academic && (
         <AuthButton variant="glass" onClick={() => navigate('/alumno')}>

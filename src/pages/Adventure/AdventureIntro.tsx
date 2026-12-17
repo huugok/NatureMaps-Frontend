@@ -13,8 +13,8 @@ import { backgroundMusic, setMusicEnabled, startBackgroundMusic, stopBackgroundM
  * botón para empezar. Si el jugador ya tiene perfil, el botón continúa la partida.
  */
 export function AdventureIntro() {
-  const { t } = useApp()
-  const { startModeChoice } = useAuth()
+  const { t, setMode } = useApp()
+  const { endModeChoice, rememberMode } = useAuth()
   const navigate = useNavigate()
   const { state } = useAdventureState()
   const [music, setMusic] = useState(() => backgroundMusic() === 'intro')
@@ -60,8 +60,11 @@ export function AdventureIntro() {
       <div className="mt-10 flex flex-col gap-3">
         <AdventureButton onClick={start}>{state?.profile ? t('adv.intro.continue') : t('adv.intro.start')}</AdventureButton>
         <AdventureButton variant="glass" onClick={() => {
-          startModeChoice()
-          navigate('/inicio')
+          stopBackgroundMusic()
+          setMode('descubridor')
+          rememberMode('descubridor')
+          endModeChoice()
+          navigate('/inicio', { replace: true })
         }}>{t('adv.intro.change')}</AdventureButton>
       </div>
     </AdventureShell>
